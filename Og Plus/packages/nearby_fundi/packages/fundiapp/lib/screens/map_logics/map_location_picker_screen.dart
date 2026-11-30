@@ -1,11 +1,9 @@
 // map_logics/map_location_picker_screen.dart
-import 'dart:async';
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+import 'package:fundiapp_sdk/services/osm_service.dart';
+import 'package:fundiapp_sdk/widgets/osm_attribution.dart';
 
 class MapLocationPickerScreen extends StatefulWidget {
   final LatLng? initialCenter;
@@ -23,13 +21,12 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
   // ── SEARCH ADDITIONS (new state only) ───────────────────────
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  final http.Client _searchHttp = http.Client();
 
-  List<_Place> _suggestions = const [];
+  List<OsmPlace> _suggestions = const [];
   bool _isSearching = false;
   bool _showSuggestions = false;
-  Timer? _searchDebounce;
   int _searchRequestId = 0;
+  int _geocodeId = 0; // only the latest tap may set the name
   // ────────────────────────────────────────────────────────────
 
   LatLng? _selectedPoint;
@@ -48,14 +45,6 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
   static const double _minZoom = 5.0;
   static const double _maxZoom = 18.0;
 
-  // ── SEARCH CONSTANTS (new) ──────────────────────────────────
-  static const Duration _searchDebounceDur = Duration(milliseconds: 350);
-  static const Duration _searchTimeout = Duration(seconds: 6);
-  static const Map<String, String> _nominatimHeaders = {
-    'User-Agent': 'NearbyFundi/1.0 (contact@yourdomain.com)',
-  };
-  // ────────────────────────────────────────────────────────────
-
   @override
   void initState() {
     super.initState();
@@ -69,8 +58,6 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
   void dispose() {
     // ── SEARCH CLEANUP (new) ──
     _searchRequestId++;
-    _searchDebounce?.cancel();
-    _searchHttp.close();
     _searchController.dispose();
     _searchFocusNode.dispose();
     // ──────────────────────────
@@ -79,51 +66,23 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
   }
 
   Future<void> _reverseGeocode(LatLng point) async {
-    setState(() {
-      _isReverseGeocoding = true;
-      _placeName = null;
-    });
+    final id = ++_geocodeId;
+    _isReverseGeocoding = true;
+    _placeName = null;
+    if (mounted) setState(() {});
 
+    String? name;
     try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse'
-            '?lat=${point.latitude}&lon=${point.longitude}'
-            '&format=json&addressdetails=1&zoom=16',
-      );
-      final res = await http
-          .get(url, headers: {'User-Agent': 'NearbyFundi-App/1.0'})
-          .timeout(const Duration(seconds: 8));
+      name = await OsmService.reverse(point);
+    } catch (e) {
+      debugPrint('Reverse geocode error: $e');
+    }
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final addr = data['address'] as Map<String, dynamic>?;
-        String? name;
-
-        if (addr != null) {
-          name = addr['suburb'] ??
-              addr['neighbourhood'] ??
-              addr['residential'] ??
-              addr['quarter'] ??
-              addr['city_district'] ??
-              addr['village'] ??
-              addr['town'] ??
-              addr['city'] ??
-              addr['county'];
-
-          final city = addr['city'] ?? addr['town'] ?? addr['state'];
-          if (name != null && city != null && city != name) {
-            name = '$name, $city';
-          }
-        }
-        name ??= data['display_name']?.toString();
-
-        if (mounted && name != null && name.isNotEmpty) {
-          setState(() => _placeName = name);
-        }
-      }
-    } catch (_) {}
-
-    if (mounted) setState(() => _isReverseGeocoding = false);
+    if (!mounted || id != _geocodeId) return;
+    setState(() {
+      _placeName = name;
+      _isReverseGeocoding = false;
+    });
   }
 
   void _onMapTap(TapPosition tapPosition, LatLng point) {
@@ -144,7 +103,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
   }
 
   void _confirm() {
-    if (_selectedPoint == null) return;
+    if (_selectedPoint == null || _isReverseGeocoding) return;
     final name = (_placeName ?? '').trim().isNotEmpty
         ? _placeName!
         : 'Selected location';
@@ -155,102 +114,69 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
     });
   }
 
-  // ── SEARCH HANDLERS (new) ───────────────────────────────────
+  // ── SEARCH HANDLERS ─────────────────────────────────────────
+  /// Typing only clears old results. Search runs on submit.
   void _onSearchChanged(String query) {
-    _searchDebounce?.cancel();
-    final q = query.trim();
-
-    if (q.length < 2) {
-      _searchRequestId++;
-      setState(() {
-        _suggestions = const [];
-        _isSearching = false;
-        _showSuggestions = false;
-      });
-      return;
-    }
-
-    setState(() => _showSuggestions = true);
-    _searchDebounce = Timer(_searchDebounceDur, () => _searchPlaces(q));
+    _searchRequestId++;
+    setState(() {
+      _suggestions = const [];
+      _isSearching = false;
+      _showSuggestions = false;
+    });
   }
 
   Future<void> _searchPlaces(String query) async {
-    if (!mounted) return;
+    final q = query.trim();
+    if (q.length < 2) return;
 
     final requestId = ++_searchRequestId;
+    _searchFocusNode.unfocus();
     setState(() => _isSearching = true);
 
+    var places = <OsmPlace>[];
+    var failed = false;
     try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/search'
-            '?q=${Uri.encodeComponent(query)}'
-            '&format=json'
-            '&countrycodes=tz'
-            '&limit=6'
-            '&addressdetails=1',
-      );
-
-      final response = await _searchHttp
-          .get(url, headers: _nominatimHeaders)
-          .timeout(_searchTimeout);
-
-      if (!mounted || requestId != _searchRequestId) return;
-
-      if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
-        final places = <_Place>[];
-
-        if (decoded is List) {
-          for (final item in decoded) {
-            if (item is! Map) continue;
-            final lat = double.tryParse(item['lat']?.toString() ?? '');
-            final lon = double.tryParse(item['lon']?.toString() ?? '');
-            if (lat == null || lon == null) continue;
-
-            final display = item['display_name']?.toString() ?? '';
-            places.add(_Place(
-              name: display.split(',').take(2).join(',').trim(),
-              full: display,
-              lat: lat,
-              lng: lon,
-            ));
-          }
-        }
-
-        setState(() {
-          _suggestions = places;
-          _showSuggestions = true;
-        });
-      }
+      places = await OsmService.search(q);
     } catch (e) {
       debugPrint('searchPlaces error: $e');
-    } finally {
-      if (mounted && requestId == _searchRequestId) {
-        setState(() => _isSearching = false);
-      }
+      failed = true;
+    }
+
+    if (!mounted || requestId != _searchRequestId) return;
+    setState(() {
+      _suggestions = places;
+      _showSuggestions = true;
+      _isSearching = false;
+    });
+
+    if (failed || places.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(failed
+              ? 'Search failed. Please try again.'
+              : 'No place found.'),
+        ),
+      );
     }
   }
 
-  void _selectSuggestion(_Place place) {
-    _searchDebounce?.cancel();
+  void _selectSuggestion(OsmPlace place) {
     _searchRequestId++;
+    _geocodeId++; // ignore any address lookup still running
 
-    _searchController.text = place.name;
+    _searchController.text = place.title;
     _searchFocusNode.unfocus();
 
     setState(() {
-      _selectedPoint = LatLng(place.lat, place.lng);
-      _placeName = place.name;
+      _selectedPoint = place.point;
+      _placeName = place.title;
       _suggestions = const [];
       _showSuggestions = false;
       _isSearching = false;
       _isReverseGeocoding = false;
     });
 
-    _mapController.move(
-      LatLng(place.lat, place.lng),
-      14,
-    );
+    _mapController.move(place.point, 14);
   }
   // ────────────────────────────────────────────────────────────
 
@@ -265,7 +191,9 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
         centerTitle: true,
         actions: [
           TextButton(
-            onPressed: _selectedPoint != null ? _confirm : null,
+            onPressed: _selectedPoint != null && !_isReverseGeocoding
+                ? _confirm
+                : null,
             child: const Text('OK',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           ),
@@ -286,8 +214,8 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.ogonegroup.fundapp',
+                urlTemplate: OsmService.tileUrl,
+                userAgentPackageName: OsmService.packageName,
               ),
               if (_selectedPoint != null)
                 MarkerLayer(
@@ -335,52 +263,61 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
             left: 16,
             right: 16,
             bottom: 24,
-            child: Card(
-              elevation: 8,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const OsmAttribution(),
+                Card(
+                  elevation: 8,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.place, color: theme.primaryColor),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _isReverseGeocoding
-                              ? const Text('Getting address…')
-                              : Text(
-                            _placeName ??
-                                'Tap on the map to select a location',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w600),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                        Row(
+                          children: [
+                            Icon(Icons.place, color: theme.primaryColor),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _isReverseGeocoding
+                                  ? const Text('Getting address…')
+                                  : Text(
+                                _placeName ??
+                                    'Tap on the map to select a location',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _selectedPoint != null && !_isReverseGeocoding
+                                ? _confirm
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: theme.primaryColor,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: const Text('Use this location',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _selectedPoint != null ? _confirm : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: theme.primaryColor,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: const Text('Use this location',
-                            style: TextStyle(fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -400,24 +337,29 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
             controller: _searchController,
             focusNode: _searchFocusNode,
             onChanged: _onSearchChanged,
+            onSubmitted: _searchPlaces,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search a place in Tanzania…',
               prefixIcon: const Icon(Icons.search_rounded),
               suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                tooltip: 'Clear',
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () {
-                  _searchDebounce?.cancel();
-                  _searchRequestId++;
-                  _searchController.clear();
-                  setState(() {
-                    _suggestions = const [];
-                    _isSearching = false;
-                    _showSuggestions = false;
-                  });
-                },
+                  ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Search',
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    onPressed: () => _searchPlaces(_searchController.text),
+                  ),
+                  IconButton(
+                    tooltip: 'Clear',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () {
+                      _searchController.clear();
+                      _onSearchChanged('');
+                    },
+                  ),
+                ],
               )
                   : null,
               border: InputBorder.none,
@@ -473,22 +415,6 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
   }
 // ────────────────────────────────────────────────────────────
 }
-
-// ── SEARCH VALUE TYPE (new) ─────────────────────────────────
-class _Place {
-  final String name;
-  final String full;
-  final double lat;
-  final double lng;
-
-  const _Place({
-    required this.name,
-    required this.full,
-    required this.lat,
-    required this.lng,
-  });
-}
-// ────────────────────────────────────────────────────────────
 
 class _ZoomButton extends StatelessWidget {
   final IconData icon;

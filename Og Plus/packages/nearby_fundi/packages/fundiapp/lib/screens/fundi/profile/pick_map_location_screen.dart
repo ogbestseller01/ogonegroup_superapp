@@ -1,13 +1,12 @@
 // lib/screens/fundi/profile/pick_map_location_screen.dart
 
-import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../../services/osm_service.dart';
+import '../../../widgets/osm_attribution.dart';
 
 class PickMapLocationScreen extends StatefulWidget {
   final LatLng? initialCenter;
@@ -31,11 +30,12 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
   LatLng? _selectedPoint;
   String? _placeName;
   bool _isReverseGeocoding = false;
+  int _geocodeId = 0; // only the latest tap may set the name
 
   // Search & suggestion state (history-free)
-  Timer? _debounceTimer;
+  int _searchId = 0; // only the latest search may show results
   bool _isSearching = false;
-  List<_PlaceSuggestion> _suggestions = [];
+  List<OsmPlace> _suggestions = [];
 
   static const _defaultCenter = LatLng(-6.7924, 39.2083); // Dar es Salaam
   static const double _minZoom = 4.0;
@@ -53,124 +53,64 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
 
   @override
   void dispose() {
-    _debounceTimer?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
   }
 
+  /// Typing only clears old results. Search runs on submit.
   void _onSearchChanged(String query) {
-    _debounceTimer?.cancel();
-
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      setState(() {
-        _suggestions = [];
-        _isSearching = false;
-      });
-      return;
-    }
-
-    setState(() => _isSearching = true);
-
-    _debounceTimer = Timer(const Duration(milliseconds: 450), () {
-      _searchPlaces(trimmed);
+    _searchId++;
+    setState(() {
+      _suggestions = [];
+      _isSearching = false;
     });
   }
 
   Future<void> _searchPlaces(String query) async {
+    final q = query.trim();
+    if (q.length < 2) return;
+
+    final id = ++_searchId;
+    final language = Localizations.localeOf(context).languageCode;
+    _searchFocusNode.unfocus();
+    setState(() {
+      _suggestions = [];
+      _isSearching = true;
+    });
+
+    var results = <OsmPlace>[];
+    var failed = false;
     try {
-      final center = _mapController.camera.center;
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/search'
-            '?q=${Uri.encodeQueryComponent(query)}'
-            '&format=json&addressdetails=1&limit=6'
-            '&viewbox=${center.longitude - 0.35},${center.latitude + 0.35},${center.longitude + 0.35},${center.latitude - 0.35}',
-      );
-
-      final response = await http
-          .get(url, headers: {'User-Agent': 'ogonegroup-fundi-app/1.0'})
-          .timeout(const Duration(seconds: 8));
-
-      if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = jsonDecode(response.body);
-        final parsed = <_PlaceSuggestion>[];
-
-        for (final item in data) {
-          final lat = double.tryParse(item['lat']?.toString() ?? '');
-          final lon = double.tryParse(item['lon']?.toString() ?? '');
-          if (lat == null || lon == null) continue;
-
-          final address = item['address'] as Map<String, dynamic>?;
-          final title = _buildSuggestionTitle(
-            address,
-            item['display_name']?.toString() ?? query,
-          );
-          final subtitle = item['display_name']?.toString() ?? '';
-
-          parsed.add(
-            _PlaceSuggestion(
-              title: title,
-              subtitle: subtitle,
-              point: LatLng(lat, lon),
-            ),
-          );
-        }
-
-        setState(() {
-          _suggestions = parsed;
-          _isSearching = false;
-        });
-      } else {
-        setState(() => _isSearching = false);
-      }
+      results = await OsmService.search(q, language: language);
     } catch (e) {
       debugPrint('Place search error: $e');
-      if (mounted) {
-        setState(() => _isSearching = false);
-      }
+      failed = true;
+    }
+
+    if (!mounted || id != _searchId) return;
+    setState(() {
+      _suggestions = results;
+      _isSearching = false;
+    });
+
+    if (failed || results.isEmpty) {
+      final l10n = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(failed ? l10n.mapSearchFailed : l10n.mapNoResults),
+        ),
+      );
     }
   }
 
-  String _buildSuggestionTitle(
-      Map<String, dynamic>? address,
-      String fallbackDisplay,
-      ) {
-    if (address != null) {
-      final primary = address['amenity'] ??
-          address['building'] ??
-          address['road'] ??
-          address['suburb'] ??
-          address['neighbourhood'] ??
-          address['residential'] ??
-          address['quarter'] ??
-          address['city_district'] ??
-          address['village'] ??
-          address['town'] ??
-          address['city'];
-
-      if (primary != null && primary.toString().trim().isNotEmpty) {
-        final city = address['city'] ?? address['town'] ?? address['state'];
-        if (city != null &&
-            city.toString().trim().isNotEmpty &&
-            city.toString() != primary.toString()) {
-          return '${primary.toString().trim()}, ${city.toString().trim()}';
-        }
-        return primary.toString().trim();
-      }
-    }
-
-    final parts = fallbackDisplay.split(',');
-    return parts.take(2).join(',').trim();
-  }
-
-  void _selectSuggestion(_PlaceSuggestion suggestion) {
-    _debounceTimer?.cancel();
+  void _selectSuggestion(OsmPlace suggestion) {
+    _searchId++;
     _searchFocusNode.unfocus();
 
+    _geocodeId++; // ignore any address lookup still running
     setState(() {
+      _isReverseGeocoding = false;
       _selectedPoint = suggestion.point;
       _placeName = suggestion.title;
       _suggestions = [];
@@ -183,7 +123,7 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
   }
 
   void _clearSearch() {
-    _debounceTimer?.cancel();
+    _searchId++;
     _searchController.clear();
     setState(() {
       _suggestions = [];
@@ -192,65 +132,23 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
   }
 
   Future<void> _reverseGeocode(LatLng point) async {
-    setState(() {
-      _isReverseGeocoding = true;
-      _placeName = null;
-    });
+    final id = ++_geocodeId;
+    _isReverseGeocoding = true;
+    _placeName = null;
+    if (mounted) setState(() {});
 
+    String? name;
     try {
-      final url = Uri.parse(
-        'https://nominatim.openstreetmap.org/reverse'
-            '?lat=${point.latitude}&lon=${point.longitude}'
-            '&format=json&addressdetails=1&zoom=16',
-      );
-
-      final response = await http
-          .get(url, headers: {'User-Agent': 'ogonegroup-fundi-app/1.0'})
-          .timeout(const Duration(seconds: 8));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        final address = data['address'] as Map<String, dynamic>?;
-
-        String? cleanName;
-        if (address != null) {
-          cleanName = address['suburb'] ??
-              address['neighbourhood'] ??
-              address['residential'] ??
-              address['quarter'] ??
-              address['city_district'] ??
-              address['village'] ??
-              address['town'] ??
-              address['city'] ??
-              address['county'];
-
-          if (cleanName != null) {
-            final city = address['city'] ?? address['town'] ?? address['state'];
-            if (city != null && city != cleanName) {
-              cleanName = '$cleanName, $city';
-            }
-          }
-        }
-
-        if (cleanName == null || cleanName.trim().isEmpty) {
-          final display = data['display_name'] as String?;
-          if (display != null) {
-            final parts = display.split(',');
-            cleanName = parts.take(2).join(',').trim();
-          }
-        }
-
-        if (mounted && cleanName != null && cleanName.isNotEmpty) {
-          setState(() => _placeName = cleanName);
-        }
-      }
+      name = await OsmService.reverse(point);
     } catch (e) {
       debugPrint('Reverse geocode error: $e');
     }
 
-    if (mounted) {
-      setState(() => _isReverseGeocoding = false);
-    }
+    if (!mounted || id != _geocodeId) return;
+    setState(() {
+      _placeName = name;
+      _isReverseGeocoding = false;
+    });
   }
 
   void _onMapTap(TapPosition tapPosition, LatLng point) {
@@ -271,7 +169,7 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
   }
 
   void _confirm() {
-    if (_selectedPoint == null) return;
+    if (_selectedPoint == null || _isReverseGeocoding) return;
 
     final l10n = AppLocalizations.of(context)!;
     final name = (_placeName != null && _placeName!.trim().isNotEmpty)
@@ -296,7 +194,9 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
         centerTitle: true,
         actions: [
           TextButton(
-            onPressed: _selectedPoint != null ? _confirm : null,
+            onPressed: _selectedPoint != null && !_isReverseGeocoding
+                ? _confirm
+                : null,
             child: Text(
               l10n.ok,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
@@ -317,8 +217,8 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.ogonegroup.fundapp',
+                urlTemplate: OsmService.tileUrl,
+                userAgentPackageName: OsmService.packageName,
               ),
               if (_selectedPoint != null)
                 MarkerLayer(
@@ -355,13 +255,7 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
                     focusNode: _searchFocusNode,
                     textInputAction: TextInputAction.search,
                     onChanged: _onSearchChanged,
-                    onSubmitted: (value) {
-                      final trimmed = value.trim();
-                      if (trimmed.isNotEmpty) {
-                        _debounceTimer?.cancel();
-                        _searchPlaces(trimmed);
-                      }
-                    },
+                    onSubmitted: _searchPlaces,
                     decoration: InputDecoration(
                       hintText: l10n.searchAreaHint,
                       prefixIcon: const Icon(Icons.search),
@@ -377,9 +271,20 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
                         ),
                       )
                           : _searchController.text.isNotEmpty
-                          ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: _clearSearch,
+                          ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: l10n.searchAreaHint,
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            onPressed: () =>
+                                _searchPlaces(_searchController.text),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: _clearSearch,
+                          ),
+                        ],
                       )
                           : null,
                       border: OutlineInputBorder(
@@ -425,7 +330,7 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
                               ),
                             ),
                             subtitle: Text(
-                              item.subtitle,
+                              item.full,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -466,74 +371,71 @@ class _PickMapLocationScreenState extends State<PickMapLocationScreen> {
             left: 16,
             right: 16,
             bottom: 24,
-            child: Card(
-              elevation: 8,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const OsmAttribution(),
+                Card(
+                  elevation: 8,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.place, color: theme.colorScheme.primary),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _isReverseGeocoding
-                              ? Text(l10n.gettingAddress)
-                              : Text(
-                            _placeName ?? l10n.tapMapToSelectLocation,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
+                        Row(
+                          children: [
+                            Icon(Icons.place, color: theme.colorScheme.primary),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _isReverseGeocoding
+                                  ? Text(l10n.gettingAddress)
+                                  : Text(
+                                _placeName ?? l10n.tapMapToSelectLocation,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _selectedPoint != null && !_isReverseGeocoding
+                                ? _confirm
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: theme.colorScheme.primary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: Text(
+                              l10n.useThisLocation,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _selectedPoint != null ? _confirm : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: theme.colorScheme.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          l10n.useThisLocation,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
-}
-
-class _PlaceSuggestion {
-  final String title;
-  final String subtitle;
-  final LatLng point;
-
-  const _PlaceSuggestion({
-    required this.title,
-    required this.subtitle,
-    required this.point,
-  });
 }
 
 class _ZoomButton extends StatelessWidget {

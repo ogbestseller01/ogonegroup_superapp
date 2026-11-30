@@ -57,6 +57,75 @@ class AppLocalizationsSw extends AppLocalizations {
   String get quickActions => 'Vitendo vya Haraka';
 
   @override
+  String get locTitle => 'Badili eneo';
+
+  @override
+  String get locCurrent => 'Eneo la sasa';
+
+  @override
+  String get locNew => 'Eneo jipya';
+
+  @override
+  String get locReview => 'Kagua na utume';
+
+  @override
+  String get locConfirmTitle => 'Thibitisha mabadiliko ya eneo';
+
+  @override
+  String get locConfirmBody => 'Eneo lako litabadilika baada tu ya msimamizi kuidhinisha.';
+
+  @override
+  String get locReasonLabel => 'Sababu ya mabadiliko';
+
+  @override
+  String get locReasonHint => 'Kwa nini unabadili eneo?';
+
+  @override
+  String get locReasonMin => 'Angalau herufi 10';
+
+  @override
+  String get locSubmit => 'Tuma';
+
+  @override
+  String get locSubmitted => 'Imetumwa. Inasubiri idhini ya msimamizi.';
+
+  @override
+  String get locSubmitFailed => 'Ombi halikutumwa. Tafadhali jaribu tena.';
+
+  @override
+  String get locLoadFailed => 'Imeshindikana kupakia eneo lako.';
+
+  @override
+  String get locPendingTitle => 'Inasubiri idhini';
+
+  @override
+  String get locPendingBody => 'Unaweza kutuma ombi lingine baada ya hili kupitiwa.';
+
+  @override
+  String get locYourReason => 'Sababu yako';
+
+  @override
+  String get locRejectedTitle => 'Ombi lako la mwisho lilikataliwa';
+
+  @override
+  String get locRejectionReason => 'Sababu ya kukataliwa';
+
+  @override
+  String get locBlockedNote => 'Eneo lililokataliwa hubaki limezuiwa hadi msimamizi alifungulie.';
+
+  @override
+  String get locNeedsApproval => 'Gusa kubadili. Inahitaji idhini ya msimamizi.';
+
+  @override
+  String get locNoPlaceName => 'Jina la eneo halikupatikana. Chagua tena, au andika jina la eneo.';
+
+  @override
+  String get mapSearchFailed => 'Utafutaji umeshindikana. Jaribu tena.';
+
+  @override
+  String get mapNoResults => 'Hakuna eneo lililopatikana.';
+
+  @override
   String get registrationSessionLost => 'Kipindi cha usajili kimepotea. Tafadhali anza tena.';
 
   @override

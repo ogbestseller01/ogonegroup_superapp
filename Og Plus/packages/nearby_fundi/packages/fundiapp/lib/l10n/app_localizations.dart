@@ -191,6 +191,144 @@ abstract class AppLocalizations {
   /// **'Quick Actions'**
   String get quickActions;
 
+  /// No description provided for @locTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change location'**
+  String get locTitle;
+
+  /// No description provided for @locCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current location'**
+  String get locCurrent;
+
+  /// No description provided for @locNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New location'**
+  String get locNew;
+
+  /// No description provided for @locReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and submit'**
+  String get locReview;
+
+  /// No description provided for @locConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm location change'**
+  String get locConfirmTitle;
+
+  /// No description provided for @locConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your location will change only after an admin approves it.'**
+  String get locConfirmBody;
+
+  /// No description provided for @locReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the change'**
+  String get locReasonLabel;
+
+  /// No description provided for @locReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why are you changing location?'**
+  String get locReasonHint;
+
+  /// No description provided for @locReasonMin.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 10 characters'**
+  String get locReasonMin;
+
+  /// No description provided for @locSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get locSubmit;
+
+  /// No description provided for @locSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. Waiting for admin approval.'**
+  String get locSubmitted;
+
+  /// No description provided for @locSubmitFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the request. Please try again.'**
+  String get locSubmitFailed;
+
+  /// No description provided for @locLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your location.'**
+  String get locLoadFailed;
+
+  /// No description provided for @locPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval'**
+  String get locPendingTitle;
+
+  /// No description provided for @locPendingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You can send another request after this one is reviewed.'**
+  String get locPendingBody;
+
+  /// No description provided for @locYourReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reason'**
+  String get locYourReason;
+
+  /// No description provided for @locRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Last request was rejected'**
+  String get locRejectedTitle;
+
+  /// No description provided for @locRejectionReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for rejection'**
+  String get locRejectionReason;
+
+  /// No description provided for @locBlockedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A rejected location stays blocked unless an admin unblocks it.'**
+  String get locBlockedNote;
+
+  /// No description provided for @locNeedsApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to change. Needs admin approval.'**
+  String get locNeedsApproval;
+
+  /// No description provided for @locNoPlaceName.
+  ///
+  /// In en, this message translates to:
+  /// **'No place name found. Pick again, or type the area name.'**
+  String get locNoPlaceName;
+
+  /// No description provided for @mapSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Search failed. Please try again.'**
+  String get mapSearchFailed;
+
+  /// No description provided for @mapNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No place found.'**
+  String get mapNoResults;
+
   /// Shown when the registration draft is missing during OTP step
   ///
   /// In en, this message translates to:

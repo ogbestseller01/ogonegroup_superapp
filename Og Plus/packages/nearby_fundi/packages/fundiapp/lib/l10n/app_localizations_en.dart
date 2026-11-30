@@ -57,6 +57,75 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickActions => 'Quick Actions';
 
   @override
+  String get locTitle => 'Change location';
+
+  @override
+  String get locCurrent => 'Current location';
+
+  @override
+  String get locNew => 'New location';
+
+  @override
+  String get locReview => 'Review and submit';
+
+  @override
+  String get locConfirmTitle => 'Confirm location change';
+
+  @override
+  String get locConfirmBody => 'Your location will change only after an admin approves it.';
+
+  @override
+  String get locReasonLabel => 'Reason for the change';
+
+  @override
+  String get locReasonHint => 'Why are you changing location?';
+
+  @override
+  String get locReasonMin => 'At least 10 characters';
+
+  @override
+  String get locSubmit => 'Submit';
+
+  @override
+  String get locSubmitted => 'Sent. Waiting for admin approval.';
+
+  @override
+  String get locSubmitFailed => 'Could not send the request. Please try again.';
+
+  @override
+  String get locLoadFailed => 'Could not load your location.';
+
+  @override
+  String get locPendingTitle => 'Waiting for approval';
+
+  @override
+  String get locPendingBody => 'You can send another request after this one is reviewed.';
+
+  @override
+  String get locYourReason => 'Your reason';
+
+  @override
+  String get locRejectedTitle => 'Last request was rejected';
+
+  @override
+  String get locRejectionReason => 'Reason for rejection';
+
+  @override
+  String get locBlockedNote => 'A rejected location stays blocked unless an admin unblocks it.';
+
+  @override
+  String get locNeedsApproval => 'Tap to change. Needs admin approval.';
+
+  @override
+  String get locNoPlaceName => 'No place name found. Pick again, or type the area name.';
+
+  @override
+  String get mapSearchFailed => 'Search failed. Please try again.';
+
+  @override
+  String get mapNoResults => 'No place found.';
+
+  @override
   String get registrationSessionLost => 'Registration session lost. Please start again.';
 
   @override

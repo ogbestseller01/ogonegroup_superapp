@@ -86,6 +86,8 @@ class $AssetsFundiGen {
 class $AssetsProfileGen {
   const $AssetsProfileGen();
 
+  final String changeLocationScreen =
+      'lib/screens/fundi/profile/change_location_screen.dart';
   final String editProfileScreen =
       'lib/screens/fundi/profile/edit_profile_screen.dart';
   final String fundiProfileScreen =

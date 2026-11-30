@@ -16,6 +16,7 @@ import '../../../providers/theme_provider.dart';
 import '../../../widgets/app_network_image.dart';
 import '../../../widgets/confirmation_dialog.dart';
 import '../../notifications/notification_list_screen.dart';
+import 'change_location_screen.dart';
 import 'manage_services_screen.dart';
 
 // ─── Shared look helpers ─────────────────────────────────────────────────
@@ -85,6 +86,17 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       MaterialPageRoute(builder: (_) => const ManageServicesScreen()),
     );
     // Refresh after returning (in case admin already approved)
+    if (mounted) {
+      context.read<TechnicianProvider>().fetchMyProfile();
+    }
+  }
+
+  /// Location changes need a reason and admin approval.
+  Future<void> _changeLocation() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ChangeLocationScreen()),
+    );
     if (mounted) {
       context.read<TechnicianProvider>().fetchMyProfile();
     }
@@ -1054,6 +1066,16 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                             _servicesCard(isDark, l10n, t, catalog),
                             const SizedBox(height: 18),
                             _detailsCard(isDark, l10n, t),
+                            const SizedBox(height: 18),
+                            _menuCard(isDark, [
+                              _menuTile(
+                                isDark,
+                                icon: Icons.edit_location_alt_outlined,
+                                title: l10n.locTitle,
+                                subtitle: l10n.locNeedsApproval,
+                                onTap: _changeLocation,
+                              ),
+                            ]),
                             const SizedBox(height: 26),
 
                             // ── Settings menus ──

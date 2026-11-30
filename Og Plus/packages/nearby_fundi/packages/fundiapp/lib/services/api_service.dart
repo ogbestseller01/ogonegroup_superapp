@@ -320,6 +320,35 @@ class ApiService {
         headers: {'Accept-Language': locale},
       );
 
+  // ── Location change requests (approval workflow) ──────────
+
+  Future<ApiResponse> getLocationChangeOptions({String locale = 'en'}) =>
+      _get(
+        '/v19/technicians/location-changes',
+        headers: {'Accept-Language': locale},
+      );
+
+  /// Without coordinates the server geocodes [area].
+  Future<ApiResponse> submitLocationChange({
+    required String area,
+    double? latitude,
+    double? longitude,
+    required String reason,
+    String locale = 'en',
+  }) =>
+      _post(
+        '/v19/technicians/location-changes',
+        data: {
+          'area': area,
+          if (latitude != null && longitude != null) ...{
+            'latitude': latitude,
+            'longitude': longitude,
+          },
+          'reason': reason,
+        },
+        headers: {'Accept-Language': locale},
+      );
+
   // ============================================================
   // SECTION 4: LOCATION & HEARTBEAT
   // ============================================================

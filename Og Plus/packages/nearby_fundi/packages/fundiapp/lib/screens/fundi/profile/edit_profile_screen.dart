@@ -2,9 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:fundiapp_sdk/screens/fundi/profile/pick_map_location_screen.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/app_theme.dart';
@@ -13,6 +11,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/technician_provider.dart';
 import '../../../widgets/app_network_image.dart';
 import '../../../widgets/custom_button.dart';
+import 'change_location_screen.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -30,8 +29,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _areaC = TextEditingController();
 
   File? _photo;
-  double? _lat;
-  double? _lng;
   bool _saving = false;
 
   @override
@@ -44,8 +41,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _phoneC.text = user?.phone ?? '';
     _bioC.text = tech?.bio ?? '';
     _areaC.text = tech?.area ?? '';
-    _lat = tech?.latitude;
-    _lng = tech?.longitude;
 
     final nida = tech?.nida ?? '';
     _nidaC.text = nida.length > 8
@@ -82,25 +77,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (picked != null && mounted) setState(() => _photo = File(picked.path));
   }
 
-  Future<void> _pickOnMap() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
+  /// Location is changed on its own screen and needs admin approval.
+  Future<void> _changeLocation() async {
+    await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => PickMapLocationScreen(
-          initialCenter:
-          (_lat != null && _lng != null) ? LatLng(_lat!, _lng!) : null,
-          initialPlaceName:
-          _areaC.text.trim().isNotEmpty ? _areaC.text.trim() : null,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const ChangeLocationScreen()),
     );
-    if (result != null && mounted) {
-      setState(() {
-        _areaC.text = result['name'] as String? ?? '';
-        _lat = result['lat'] as double?;
-        _lng = result['lng'] as double?;
-      });
-    }
+    if (!mounted) return;
+    final provider = context.read<TechnicianProvider>();
+    await provider.fetchMyProfile();
+    if (!mounted) return;
+    _areaC.text = provider.technician?.area ?? _areaC.text;
   }
 
   Future<void> _save() async {
@@ -120,15 +107,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
     if (!userOk) return _fail(auth.errorMessage ?? l10n.updateFailed);
 
-    // 2) technician details — typed area is geocoded server-side
-    final area = _areaC.text.trim();
+    // 2) technician details. Location is NOT sent from here.
     final techOk = await tech.updateProfile({
       'bio': _bioC.text.trim(),
-      if (area.isNotEmpty) 'area': area,
-      if (area.isNotEmpty && _lat != null && _lng != null) ...{
-        'latitude': _lat,
-        'longitude': _lng,
-      },
     });
     if (!techOk) return _fail(tech.error ?? l10n.updateFailed);
 
@@ -268,42 +249,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _areaC,
-                textCapitalization: TextCapitalization.words,
-                // Typed text invalidates old map coordinates; backend re-geocodes.
-                onChanged: (_) => setState(() {
-                  _lat = null;
-                  _lng = null;
-                }),
+                readOnly: true,
+                onTap: _saving ? null : _changeLocation,
                 decoration: InputDecoration(
                   labelText: l10n.area,
-                  hintText: l10n.typeAreaOrPickOnMap,
+                  helperText: l10n.locNeedsApproval,
+                  helperMaxLines: 2,
                   prefixIcon: const Icon(Icons.location_on_outlined),
-                  suffixIcon: IconButton(
-                    icon: Icon(Icons.map_outlined,
-                        color: theme.colorScheme.primary),
-                    tooltip: l10n.pickOnMap,
-                    onPressed: _pickOnMap,
-                  ),
+                  suffixIcon: const Icon(Icons.chevron_right_rounded),
                 ),
               ),
-              if (_lat != null && _lng != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.check_circle,
-                            size: 16, color: Colors.green),
-                        const SizedBox(width: 6),
-                        Text(l10n.locationSetOnMap,
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: Colors.green)),
-                      ],
-                    ),
-                  ),
-                ),
               const SizedBox(height: 28),
               CustomButton(
                 text: l10n.saveChanges,
