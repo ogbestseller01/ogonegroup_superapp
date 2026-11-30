@@ -7,7 +7,7 @@ class TechnicianService {
 
   factory TechnicianService.fromJson(Map<String, dynamic> json) =>
       TechnicianService(
-        id: _asInt(json['id']),
+        id: _asInt(json['id'] ?? json['service_id']),
         name: json['name']?.toString() ?? '',
       );
 
@@ -317,12 +317,12 @@ class Technician {
             .map((e) => TechnicianService.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       } else if (rawServices.isNotEmpty && rawServices.first is String) {
+        // Names only: the real ids are unknown. 0 = "unknown"; the booking
+        // dialog looks the id up by name in the service list. Never invent
+        // ids, or the wrong service gets booked.
         serviceObjs = [
-          for (var i = 0; i < rawServices.length; i++)
-            TechnicianService(
-              id: i + 1,
-              name: rawServices[i].toString(),
-            ),
+          for (final raw in rawServices)
+            TechnicianService(id: 0, name: raw.toString()),
         ];
       }
     }

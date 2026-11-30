@@ -82,7 +82,6 @@ class RequestProvider extends ChangeNotifier {
     required int technicianId,
     required int serviceId,
     required String description,
-    int? categoryId,
     double? latitude,
     double? longitude,
   }) async {
@@ -103,7 +102,6 @@ class RequestProvider extends ChangeNotifier {
         technicianId: technicianId,
         serviceId: serviceId,
         description: description,
-        categoryId: categoryId,
         latitude: latitude,
         longitude: longitude,
       );

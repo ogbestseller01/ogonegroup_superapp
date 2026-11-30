@@ -13,6 +13,8 @@ import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/request_provider.dart';
+import '../providers/service_provider.dart';
+import '../models/service.dart';
 import '../models/technician.dart';
 import '../config/app_theme.dart';
 import '../services/location_service.dart';
@@ -38,6 +40,9 @@ class _RequestDialogState extends State<RequestDialog> {
 
   int? _selectedServiceId;
 
+  /// Once the user picks from the dropdown, auto-fill stops changing it.
+  bool _serviceTouched = false;
+
   bool _isSubmitting = false;
   bool _isSuccess = false;
   String? _errorMessage;
@@ -62,8 +67,15 @@ class _RequestDialogState extends State<RequestDialog> {
   void initState() {
     super.initState();
 
-    // ── Pre-fill service ──
-    _selectedServiceId = _resolveServiceId(widget.technician.serviceObjects);
+    // The service is pre-filled in build(), so it also works when the
+    // service list arrives after the dialog has opened.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final serviceProvider = context.read<ServiceProvider>();
+      if (serviceProvider.services.isEmpty && !serviceProvider.isLoading) {
+        serviceProvider.fetchServices();
+      }
+    });
 
     // ── Pre-fill location ──
     if (BookingPrefill.hasLocation) {
@@ -85,37 +97,68 @@ class _RequestDialogState extends State<RequestDialog> {
     super.dispose();
   }
 
+  static String _norm(String? v) => (v ?? '').trim().toLowerCase();
+
+  /// True when [name] is this service's name in any language.
+  bool _isNamed(Service s, String name) =>
+      name.isNotEmpty &&
+          (_norm(s.name) == name ||
+              _norm(s.nameEn) == name ||
+              _norm(s.nameSw) == name);
+
+  /// The fundi's services that can really be booked: each has a real id (found
+  /// by name if the API sent names only), appears once, and is shown in the
+  /// app language when the service list knows it.
+  List<TechnicianService> _bookableServices(List<Service> catalogue) {
+    final result = <TechnicianService>[];
+    final seen = <int>{};
+
+    for (final own in widget.technician.serviceObjects) {
+      Service? match;
+      for (final s in catalogue) {
+        if (own.id > 0 ? s.id == own.id : _isNamed(s, _norm(own.name))) {
+          match = s;
+          break;
+        }
+      }
+      final id = own.id > 0 ? own.id : (match?.id ?? 0);
+      if (id <= 0 || !seen.add(id)) continue;
+      result.add(TechnicianService(id: id, name: match?.name ?? own.name));
+    }
+    return result;
+  }
+
   /// Picks the service to pre-select, in this order:
   /// 1. the service id chosen in the search engine,
   /// 2. the same service matched by name,
-  /// 3. a service matching the text typed in the search engine,
+  /// 3. the only service matching the text typed in the search engine,
   /// 4. the fundi's only service.
-  int? _resolveServiceId(List<dynamic> services) {
-    if (services.isEmpty) return null;
-
-    String norm(String? v) => (v ?? '').trim().toLowerCase();
+  int? _resolveServiceId(
+      List<TechnicianService> options, List<Service> catalogue) {
+    if (options.isEmpty) return null;
 
     final id = BookingPrefill.serviceId;
-    if (id != null && services.any((s) => s.id == id)) return id;
+    if (id != null && options.any((s) => s.id == id)) return id;
 
-    final name = norm(BookingPrefill.serviceName);
+    final name = _norm(BookingPrefill.serviceName);
     if (name.isNotEmpty) {
-      for (final s in services) {
-        if (norm(s.name) == name) return s.id as int;
+      for (final s in options) {
+        if (_norm(s.name) == name) return s.id;
       }
     }
 
-    final query = norm(BookingPrefill.serviceQuery);
+    final query = _norm(BookingPrefill.serviceQuery);
     if (query.length >= 2) {
-      for (final s in services) {
-        final n = norm(s.name);
-        if (n.isNotEmpty && (n.contains(query) || query.contains(n))) {
-          return s.id as int;
-        }
-      }
+      final matches = options.where((option) {
+        if (_norm(option.name).contains(query)) return true;
+        return catalogue.any(
+                (s) => s.id == option.id && s.matchesSearch(query, 'en'));
+      }).toList();
+      // Two or more matches: let the user choose.
+      if (matches.length == 1) return matches.first.id;
     }
 
-    if (services.length == 1) return services.first.id as int;
+    if (options.length == 1) return options.first.id;
     return null;
   }
 
@@ -337,7 +380,11 @@ class _RequestDialogState extends State<RequestDialog> {
     final l10n = AppLocalizations.of(context)!;
 
     final theme = Theme.of(context);
-    final services = widget.technician.serviceObjects;
+    final catalogue = context.watch<ServiceProvider>().localizedServices;
+    final services = _bookableServices(catalogue);
+    if (!_serviceTouched) {
+      _selectedServiceId = _resolveServiceId(services, catalogue);
+    }
     final hasServices = services.isNotEmpty;
 
     // Responsive sizing
@@ -403,6 +450,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                 )
                               else
                                 DropdownButtonFormField<int?>(
+                                  key: ValueKey(_selectedServiceId),
                                   value: _selectedServiceId,
                                   isExpanded: true,
                                   decoration: _fieldDecoration(
@@ -425,6 +473,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                   ],
                                   onChanged: (value) {
                                     setState(() {
+                                      _serviceTouched = true;
                                       _selectedServiceId = value;
                                       _errorMessage = null;
                                     });
@@ -563,8 +612,12 @@ class _RequestDialogState extends State<RequestDialog> {
                                     height: 50,
                                     child: ElevatedButton(
                                       // Disable button if there's a contact error
-                                      onPressed:
-                                      error != null ? null : _submitRequest,
+                                      // Also wait for the first GPS fix, so a
+                                      // request is not sent without it.
+                                      onPressed: error != null ||
+                                          (_locating && _lat == null)
+                                          ? null
+                                          : _submitRequest,
                                       style: _buttonStyle(),
                                       child: Text(
                                         l10n.submitRequest,

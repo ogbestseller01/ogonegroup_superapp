@@ -268,6 +268,10 @@ class _NearbyScreenState extends State<NearbyScreen>
   int _searchRequestId = 0;
   _Place? _pickedPlace;
 
+  /// Text put in the location field by auto-detect. While the field still
+  /// holds it, it does not count as something the user needs to clear.
+  String? _autoFilledLocation;
+
   SharedPreferences? _prefs;
   List<String> _searchHistory = [];
   List<_Place> _placeSuggestions = [];
@@ -531,6 +535,7 @@ class _NearbyScreenState extends State<NearbyScreen>
       _suggestionDebounce?.cancel();
       _suggestionRequestId++;
 
+      _autoFilledLocation = name;
       _locationController.text = name;
       _pickedPlace = _Place(
         name: name,
@@ -850,6 +855,13 @@ class _NearbyScreenState extends State<NearbyScreen>
 
     unawaited(_saveToHistory(place));
 
+    // Never leave the previous search's location behind for the booking form.
+    if (lat != null && lng != null) {
+      BookingPrefill.setLocation(lat: lat, lng: lng, placeName: place);
+    } else {
+      BookingPrefill.clearLocation();
+    }
+
     final techProvider = context.read<TechnicianProvider>();
     techProvider.clearTechnicians();
 
@@ -866,7 +878,10 @@ class _NearbyScreenState extends State<NearbyScreen>
     _locationFocus.unfocus();
 
     if (!succeeded) {
-      _showErrorSnackBar(context.t.nearbySearchFailed);
+      // Still loading means a newer search (a refresh) replaced this one.
+      if (!techProvider.isLoading) {
+        _showErrorSnackBar(context.t.nearbySearchFailed);
+      }
       return;
     }
 
@@ -877,48 +892,45 @@ class _NearbyScreenState extends State<NearbyScreen>
     await _fetchRoutesForTechnicians();
   }
 
+  /// The typed text to send as a keyword. Null when it only names the selected
+  /// service: the service id already filters for that, and sending partial or
+  /// other-language text as well could hide every result.
+  String? get _searchKeyword {
+    final query = _serviceSearchQuery.trim();
+    if (query.isEmpty) return null;
+    final namesSelected = context.read<ServiceProvider>().localizedServices.any(
+          (s) =>
+      s.id == _selectedServiceId &&
+          s.matchesSearch(query, _currentLocale),
+    );
+    return namesSelected ? null : query;
+  }
+
   /// SERVICES ONLY: categories are no longer sent from the search engine.
   Future<bool> _fetchTechnicians(
       TechnicianProvider techProvider, {
         required String place,
         double? lat,
         double? lng,
-      }) async {
-    final search =
-    _serviceSearchQuery.isNotEmpty ? _serviceSearchQuery : null;
-
-    Future<void> byPlace() => techProvider.searchByPlace(
+      }) {
+    if (lat != null && lng != null) {
+      return techProvider.searchByCoordinates(
+        lat: lat,
+        lng: lng,
+        serviceId: _selectedServiceId,
+        radius: _searchRadiusKm,
+        search: _searchKeyword,
+        locale: _currentLocale,
+        placeName: place,
+      );
+    }
+    return techProvider.searchByPlace(
       place: place,
       serviceId: _selectedServiceId,
       radius: _searchRadiusKm,
-      search: search,
+      search: _searchKeyword,
       locale: _currentLocale,
     );
-
-    try {
-      if (lat != null && lng != null) {
-        try {
-          await techProvider.searchByCoordinates(
-            lat: lat,
-            lng: lng,
-            serviceId: _selectedServiceId,
-            radius: _searchRadiusKm,
-            search: search,
-            locale: _currentLocale,
-            placeName: place,
-          );
-        } catch (e) {
-          debugPrint('Coordinate search failed: $e');
-          await byPlace();
-        }
-      } else {
-        await byPlace();
-      }
-      return true;
-    } catch (e) {
-      debugPrint('Search error: $e');
-      return false;
-    }
   }
 
   void _collapsePanelIfResults() {
@@ -978,6 +990,8 @@ class _NearbyScreenState extends State<NearbyScreen>
             ? techProvider.searchPlace!
             : place,
       );
+    } else {
+      BookingPrefill.clearLocation();
     }
   }
 
@@ -1072,9 +1086,14 @@ class _NearbyScreenState extends State<NearbyScreen>
   // CLEAR
   // ==============================================================
 
+  /// True when the location field holds something other than the auto-fill.
+  bool get _hasTypedLocation =>
+      _locationController.text.isNotEmpty &&
+          _locationController.text != _autoFilledLocation;
+
   /// True when there is anything for the "clear search" button to reset.
   bool _hasSearchState(TechnicianProvider p) =>
-      _locationController.text.isNotEmpty ||
+      _hasTypedLocation ||
           _serviceSearchController.text.isNotEmpty ||
           _searchedArea.isNotEmpty ||
           _selectedServiceId != null ||
@@ -1088,6 +1107,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     _suggestionRequestId++;
     _searchRequestId++;
     _pickedPlace = null;
+    _autoFilledLocation = null;
     BookingPrefill.clear();
 
     setState(() {
@@ -1108,6 +1128,9 @@ class _NearbyScreenState extends State<NearbyScreen>
     context.read<TechnicianProvider>().clearTechnicians();
     _locationFocus.unfocus();
     _applyCamera(TanzaniaMap.center, TanzaniaMap.defaultZoom);
+
+    // Back to the default: the user's current location.
+    unawaited(_fillCurrentLocation(silent: true));
   }
 
   // ==============================================================
@@ -1173,8 +1196,11 @@ class _NearbyScreenState extends State<NearbyScreen>
   List<Service> _getFilteredServices(List<Service> services) {
     if (_serviceSearchQuery.trim().isEmpty) return services;
     final query = _serviceSearchQuery.toLowerCase().trim();
+    // The selected chip always stays visible, so its tick can be seen.
     return services
-        .where((service) => service.matchesSearch(query, _currentLocale))
+        .where((service) =>
+    service.id == _selectedServiceId ||
+        service.matchesSearch(query, _currentLocale))
         .toList();
   }
 
@@ -1197,12 +1223,13 @@ class _NearbyScreenState extends State<NearbyScreen>
     int? matchId;
     if (query.isNotEmpty) {
       for (final s in all) {
-        if (s.name.trim().toLowerCase() == query) {
+        if ([s.name, s.nameEn, s.nameSw]
+            .any((n) => n?.trim().toLowerCase() == query)) {
           matchId = s.id;
           break;
         }
       }
-      if (matchId == null) {
+      if (matchId == null && query.length >= 2) {
         final partial =
         all.where((s) => s.matchesSearch(query, _currentLocale)).toList();
         if (partial.length == 1) matchId = partial.first.id;
@@ -1888,8 +1915,7 @@ class _NearbyScreenState extends State<NearbyScreen>
       maxScaleFactor: 1.2,
     );
 
-    final hasFilters =
-        _locationController.text.isNotEmpty || _selectedServiceId != null;
+    final hasFilters = _hasTypedLocation || _selectedServiceId != null;
     final hasTechnicians = techProvider.technicians.isNotEmpty;
 
     final showCarousel =
@@ -2397,6 +2423,8 @@ class _NearbyScreenState extends State<NearbyScreen>
                     focusedBorder: _borderless(14),
                   ),
                   onChanged: _onServiceQueryChanged,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _performSearch(),
                 ),
               ),
 

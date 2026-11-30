@@ -18,10 +18,12 @@ class TechnicianProvider extends ChangeNotifier {
   double? _searchLng;
   String? _searchPlace;
 
-  String? _lastPlace;
-  int? _lastServiceId;
-  int? _lastCategoryId;
-  int _lastRadius = 20;
+  /// Repeats the last search exactly as it was made (coordinates stay
+  /// coordinates, with the same filters and locale).
+  Future<bool> Function()? _repeatLastSearch;
+
+  /// Bumps on every new search and on clear, so late responses are ignored.
+  int _searchGeneration = 0;
 
   // Meta info from API response
   Map<String, dynamic>? _searchMeta;
@@ -61,73 +63,69 @@ class TechnicianProvider extends ChangeNotifier {
 
   // ─── Refresh last search ───────────────────────────────────────────────
   Future<void> refreshLastSearch() async {
-    if (_lastPlace != null && _lastPlace!.isNotEmpty) {
-      await searchByPlace(
-        place: _lastPlace!,
-        serviceId: _lastServiceId,
-        categoryId: _lastCategoryId,
-        radius: _lastRadius,
-        locale: '',
-      );
-    }
+    await _repeatLastSearch?.call();
   }
 
   // ─── Search by place name ──────────────────────────────────────────────
-  Future<void> searchByPlace({
+  /// Returns false if the request failed or was replaced by a newer one.
+  Future<bool> searchByPlace({
     required String place,
     int? serviceId,
-    int? categoryId,
     int radius = 20,
     required String locale,
     String? search,
   }) async {
-    _lastPlace = place;
-    _lastServiceId = serviceId;
-    _lastCategoryId = categoryId;
-    _lastRadius = radius;
+    _repeatLastSearch = () => searchByPlace(
+      place: place,
+      serviceId: serviceId,
+      radius: radius,
+      locale: locale,
+      search: search,
+    );
 
+    final generation = ++_searchGeneration;
     _setLoading(true);
 
     try {
       final res = await _api.searchTechniciansByPlace(
         place: place,
         serviceId: serviceId,
-        categoryId: categoryId,
         radius: radius,
         search: search,
         locale: locale,
       );
+      if (generation != _searchGeneration) return false;
       _handlePlaceSearchResponse(res);
+      return res.success || res.data != null;
     } catch (e) {
-      _error = e.toString();
-      _technicians = [];
-      _searchLat = null;
-      _searchLng = null;
-      _searchPlace = null;
-      _searchMeta = null;
-      _filters = null;
-      _meta = null;
-      _isLoading = false;
-      notifyListeners();
+      if (generation != _searchGeneration) return false;
+      _failSearch(e);
+      return false;
     }
   }
 
   // ─── Search by GPS coordinates (Map Picker / My location) ──────────────
-  Future<void> searchByCoordinates({
+  /// Returns false if the request failed or was replaced by a newer one.
+  Future<bool> searchByCoordinates({
     required double lat,
     required double lng,
     int? serviceId,
-    int? categoryId,
     int radius = 20,
     String? search,
     String locale = 'en',
     String? placeName,
   }) async {
-    _lastPlace = placeName ?? '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
-    _lastServiceId = serviceId;
-    _lastCategoryId = categoryId;
-    _lastRadius = radius;
+    _repeatLastSearch = () => searchByCoordinates(
+      lat: lat,
+      lng: lng,
+      serviceId: serviceId,
+      radius: radius,
+      search: search,
+      locale: locale,
+      placeName: placeName,
+    );
 
+    final generation = ++_searchGeneration;
     _setLoading(true);
 
     try {
@@ -136,25 +134,43 @@ class TechnicianProvider extends ChangeNotifier {
         lng: lng,
         radius: radius,
         serviceId: serviceId,
-        categoryId: categoryId,
         search: search,
         locale: locale,
       );
+      if (generation != _searchGeneration) return false;
 
-      _searchLat = lat;
-      _searchLng = lng;
-      _searchPlace = placeName ?? _lastPlace;
+      final ok = res.success && res.data != null;
+      _searchLat = ok ? lat : null;
+      _searchLng = ok ? lng : null;
+      _searchPlace = ok
+          ? (placeName ??
+          '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}')
+          : null;
+      // Drop the previous search's details before reading the new response.
+      _searchMeta = null;
+      _filters = null;
+      _meta = null;
 
       _handleListResponse(res);
+      return ok;
     } catch (e) {
-      _error = e.toString();
-      _technicians = [];
-      _searchLat = null;
-      _searchLng = null;
-      _searchPlace = null;
-      _isLoading = false;
-      notifyListeners();
+      if (generation != _searchGeneration) return false;
+      _failSearch(e);
+      return false;
     }
+  }
+
+  void _failSearch(Object e) {
+    _error = e.toString();
+    _technicians = [];
+    _searchLat = null;
+    _searchLng = null;
+    _searchPlace = null;
+    _searchMeta = null;
+    _filters = null;
+    _meta = null;
+    _isLoading = false;
+    notifyListeners();
   }
 
   // ─── Legacy fetchNearby (calls searchByCoordinates) ────────────────────
@@ -162,7 +178,6 @@ class TechnicianProvider extends ChangeNotifier {
     required double lat,
     required double lng,
     int? serviceId,
-    int? categoryId,
     int radius = 20,
     String? search,
     String locale = 'en',
@@ -171,7 +186,6 @@ class TechnicianProvider extends ChangeNotifier {
       lat: lat,
       lng: lng,
       serviceId: serviceId,
-      categoryId: categoryId,
       radius: radius,
       search: search,
       locale: locale,
@@ -180,6 +194,8 @@ class TechnicianProvider extends ChangeNotifier {
 
   // ─── Clear state ───────────────────────────────────────────────────────
   void clearTechnicians() {
+    _searchGeneration++;
+    _repeatLastSearch = null;
     _technicians = [];
     _searchLat = null;
     _searchLng = null;
@@ -462,7 +478,7 @@ class TechnicianProvider extends ChangeNotifier {
 
           if (hasFilters && totalNearby > 0) {
             _error =
-            'No technicians found with the selected filters. Try clearing filters or selecting a different service/category.';
+            'No technicians found with the selected filters. Try clearing filters or selecting a different service.';
           } else if (totalNearby == 0) {
             _error = res.message ??
                 'No technicians found nearby. Try a different location.';

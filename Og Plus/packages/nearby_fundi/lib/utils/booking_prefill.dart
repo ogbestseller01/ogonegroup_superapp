@@ -2,7 +2,8 @@
 //
 // Carries the search context (selected service + search location) from the
 // Nearby search screen to the booking dialog, without changing any route
-// arguments. NearbyScreen writes to it, RequestDialog reads it.
+// arguments. NearbyScreen writes to it, RequestDialog reads it, and
+// AuthProvider clears it when the session ends.
 
 class BookingPrefill {
   BookingPrefill._();
@@ -36,12 +37,14 @@ class BookingPrefill {
     BookingPrefill.placeName = placeName;
   }
 
-  static void clear() {
-    serviceId = null;
-    serviceName = null;
-    serviceQuery = null;
+  static void clearLocation() {
     lat = null;
     lng = null;
     placeName = null;
+  }
+
+  static void clear() {
+    setService();
+    clearLocation();
   }
 }

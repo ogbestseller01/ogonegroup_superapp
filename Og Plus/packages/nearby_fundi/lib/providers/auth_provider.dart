@@ -13,6 +13,7 @@ import '../services/api_service.dart';
 import '../services/fcm_service.dart';
 import '../services/google_auth_service.dart';
 import '../services/storage_service.dart';
+import '../utils/booking_prefill.dart';
 
 enum GoogleLoginOutcome { success, cancelled, failed }
 
@@ -47,6 +48,7 @@ class AuthProvider extends ChangeNotifier {
   /// wiped on logout / account switch. Add new per-user keys here.
   static const List<String> _userScopedPrefPrefixes = [
     'location_search_history',
+    'picker_history__',
   ];
 
   User? _user;
@@ -607,6 +609,7 @@ class AuthProvider extends ChangeNotifier {
       _error = null;
       _lastGoogleWasNew = false;
       _sessionEpoch++; // <- every per-session provider is rebuilt
+      BookingPrefill.clear(); // static: would otherwise reach the next user
       _safeNotify();
 
       try {
@@ -721,6 +724,7 @@ class AuthProvider extends ChangeNotifier {
     if (_user != null && _user!.id != parsed.id) {
       final oldToken = _token;
       _sessionEpoch++;
+      BookingPrefill.clear();
       await _wipeUserScopedPrefs();
       if (oldToken != null) unawaited(_revokeRemote(oldToken, null));
     }
