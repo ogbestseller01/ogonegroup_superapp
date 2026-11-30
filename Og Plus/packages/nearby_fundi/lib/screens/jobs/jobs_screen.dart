@@ -50,10 +50,23 @@ class _JobsScreenState extends State<JobsScreen> {
     super.dispose();
   }
 
+  // ============================================================
+  // FIXED BACK HANDLER
+  // ============================================================
   void _handleBack() {
-    // FIXED: Pop the current screen to return to the Chat (or previous screen).
-    // Previously, it forced navigation to Home, which would break the Chat -> Jobs flow.
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+
+    if (navigator.canPop()) {
+      // Normal case: Chat → Jobs, Home → Jobs (with stack), etc.
+      navigator.pop();
+    } else {
+      // Jobs is the only route on the stack (common with bottom-nav /
+      // drawer or mini-app entry). Go cleanly to Home.
+      navigator.pushNamedAndRemoveUntil(
+        AppRoutes.home,
+            (route) => false,
+      );
+    }
   }
 
   void _openChat(Job job) {
@@ -104,38 +117,47 @@ class _JobsScreenState extends State<JobsScreen> {
     final theme = Theme.of(context);
     final hPad = MediaQuery.of(context).size.width > 600 ? 28.0 : 16.0;
 
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text(
-          l10n.jobs,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
+    return PopScope(
+      // Let the system back button also go through our logic
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          title: Text(
+            l10n.jobs,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 20,
+            ),
           ),
-        ),
-        elevation: 0,
-        backgroundColor: AppTheme.primary,
-        foregroundColor: Colors.white,
-        automaticallyImplyLeading: false,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
-          onPressed: _handleBack,
-          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-            onPressed: () => provider.loadJobs(),
-            tooltip: l10n.refresh,
+          elevation: 0,
+          backgroundColor: AppTheme.primary,
+          foregroundColor: Colors.white,
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+            onPressed: _handleBack,
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        color: AppTheme.primary,
-        child: _body(provider, l10n, theme, hPad),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+              onPressed: () => provider.loadJobs(),
+              tooltip: l10n.refresh,
+            ),
+          ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: _refresh,
+          color: AppTheme.primary,
+          child: _body(provider, l10n, theme, hPad),
+        ),
       ),
     );
   }
