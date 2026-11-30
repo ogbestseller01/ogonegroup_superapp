@@ -24,14 +24,23 @@
 // - All user-facing strings come from AppLocalizations (en / sw).
 //
 // Search engine:
-// - The location field is auto-filled with the user's current location on
-//   first open (editable; the "my location" button re-detects it).
+// - The location field is auto-filled with the user's current location by
+//   default (editable; the "my location" button re-detects it). It waits for
+//   the saved session to load, falls back to a recent last-known position,
+//   and retries when the user returns after enabling location.
 // - SERVICES ONLY: no category fetching / filtering in the search engine
 //   (categories stay on the backend).
 // - Typing a specific service (e.g. "AC Repair") auto-selects the matching
-//   service chip (tick state).
-// - The selected service (id + name + typed text) and the search location
-//   are published to BookingPrefill so the booking dialog opens pre-filled.
+//   service chip (tick state) and moves it to the front of the row.
+//
+// Booking pre-fill (search -> profile -> booking dialog):
+// - After every SUCCESSFUL search, the service (id, name, typed text) and the
+//   searched place with its coordinates (e.g. "Bunju") are committed to
+//   BookingPrefill as one SearchContext. Coordinates come from the server's
+//   search origin, else the picked / passed coordinates, else a client-side
+//   geocode of the typed place.
+// - Every path into a technician profile re-applies that SearchContext first,
+//   so the booking dialog opens with the searched service and location.
 
 import 'dart:async';
 import 'dart:convert';
@@ -50,6 +59,7 @@ import '../../config/app_theme.dart';
 import '../../config/tanzania_map.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/service.dart';
+import '../../models/service_matcher.dart';
 import '../../models/technician.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/service_provider.dart';
@@ -157,6 +167,9 @@ class NearbyConstants {
   static const Duration locationTimeout = Duration(seconds: 15);
   static const Duration reverseGeocodeTimeout = Duration(seconds: 5);
 
+  /// Oldest cached position accepted when a fresh fix cannot be obtained.
+  static const Duration maxLastKnownAge = Duration(minutes: 15);
+
   /// When true, the search also runs automatically right after the current
   /// location is auto-filled. Default: only fill the field.
   static const bool autoSearchAfterLocate = false;
@@ -220,7 +233,7 @@ class NearbyScreen extends StatefulWidget {
 }
 
 class _NearbyScreenState extends State<NearbyScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _serviceSearchController =
   TextEditingController();
@@ -272,6 +285,16 @@ class _NearbyScreenState extends State<NearbyScreen>
   /// holds it, it does not count as something the user needs to clear.
   String? _autoFilledLocation;
 
+  /// True once the first automatic location fill has been started.
+  bool _autoFillStarted = false;
+
+  /// True after the user edits the location field, so a background retry
+  /// never overrides their choice (including deliberately leaving it empty).
+  bool _userEditedLocation = false;
+
+  /// Service list last seen, used to re-match typed text when it (re)loads.
+  Object? _serviceCatalogRef;
+
   SharedPreferences? _prefs;
   List<String> _searchHistory = [];
   List<_Place> _placeSuggestions = [];
@@ -300,6 +323,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     _pulseController = AnimationController(
       vsync: this,
@@ -312,14 +336,19 @@ class _NearbyScreenState extends State<NearbyScreen>
       _currentLocale = settings.locale;
       context.read<ServiceProvider>().fetchServices(locale: _currentLocale);
       _loadSearchHistory();
-
-      // Default the location to where the user is right now (editable).
-      unawaited(_fillCurrentLocation(silent: true));
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_retryAutoFillOnResume());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _routeRequestId++;
     _searchRequestId++;
     _mapReady = false;
@@ -465,6 +494,71 @@ class _NearbyScreenState extends State<NearbyScreen>
   // CURRENT LOCATION (auto-fill, editable)
   // ==============================================================
 
+  /// Starts the default location fill once the user is known to be logged in.
+  /// Called from build, because the saved session loads asynchronously and
+  /// may not be ready on the first frame.
+  void _scheduleInitialAutoFill() {
+    if (_autoFillStarted) return;
+    _autoFillStarted = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _userEditedLocation) return;
+      unawaited(_fillCurrentLocation(silent: true));
+    });
+  }
+
+  /// Fills the field after the user enables GPS or grants permission in system
+  /// settings. It never prompts: a prompt also fires "resumed" when closed,
+  /// which would loop.
+  Future<void> _retryAutoFillOnResume() async {
+    if (!mounted ||
+        !_autoFillStarted ||
+        _isLocating ||
+        _userEditedLocation ||
+        _locationController.text.trim().isNotEmpty ||
+        !AuthGuard.isLoggedIn(context)) {
+      return;
+    }
+
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final permission = await Geolocator.checkPermission();
+      if (permission != LocationPermission.whileInUse &&
+          permission != LocationPermission.always) {
+        return;
+      }
+    } catch (e) {
+      debugPrint('retryAutoFill error: $e');
+      return;
+    }
+
+    if (!mounted || _userEditedLocation) return;
+    await _fillCurrentLocation(silent: true);
+  }
+
+  /// A fresh GPS fix, or a recent cached one when the fix times out or fails
+  /// (common indoors). Rethrows the original error if neither is available.
+  Future<Position> _readPosition() async {
+    try {
+      return await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: NearbyConstants.locationTimeout,
+      );
+    } catch (error, stack) {
+      Position? last;
+      try {
+        last = await Geolocator.getLastKnownPosition();
+      } catch (_) {
+        last = null; // not supported on every platform
+      }
+      if (last != null &&
+          DateTime.now().difference(last.timestamp) <=
+              NearbyConstants.maxLastKnownAge) {
+        return last;
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
+  }
+
   /// Detects the user's position and puts a readable place name in the
   /// location field.
   ///
@@ -512,10 +606,7 @@ class _NearbyScreenState extends State<NearbyScreen>
         return;
       }
 
-      final position = await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: NearbyConstants.locationTimeout,
-      );
+      final position = await _readPosition();
       if (!mounted) return;
 
       final point = LatLng(position.latitude, position.longitude);
@@ -525,16 +616,25 @@ class _NearbyScreenState extends State<NearbyScreen>
       }
 
       // The user may have started typing while we were locating.
-      if (silent && _locationController.text.trim().isNotEmpty) return;
+      if (silent &&
+          (_userEditedLocation ||
+              _locationController.text.trim().isNotEmpty)) {
+        return;
+      }
 
       final name =
           await _reverseGeocodeName(point) ?? _coordinateLabel(point);
       if (!mounted) return;
-      if (silent && _locationController.text.trim().isNotEmpty) return;
+      if (silent &&
+          (_userEditedLocation ||
+              _locationController.text.trim().isNotEmpty)) {
+        return;
+      }
 
       _suggestionDebounce?.cancel();
       _suggestionRequestId++;
 
+      _userEditedLocation = false;
       _autoFilledLocation = name;
       _locationController.text = name;
       _pickedPlace = _Place(
@@ -666,6 +766,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   // ==============================================================
 
   void _onLocationQueryChanged(String value) {
+    _userEditedLocation = true;
     final query = value.trim();
 
     if (_pickedPlace != null && _pickedPlace!.name != query) {
@@ -804,6 +905,7 @@ class _NearbyScreenState extends State<NearbyScreen>
       return;
     }
 
+    _userEditedLocation = true;
     _locationController.text = name;
     _pickedPlace = _Place(name: name, full: name, lat: lat, lng: lng);
 
@@ -855,13 +957,6 @@ class _NearbyScreenState extends State<NearbyScreen>
 
     unawaited(_saveToHistory(place));
 
-    // Never leave the previous search's location behind for the booking form.
-    if (lat != null && lng != null) {
-      BookingPrefill.setLocation(lat: lat, lng: lng, placeName: place);
-    } else {
-      BookingPrefill.clearLocation();
-    }
-
     final techProvider = context.read<TechnicianProvider>();
     techProvider.clearTechnicians();
 
@@ -885,7 +980,10 @@ class _NearbyScreenState extends State<NearbyScreen>
       return;
     }
 
-    _publishBookingPrefill(techProvider, place);
+    // Snapshot the successful search (service + place + coordinates) so the
+    // profile and the booking dialog pre-fill from it.
+    await _commitSearchContext(techProvider, place, lat, lng);
+    if (!mounted || requestId != _searchRequestId) return;
 
     _collapsePanelIfResults();
     _updateMapBounds();
@@ -901,7 +999,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     final namesSelected = context.read<ServiceProvider>().localizedServices.any(
           (s) =>
       s.id == _selectedServiceId &&
-          s.matchesSearch(query, _currentLocale),
+          ServiceMatcher.matches(s, query, _currentLocale),
     );
     return namesSelected ? null : query;
   }
@@ -974,28 +1072,90 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
-  // BOOKING PRE-FILL
+  // BOOKING PRE-FILL (search -> profile -> booking dialog)
   // ==============================================================
 
-  /// Publishes the service + location of the last successful search so the
-  /// booking dialog opens pre-filled.
-  void _publishBookingPrefill(TechnicianProvider techProvider, String place) {
-    _publishService();
-
-    if (techProvider.hasSearchOrigin) {
-      BookingPrefill.setLocation(
-        lat: techProvider.searchLat!,
-        lng: techProvider.searchLng!,
-        placeName: (techProvider.searchPlace?.trim().isNotEmpty ?? false)
-            ? techProvider.searchPlace!
-            : place,
+  /// Forward-geocodes a typed place (e.g. "Bunju") when neither the picked
+  /// suggestion nor the server returned coordinates.
+  Future<_Place?> _geocodePlace(String query) async {
+    try {
+      final url = Uri.parse(
+        'https://nominatim.openstreetmap.org/search'
+            '?q=${Uri.encodeComponent(query)}'
+            '&format=json&limit=1&countrycodes=tz',
       );
-    } else {
-      BookingPrefill.clearLocation();
+      final response = await _http
+          .get(url, headers: {'User-Agent': 'NearbyFundi/1.0'})
+          .timeout(NearbyConstants.placeSearchTimeout);
+      if (response.statusCode != 200) return null;
+
+      final data = jsonDecode(response.body);
+      if (data is! List || data.isEmpty) return null;
+      final item = data.first as Map<String, dynamic>;
+      final lat = double.tryParse(item['lat']?.toString() ?? '');
+      final lng = double.tryParse(item['lon']?.toString() ?? '');
+      if (lat == null || lng == null) return null;
+      if (!TanzaniaMap.containsLatLng(LatLng(lat, lng))) return null;
+
+      final display = item['display_name']?.toString() ?? query;
+      return _Place(name: query, full: display, lat: lat, lng: lng);
+    } catch (e) {
+      debugPrint('geocodePlace error: $e');
+      return null;
     }
   }
 
-  /// Publishes the selected service (id + name) and the typed service text.
+  /// Snapshots the SUCCESSFUL search (service + place + coordinates) so the
+  /// profile and booking dialog can pre-fill from it.
+  Future<void> _commitSearchContext(
+      TechnicianProvider techProvider,
+      String place,
+      double? lat,
+      double? lng,
+      ) async {
+    // Coordinates: server origin > picked/passed coordinates > geocode.
+    double? oLat;
+    double? oLng;
+    if (techProvider.hasSearchOrigin) {
+      oLat = techProvider.searchLat;
+      oLng = techProvider.searchLng;
+    } else if (lat != null && lng != null) {
+      oLat = lat;
+      oLng = lng;
+    } else {
+      final g = await _geocodePlace(place);
+      if (g != null) {
+        oLat = g.lat;
+        oLng = g.lng;
+      }
+    }
+    if (!mounted) return;
+
+    // Service: selected chip (id + name) and the typed text.
+    String? serviceName;
+    if (_selectedServiceId != null) {
+      for (final s in context.read<ServiceProvider>().localizedServices) {
+        if (s.id == _selectedServiceId) {
+          serviceName = s.name;
+          break;
+        }
+      }
+    }
+    final query = _serviceSearchQuery.trim();
+
+    BookingPrefill.commitSearch(SearchContext(
+      serviceId: _selectedServiceId,
+      serviceName: serviceName,
+      serviceQuery: query.isEmpty ? null : query,
+      lat: oLat,
+      lng: oLng,
+      // The place the user typed / picked ("Bunju"), not the server's label.
+      placeName: place,
+    ));
+  }
+
+  /// Publishes the selected service (id + name) and the typed service text
+  /// while the user edits the filters (before the next search).
   void _publishService() {
     String? name;
     if (_selectedServiceId != null) {
@@ -1014,6 +1174,18 @@ class _NearbyScreenState extends State<NearbyScreen>
       query: _serviceSearchQuery.trim().isEmpty
           ? null
           : _serviceSearchQuery.trim(),
+    );
+  }
+
+  /// Every way into a profile goes through here (or re-applies the search
+  /// itself): the profile and booking dialog then see the search that
+  /// produced the results.
+  void _openTechnicianProfile(BuildContext ctx, int technicianId) {
+    BookingPrefill.reapplyLastSearch();
+    Navigator.pushNamed(
+      ctx,
+      AppRoutes.technicianDetail,
+      arguments: technicianId,
     );
   }
 
@@ -1108,6 +1280,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     _searchRequestId++;
     _pickedPlace = null;
     _autoFilledLocation = null;
+    _userEditedLocation = false; // back to the default behaviour
     BookingPrefill.clear();
 
     setState(() {
@@ -1194,14 +1367,21 @@ class _NearbyScreenState extends State<NearbyScreen>
   // ==============================================================
 
   List<Service> _getFilteredServices(List<Service> services) {
-    if (_serviceSearchQuery.trim().isEmpty) return services;
-    final query = _serviceSearchQuery.toLowerCase().trim();
+    final query = _serviceSearchQuery.trim();
+    if (query.isEmpty) return services;
     // The selected chip always stays visible, so its tick can be seen.
-    return services
+    final filtered = services
         .where((service) =>
     service.id == _selectedServiceId ||
-        service.matchesSearch(query, _currentLocale))
+        ServiceMatcher.matches(service, query, _currentLocale))
         .toList();
+
+    // An auto-selected chip goes first so it is never off screen.
+    if (_autoServiceSelected) {
+      final index = filtered.indexWhere((s) => s.id == _selectedServiceId);
+      if (index > 0) filtered.insert(0, filtered.removeAt(index));
+    }
+    return filtered;
   }
 
   /// Manual chip selection.
@@ -1217,29 +1397,16 @@ class _NearbyScreenState extends State<NearbyScreen>
   /// (e.g. "AC Repair") that service is selected automatically, so its chip
   /// shows the tick state. Un-matching the text un-selects an auto selection.
   void _onServiceQueryChanged(String value) {
-    final query = value.trim().toLowerCase();
-    final all = context.read<ServiceProvider>().localizedServices;
-
-    int? matchId;
-    if (query.isNotEmpty) {
-      for (final s in all) {
-        if ([s.name, s.nameEn, s.nameSw]
-            .any((n) => n?.trim().toLowerCase() == query)) {
-          matchId = s.id;
-          break;
-        }
-      }
-      if (matchId == null && query.length >= 2) {
-        final partial =
-        all.where((s) => s.matchesSearch(query, _currentLocale)).toList();
-        if (partial.length == 1) matchId = partial.first.id;
-      }
-    }
+    final match = ServiceMatcher.autoSelect(
+      value,
+      context.read<ServiceProvider>().localizedServices,
+      _currentLocale,
+    );
 
     setState(() {
       _serviceSearchQuery = value;
-      if (matchId != null) {
-        _selectedServiceId = matchId;
+      if (match != null) {
+        _selectedServiceId = match.id;
         _autoServiceSelected = true;
       } else if (_autoServiceSelected) {
         _selectedServiceId = null;
@@ -1248,6 +1415,29 @@ class _NearbyScreenState extends State<NearbyScreen>
     });
 
     _publishService();
+
+    if (match != null) _showFirstServiceChips();
+  }
+
+  void _showFirstServiceChips() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_serviceChipScrollController.hasClients) return;
+      _serviceChipScrollController.jumpTo(0);
+    });
+  }
+
+  /// Text typed before the service list finished loading still gets its
+  /// matching chip ticked. A manual selection is never replaced.
+  void _syncServiceCatalog(List<Service> catalog) {
+    if (identical(catalog, _serviceCatalogRef)) return;
+    _serviceCatalogRef = catalog;
+    if (catalog.isEmpty || _serviceSearchQuery.trim().isEmpty) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_selectedServiceId != null && !_autoServiceSelected) return;
+      _onServiceQueryChanged(_serviceSearchController.text);
+    });
   }
 
   void _clearServiceQuery() {
@@ -1604,6 +1794,8 @@ class _NearbyScreenState extends State<NearbyScreen>
           final navigator = Navigator.of(context);
           setState(() => _selectedTechnicianId = tech.id);
           navigator.pop();
+          // Search context (service + place) travels to the profile.
+          BookingPrefill.reapplyLastSearch();
           navigator.pushNamed(
             AppRoutes.technicianDetail,
             arguments: tech.id,
@@ -1892,6 +2084,11 @@ class _NearbyScreenState extends State<NearbyScreen>
     final serviceProvider = context.watch<ServiceProvider>();
     final settings = context.watch<SettingsProvider>();
     final theme = Theme.of(context);
+    final isLoggedIn =
+    context.select<AuthProvider, bool>((auth) => auth.isLoggedIn);
+
+    // Default the location to where the user is right now (editable).
+    if (isLoggedIn) _scheduleInitialAutoFill();
 
     if (_currentLocale != settings.locale) {
       _currentLocale = settings.locale;
@@ -1901,6 +2098,7 @@ class _NearbyScreenState extends State<NearbyScreen>
       });
     }
 
+    _syncServiceCatalog(serviceProvider.services);
     final services = _getFilteredServices(serviceProvider.localizedServices);
 
     _syncDerived(techProvider.technicians);
@@ -2549,6 +2747,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                     style: const TextStyle(fontSize: 14),
                   ),
                   onTap: () {
+                    _userEditedLocation = true;
                     _locationController.text = place;
                     _pickedPlace = null;
                     setState(() => _showSuggestions = false);
@@ -2585,6 +2784,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                   style: const TextStyle(fontSize: 11.5),
                 ),
                 onTap: () {
+                  _userEditedLocation = true;
                   _locationController.text = suggestion.name;
                   _pickedPlace = suggestion;
                   setState(() => _showSuggestions = false);
@@ -3348,11 +3548,9 @@ class _NearbyScreenState extends State<NearbyScreen>
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.pop(sheetContext);
-                      Navigator.pushNamed(
-                        context,
-                        AppRoutes.technicianDetail,
-                        arguments: tech.id,
-                      );
+                      // Search context (service + place) travels to the
+                      // profile and the booking dialog.
+                      _openTechnicianProfile(context, tech.id);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primary,
@@ -3402,41 +3600,45 @@ class _NearbyScreenState extends State<NearbyScreen>
 
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        animationDuration: const Duration(milliseconds: 160),
-        child: InkWell(
-          onTap: () {
-            if (!AuthGuard.ensure(
-              context,
-              message: context.t.nearbyFilterLoginMessage,
-            )) {
-              return;
-            }
-            onTap();
-          },
-          child: Container(
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isSelected) ...[
-                  const Icon(Icons.check_rounded, size: 15, color: _gold),
-                  const SizedBox(width: 5),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 13,
-                    fontWeight:
-                    isSelected ? FontWeight.w800 : FontWeight.w600,
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        child: Material(
+          color: background,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          animationDuration: const Duration(milliseconds: 160),
+          child: InkWell(
+            onTap: () {
+              if (!AuthGuard.ensure(
+                context,
+                message: context.t.nearbyFilterLoginMessage,
+              )) {
+                return;
+              }
+              onTap();
+            },
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isSelected) ...[
+                    const Icon(Icons.check_rounded, size: 15, color: _gold),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 13,
+                      fontWeight:
+                      isSelected ? FontWeight.w800 : FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -185,6 +185,42 @@ abstract class AppLocalizations {
   /// **'Become a Fundi'**
   String get becomeFundi;
 
+  /// No description provided for @profileSelectedService.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get profileSelectedService;
+
+  /// No description provided for @profileClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove selected service'**
+  String get profileClearSelection;
+
+  /// No description provided for @profileTapToSelectService.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a service to select it for your request.'**
+  String get profileTapToSelectService;
+
+  /// No description provided for @profileNoFixedPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'No fixed price'**
+  String get profileNoFixedPrice;
+
+  /// No description provided for @profileServiceNotListed.
+  ///
+  /// In en, this message translates to:
+  /// **'This fundi does not list {service}. Choose another service or go back.'**
+  String profileServiceNotListed(String service);
+
+  /// No description provided for @profileRequestService.
+  ///
+  /// In en, this message translates to:
+  /// **'Request {service}'**
+  String profileRequestService(String service);
+
   /// No description provided for @requestSignInMessage.
   ///
   /// In en, this message translates to:
@@ -338,7 +374,7 @@ abstract class AppLocalizations {
   /// No description provided for @passwordMinLength.
   ///
   /// In en, this message translates to:
-  /// **'Password must be at least 6 characters'**
+  /// **'Password must be at least 8 characters'**
   String get passwordMinLength;
 
   /// No description provided for @repeatPassword.
@@ -812,7 +848,7 @@ abstract class AppLocalizations {
   /// No description provided for @comingSoon.
   ///
   /// In en, this message translates to:
-  /// **'coming soon!'**
+  /// **'Coming Soon'**
   String get comingSoon;
 
   /// No description provided for @yourReview.
@@ -1052,7 +1088,7 @@ abstract class AppLocalizations {
   /// No description provided for @name.
   ///
   /// In en, this message translates to:
-  /// **'Full Name'**
+  /// **'Name'**
   String get name;
 
   /// No description provided for @phone.
@@ -2846,7 +2882,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteMessage.
   ///
   /// In en, this message translates to:
-  /// **'Delete message?'**
+  /// **'Delete Message'**
   String get deleteMessage;
 
   /// No description provided for @areYouSureDeleteMessage.
@@ -2894,7 +2930,7 @@ abstract class AppLocalizations {
   /// No description provided for @typing.
   ///
   /// In en, this message translates to:
-  /// **'typing…'**
+  /// **'Typing...'**
   String get typing;
 
   /// No description provided for @download.
@@ -3272,7 +3308,7 @@ abstract class AppLocalizations {
   /// No description provided for @reply.
   ///
   /// In en, this message translates to:
-  /// **'Reply'**
+  /// **'Reply…'**
   String get reply;
 
   /// No description provided for @sayHello.
@@ -4108,6 +4144,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get closeAction;
+
+  /// No description provided for @secureChatMarkComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'After the job is finished, mark it as complete in the app.'**
+  String get secureChatMarkComplete;
+
+  /// No description provided for @secureChatOtpToFundi.
+  ///
+  /// In en, this message translates to:
+  /// **'The system sends an OTP to the fundi for confirmation.'**
+  String get secureChatOtpToFundi;
+
+  /// No description provided for @secureChatFundiConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The fundi confirms the job is complete using the OTP.'**
+  String get secureChatFundiConfirm;
+
+  /// No description provided for @secureChatAutoPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Once confirmed, the system automatically pays the fundi.'**
+  String get secureChatAutoPay;
 
   /// No description provided for @signInToReadBlog.
   ///

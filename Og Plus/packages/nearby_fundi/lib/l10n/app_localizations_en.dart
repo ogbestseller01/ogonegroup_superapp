@@ -54,6 +54,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get becomeFundi => 'Become a Fundi';
 
   @override
+  String get profileSelectedService => 'Selected';
+
+  @override
+  String get profileClearSelection => 'Remove selected service';
+
+  @override
+  String get profileTapToSelectService => 'Tap a service to select it for your request.';
+
+  @override
+  String get profileNoFixedPrice => 'No fixed price';
+
+  @override
+  String profileServiceNotListed(String service) {
+    return 'This fundi does not list $service. Choose another service or go back.';
+  }
+
+  @override
+  String profileRequestService(String service) {
+    return 'Request $service';
+  }
+
+  @override
   String get requestSignInMessage => 'Sign in to send a request.';
 
   @override
@@ -133,7 +155,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get otpDigitRequired => 'Enter 6-digit OTP';
 
   @override
-  String get passwordMinLength => 'Password must be at least 6 characters';
+  String get passwordMinLength => 'Password must be at least 8 characters';
 
   @override
   String get repeatPassword => 'Repeat your password';
@@ -386,7 +408,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get confirmCompletionBody => 'Would you like to send the 6-digit verification code via SMS to complete this job?';
 
   @override
-  String get comingSoon => 'coming soon!';
+  String get comingSoon => 'Coming Soon';
 
   @override
   String get yourReview => 'Your review';
@@ -510,7 +532,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get validNameError => 'Enter a valid name';
 
   @override
-  String get name => 'Full Name';
+  String get name => 'Name';
 
   @override
   String get phone => 'Phone';
@@ -1449,7 +1471,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageDeleted => 'Message deleted';
 
   @override
-  String get deleteMessage => 'Delete message?';
+  String get deleteMessage => 'Delete Message';
 
   @override
   String get areYouSureDeleteMessage => 'Are you sure you want to delete this message?';
@@ -1473,7 +1495,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageReactionRemoved => 'Reaction removed';
 
   @override
-  String get typing => 'typing…';
+  String get typing => 'Typing...';
 
   @override
   String get download => 'Download';
@@ -1664,7 +1686,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get message => 'Message';
 
   @override
-  String get reply => 'Reply';
+  String get reply => 'Reply…';
 
   @override
   String get sayHello => 'Say hello to start the conversation';
@@ -2122,6 +2144,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get closeAction => 'Close';
+
+  @override
+  String get secureChatMarkComplete => 'After the job is finished, mark it as complete in the app.';
+
+  @override
+  String get secureChatOtpToFundi => 'The system sends an OTP to the fundi for confirmation.';
+
+  @override
+  String get secureChatFundiConfirm => 'The fundi confirms the job is complete using the OTP.';
+
+  @override
+  String get secureChatAutoPay => 'Once confirmed, the system automatically pays the fundi.';
 
   @override
   String get signInToReadBlog => 'Sign in or create an account to read our blog and tips.';

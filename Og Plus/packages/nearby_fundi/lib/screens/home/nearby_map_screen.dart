@@ -4,6 +4,9 @@
 // horizontal card list.
 //
 // All user-facing strings come from AppLocalizations (en / sw).
+//
+// Opening a profile re-applies the last successful search (service + place)
+// so the booking form pre-fills correctly.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -18,6 +21,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/technician.dart';
 import '../../providers/technician_provider.dart';
 import '../../services/route_service.dart';
+import '../../utils/booking_prefill.dart';
 import '../../utils/image_utils.dart';
 import '../../widgets/route_polylines.dart';
 
@@ -99,6 +103,21 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
     _bottomScrollController.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  // ==============================================================
+  // PROFILE NAVIGATION
+  // ==============================================================
+
+  /// Re-applies the last search (service + place) before opening a profile,
+  /// so the booking form pre-fills from the search that found this fundi.
+  void _openProfile(int technicianId) {
+    BookingPrefill.reapplyLastSearch();
+    Navigator.pushNamed(
+      context,
+      AppRoutes.technicianDetail,
+      arguments: technicianId,
+    );
   }
 
   // ==============================================================
@@ -943,8 +962,8 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                       Expanded(
                         child: Text(
                           tech.completedJobsCount > 0
-                              ? context.t.nearbyJobsDone(
-                              tech.completedJobsCount)
+                              ? context.t
+                              .nearbyJobsDone(tech.completedJobsCount)
                               : (tech.area ?? context.t.nearbyNearYou),
                           style: TextStyle(
                               fontSize: 11.5, color: theme.hintColor),
@@ -988,13 +1007,7 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.technicianDetail,
-                          arguments: tech.id,
-                        );
-                      },
+                      onTap: () => _openProfile(tech.id),
                       child: SizedBox(
                         width: 38,
                         height: 38,

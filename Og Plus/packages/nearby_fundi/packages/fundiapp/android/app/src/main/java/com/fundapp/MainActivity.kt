@@ -22,12 +22,16 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableSecureScreen()
+        // POSTPONED: screenshots / screen recording ALLOWED for now.
+        // TODO: uncomment when the security logic is ready to come back.
+        // enableSecureScreen()
+        disableSecureScreen() // make sure the flag is off
     }
 
     override fun onResume() {
         super.onResume()
-        enableSecureScreen()
+        // POSTPONED (see onCreate)
+        // enableSecureScreen()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -37,7 +41,8 @@ class MainActivity : FlutterFragmentActivity() {
 
         val securityHandler = MethodChannel.MethodCallHandler { call, result ->
             when (call.method) {
-                "enableSecureScreen"    -> { enableSecureScreen();    result.success(true) }
+                // POSTPONED: no-op so Dart calls still succeed without enabling FLAG_SECURE
+                "enableSecureScreen"    -> { /* enableSecureScreen() */ result.success(true) }
                 "disableSecureScreen"   -> { disableSecureScreen();   result.success(true) }
                 "isSecureScreenEnabled" -> result.success(isSecureScreenEnabled())
                 else                    -> result.notImplemented()
@@ -66,12 +71,13 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(messenger, LEGACY_BADGE_CHANNEL).setMethodCallHandler(badgeHandler)
     }
 
-    private fun enableSecureScreen() {
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
-    }
+    // POSTPONED: FLAG_SECURE (blocks screenshots and screen recording)
+    // private fun enableSecureScreen() {
+    //     window.setFlags(
+    //         WindowManager.LayoutParams.FLAG_SECURE,
+    //         WindowManager.LayoutParams.FLAG_SECURE
+    //     )
+    // }
 
     private fun disableSecureScreen() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

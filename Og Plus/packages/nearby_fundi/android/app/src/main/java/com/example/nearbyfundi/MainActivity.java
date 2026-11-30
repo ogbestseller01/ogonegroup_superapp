@@ -60,17 +60,22 @@ public class MainActivity extends FlutterActivity {
                     }
                 });
 
-        // SECURITY CHANNEL (FLAG_SECURE)
+        // SECURITY CHANNEL (FLAG_SECURE) - POSTPONED
+        // Screenshots / screen recording are ALLOWED for now.
+        // TODO: uncomment enableSecureScreen() below (and its helper) when security is ready to come back.
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), SECURITY_CHANNEL)
                 .setMethodCallHandler((call, result) -> {
                     switch (call.method) {
                         case "enableSecureScreen":
-                            enableSecureScreen();
+                            // enableSecureScreen();   // POSTPONED
                             result.success(true);
                             break;
                         case "disableSecureScreen":
-                            disableSecureScreen();
+                            disableSecureScreen();     // kept: always make sure the flag is off
                             result.success(true);
+                            break;
+                        case "isSecureScreenEnabled":
+                            result.success(false);
                             break;
                         default:
                             result.notImplemented();
@@ -148,12 +153,13 @@ public class MainActivity extends FlutterActivity {
         }
     }
 
-    private void enableSecureScreen() {
-        runOnUiThread(() -> getWindow().setFlags(
-                WindowManager.LayoutParams.FLAG_SECURE,
-                WindowManager.LayoutParams.FLAG_SECURE
-        ));
-    }
+    // POSTPONED: FLAG_SECURE (blocks screenshots and screen recording)
+    // private void enableSecureScreen() {
+    //     runOnUiThread(() -> getWindow().setFlags(
+    //             WindowManager.LayoutParams.FLAG_SECURE,
+    //             WindowManager.LayoutParams.FLAG_SECURE
+    //     ));
+    // }
 
     private void disableSecureScreen() {
         runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE));

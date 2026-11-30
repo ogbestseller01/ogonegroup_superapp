@@ -4,6 +4,9 @@
 // Design language matches NearbyScreen.
 //
 // All user-facing strings come from AppLocalizations (en / sw).
+//
+// Opening the profile re-applies the last successful search (service + place)
+// so the booking form pre-fills correctly.
 
 import 'dart:convert';
 
@@ -19,6 +22,7 @@ import '../../config/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/technician.dart';
 import '../../providers/technician_provider.dart';
+import '../../utils/booking_prefill.dart';
 import '../../utils/image_utils.dart';
 import '../../widgets/safe_network_image.dart';
 
@@ -99,6 +103,20 @@ class _TechnicianLocationMapScreenState
     _mapReady = false;
     _mapController.dispose();
     super.dispose();
+  }
+
+  // ==============================================================
+  // PROFILE NAVIGATION
+  // ==============================================================
+
+  /// Re-applies the last search (service + place) before opening the profile.
+  void _openProfile(BuildContext ctx) {
+    BookingPrefill.reapplyLastSearch();
+    Navigator.pushNamed(
+      ctx,
+      AppRoutes.technicianDetail,
+      arguments: technician.id,
+    );
   }
 
   // ==============================================================
@@ -682,11 +700,7 @@ class _TechnicianLocationMapScreenState
                       children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () => Navigator.pushNamed(
-                              context,
-                              AppRoutes.technicianDetail,
-                              arguments: technician.id,
-                            ),
+                            onPressed: () => _openProfile(context),
                             icon: const Icon(Icons.person_rounded, size: 17),
                             label: Text(
                               l10n.viewProfile,
@@ -1255,11 +1269,7 @@ class _TechnicianLocationMapScreenState
                         child: ElevatedButton(
                           onPressed: () {
                             Navigator.pop(sheetContext);
-                            Navigator.pushNamed(
-                              context,
-                              AppRoutes.technicianDetail,
-                              arguments: technician.id,
-                            );
+                            _openProfile(context);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.primary,
