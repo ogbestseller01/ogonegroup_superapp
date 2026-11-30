@@ -17,6 +17,28 @@
   "soon": "Soon",
   "becomeFundi": "Become a Fundi",
 
+    "requestSignInMessage": "Sign in to send a request.",
+
+    "requestNoJobLocation": "No job location set",
+
+    "requestJobLocation": "Job location: {place}",
+    "@requestJobLocation": {
+      "placeholders": {
+        "place": { "type": "String" }
+      }
+    },
+
+    "requestMyCurrentLocation": "My current location",
+
+    "requestUseMine": "Use mine",
+
+    "requestFundiNotified": "{name} was notified by SMS and email.",
+    "@requestFundiNotified": {
+      "placeholders": {
+        "name": { "type": "String" }
+      }
+    },
+
     "loginRequiredTitle": "Login required",
     "loginChooseContinue": "Choose how you want to continue",
     "loginAsCustomer": "Login as Customer",

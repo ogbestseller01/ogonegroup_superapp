@@ -1,15 +1,23 @@
 // widgets/request_dialog.dart
+//
+// Booking dialog.
+// - No category fetching / category dropdown (services only).
+// - Auto-filled when it opens, so the user only describes the issue:
+//     * service: from the search screen (id, then name, then typed text),
+//       or the fundi's only service
+//     * location: from the search screen, or detected automatically from
+//       GPS when none was carried over
+// - All user-facing strings come from AppLocalizations (en / sw).
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
-import '../providers/service_provider.dart';
 import '../providers/request_provider.dart';
 import '../models/technician.dart';
-import '../models/service.dart';
 import '../config/app_theme.dart';
 import '../services/location_service.dart';
 import '../utils/auth_guard.dart';
+import '../utils/booking_prefill.dart';
 import '../utils/contact_validator.dart';
 
 class RequestDialog extends StatefulWidget {
@@ -29,56 +37,44 @@ class _RequestDialogState extends State<RequestDialog> {
   final ValueNotifier<String?> _contactError = ValueNotifier<String?>(null);
 
   int? _selectedServiceId;
-  int? _selectedCategoryId;
 
   bool _isSubmitting = false;
   bool _isSuccess = false;
   String? _errorMessage;
 
-  List<ServiceCategory> _availableCategories = [];
-
-  String _locale = 'en';
-  bool _localeReady = false;
-
-  // Job location (GPS only)
+  // Job location (carried from search, or GPS)
   double? _lat;
   double? _lng;
+
+  /// Place name carried from the search screen (a real place name, so it is
+  /// shown as is).
   String? _locationLabel;
+
+  /// True when the location came from GPS. The label is localized at build
+  /// time instead of being stored as text.
+  bool _usingCurrentLocation = false;
+
   bool _locating = false;
 
-  // ═════════════════════ LOGIC (unchanged) ═════════════════════
+  // ═════════════════════ LOGIC ═════════════════════
 
   @override
   void initState() {
     super.initState();
 
-    // Only one service? Pre-select it.
-    final services = widget.technician.serviceObjects;
-    if (services.length == 1) _selectedServiceId = services.first.id;
+    // ── Pre-fill service ──
+    _selectedServiceId = _resolveServiceId(widget.technician.serviceObjects);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadData();
-    });
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_localeReady) {
-      _locale = Localizations.localeOf(context).languageCode;
-      _localeReady = true;
-    }
-  }
-
-  Future<void> _loadData() async {
-    if (!mounted) return;
-    try {
-      await context.read<ServiceProvider>().fetchServices(locale: _locale);
-      if (mounted && _selectedServiceId != null) {
-        _updateCategories(_selectedServiceId);
-      }
-    } catch (_) {
-      // Provider not in tree – categories stay empty
+    // ── Pre-fill location ──
+    if (BookingPrefill.hasLocation) {
+      _lat = BookingPrefill.lat;
+      _lng = BookingPrefill.lng;
+      _locationLabel = BookingPrefill.placeName;
+    } else {
+      // Nothing carried over: detect the current location automatically.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _useMyLocation(silent: true);
+      });
     }
   }
 
@@ -89,44 +85,64 @@ class _RequestDialogState extends State<RequestDialog> {
     super.dispose();
   }
 
-  void _updateCategories(int? serviceId) {
-    if (serviceId == null) {
-      setState(() {
-        _availableCategories = [];
-        _selectedCategoryId = null;
-      });
-      return;
+  /// Picks the service to pre-select, in this order:
+  /// 1. the service id chosen in the search engine,
+  /// 2. the same service matched by name,
+  /// 3. a service matching the text typed in the search engine,
+  /// 4. the fundi's only service.
+  int? _resolveServiceId(List<dynamic> services) {
+    if (services.isEmpty) return null;
+
+    String norm(String? v) => (v ?? '').trim().toLowerCase();
+
+    final id = BookingPrefill.serviceId;
+    if (id != null && services.any((s) => s.id == id)) return id;
+
+    final name = norm(BookingPrefill.serviceName);
+    if (name.isNotEmpty) {
+      for (final s in services) {
+        if (norm(s.name) == name) return s.id as int;
+      }
     }
 
-    try {
-      final categories =
-      context.read<ServiceProvider>().getCategoriesForService(serviceId);
-      setState(() {
-        _availableCategories = categories;
-        _selectedCategoryId = null; // optional
-      });
-    } catch (_) {
-      setState(() {
-        _availableCategories = [];
-        _selectedCategoryId = null;
-      });
+    final query = norm(BookingPrefill.serviceQuery);
+    if (query.length >= 2) {
+      for (final s in services) {
+        final n = norm(s.name);
+        if (n.isNotEmpty && (n.contains(query) || query.contains(n))) {
+          return s.id as int;
+        }
+      }
     }
+
+    if (services.length == 1) return services.first.id as int;
+    return null;
   }
 
-  Future<void> _useMyLocation() async {
+  /// [silent] = true (automatic on open): no error message is shown if the
+  /// location cannot be detected.
+  Future<void> _useMyLocation({bool silent = false}) async {
+    // Resolve strings BEFORE any await.
+    final fallbackError = AppLocalizations.of(context)!.pickerLocationFailed;
+
     setState(() => _locating = true);
     try {
       final pos = await LocationService.getCurrentLocation();
       if (!mounted) return;
+      // Never replace a location that arrived while we were detecting.
+      if (silent && _lat != null) return;
       setState(() {
         _lat = pos.latitude;
         _lng = pos.longitude;
-        _locationLabel = 'My current location';
+        _locationLabel = null;
+        _usingCurrentLocation = true;
+        _errorMessage = null;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || silent) return;
+      final message = e.toString().replaceFirst('Exception: ', '').trim();
       setState(() {
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _errorMessage = message.isNotEmpty ? message : fallbackError;
       });
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -134,11 +150,9 @@ class _RequestDialogState extends State<RequestDialog> {
   }
 
   Future<void> _submitRequest() async {
-    final l10n = AppLocalizations.of(context);
-    final pleaseSelect = l10n?.pleaseSelectService ?? 'Please select a service';
-    final failedLabel = l10n?.failed ?? 'Something went wrong';
+    final l10n = AppLocalizations.of(context)!;
 
-    if (!AuthGuard.ensure(context, message: 'Sign in to send a request.')) {
+    if (!AuthGuard.ensure(context, message: l10n.requestSignInMessage)) {
       return;
     }
 
@@ -152,7 +166,7 @@ class _RequestDialogState extends State<RequestDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedServiceId == null) {
-      setState(() => _errorMessage = pleaseSelect);
+      setState(() => _errorMessage = l10n.pleaseSelectService);
       return;
     }
 
@@ -167,16 +181,16 @@ class _RequestDialogState extends State<RequestDialog> {
     try {
       final provider = context.read<RequestProvider>();
 
+      // Services only: no category is sent.
       success = await provider.createRequest(
         technicianId: widget.technician.id,
         serviceId: _selectedServiceId!,
         description: _descController.text.trim(),
-        categoryId: _selectedCategoryId,
         latitude: _lat,
         longitude: _lng,
       );
 
-      if (!success) err = provider.error ?? failedLabel;
+      if (!success) err = provider.error ?? l10n.failed;
     } catch (e) {
       err = e.toString();
     }
@@ -188,7 +202,7 @@ class _RequestDialogState extends State<RequestDialog> {
       if (success) {
         _isSuccess = true;
       } else {
-        _errorMessage = err ?? failedLabel;
+        _errorMessage = err ?? l10n.failed;
       }
     });
   }
@@ -305,25 +319,22 @@ class _RequestDialogState extends State<RequestDialog> {
     );
   }
 
+  /// Localized text for the job-location box.
+  String _locationText(AppLocalizations l10n) {
+    if (_lat == null) {
+      return _locating ? l10n.pickerGettingAddress : l10n.requestNoJobLocation;
+    }
+    final place = _usingCurrentLocation
+        ? l10n.requestMyCurrentLocation
+        : (_locationLabel ?? '');
+    return l10n.requestJobLocation(place);
+  }
+
   // ═════════════════════ BUILD ═════════════════════
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    // Fallback strings so the dialog never shows blank text
-    final title = l10n?.requestThisFundi ?? 'Request this fundi';
-    final selectService = l10n?.selectService ?? 'Select service';
-    final noServices = l10n?.noServicesSelected ?? 'No services available';
-    final pleaseSelect = l10n?.pleaseSelectService ?? 'Please select a service';
-    final categoryLabel = l10n?.category ?? 'Category';
-    final describeIssue = l10n?.describeIssue ?? 'Describe the issue';
-    final describeHint = l10n?.describeHint ?? 'What needs to be fixed?';
-    final submitLabel = l10n?.submitRequest ?? 'Submit request';
-    final sendingLabel = l10n?.sendingToTechnician ?? 'Sending to technician…';
-    final requestSent = l10n?.requestSent ?? 'Request sent';
-    final awaiting = l10n?.awaitingResponse ?? 'Awaiting response';
-    final doneLabel = l10n?.done ?? 'Done';
+    final l10n = AppLocalizations.of(context)!;
 
     final theme = Theme.of(context);
     final services = widget.technician.serviceObjects;
@@ -351,7 +362,7 @@ class _RequestDialogState extends State<RequestDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // ── Header (pinned) ──
-              _header(theme, title),
+              _header(theme, l10n.requestThisFundi),
               const SizedBox(height: 16),
 
               // ── Body (scrolls) ──
@@ -370,7 +381,7 @@ class _RequestDialogState extends State<RequestDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _label(theme, selectService),
+                              _label(theme, l10n.selectService),
 
                               if (!hasServices)
                                 _tintedBox(
@@ -382,7 +393,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
-                                          noServices,
+                                          l10n.noServicesSelected,
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(fontSize: 13),
                                         ),
@@ -396,13 +407,13 @@ class _RequestDialogState extends State<RequestDialog> {
                                   isExpanded: true,
                                   decoration: _fieldDecoration(
                                     theme,
-                                    hint: selectService,
+                                    hint: l10n.selectService,
                                     icon: Icons.construction_rounded,
                                   ),
                                   items: [
                                     DropdownMenuItem<int?>(
                                       value: null,
-                                      child: Text(selectService),
+                                      child: Text(l10n.selectService),
                                     ),
                                     ...services.map(
                                           (service) => DropdownMenuItem<int?>(
@@ -417,50 +428,14 @@ class _RequestDialogState extends State<RequestDialog> {
                                       _selectedServiceId = value;
                                       _errorMessage = null;
                                     });
-                                    _updateCategories(value);
                                   },
-                                  validator: (value) =>
-                                  value == null ? pleaseSelect : null,
+                                  validator: (value) => value == null
+                                      ? l10n.pleaseSelectService
+                                      : null,
                                 ),
                               const SizedBox(height: 16),
 
-                              // ── Category (optional) ──
-                              if (_availableCategories.isNotEmpty) ...[
-                                _label(theme, categoryLabel),
-                                DropdownButtonFormField<int?>(
-                                  value: _selectedCategoryId,
-                                  isExpanded: true,
-                                  decoration: _fieldDecoration(
-                                    theme,
-                                    hint: categoryLabel,
-                                    icon: Icons.category_rounded,
-                                  ),
-                                  items: [
-                                    DropdownMenuItem<int?>(
-                                      value: null,
-                                      child: Text(categoryLabel),
-                                    ),
-                                    ..._availableCategories.map(
-                                          (category) => DropdownMenuItem<int?>(
-                                        value: category.id,
-                                        child: Text(
-                                          category.getDisplayName(_locale),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _selectedCategoryId = value;
-                                      _errorMessage = null;
-                                    });
-                                  },
-                                ),
-                                const SizedBox(height: 16),
-                              ],
-
-                              // ── Description ──
+                              // ── Description (the only thing left to fill) ──
                               TextFormField(
                                 controller: _descController,
                                 maxLines: 4,
@@ -472,15 +447,15 @@ class _RequestDialogState extends State<RequestDialog> {
                                 },
                                 decoration: _fieldDecoration(
                                   theme,
-                                  label: describeIssue,
-                                  hint: describeHint,
+                                  label: l10n.describeIssue,
+                                  hint: l10n.describeHint,
                                   icon: Icons.description_outlined,
                                   alignLabelWithHint: true,
                                   vertical: 14,
                                 ),
                                 validator: (v) {
                                   if (v == null || v.trim().length < 5) {
-                                    return describeIssue;
+                                    return l10n.describeIssue;
                                   }
                                   // Final form validation check
                                   return ContactValidator.validate(v);
@@ -511,7 +486,7 @@ class _RequestDialogState extends State<RequestDialog> {
 
                               const SizedBox(height: 8),
 
-                              // ── Job location ──
+                              // ── Job location (auto-filled) ──
                               _tintedBox(
                                 color: AppTheme.primary,
                                 radius: 14,
@@ -526,9 +501,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        _lat == null
-                                            ? 'No job location set'
-                                            : 'Job location: ${_locationLabel ?? ''}',
+                                        _locationText(l10n),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -537,8 +510,9 @@ class _RequestDialogState extends State<RequestDialog> {
                                       ),
                                     ),
                                     TextButton(
-                                      onPressed:
-                                      _locating ? null : _useMyLocation,
+                                      onPressed: _locating
+                                          ? null
+                                          : () => _useMyLocation(),
                                       child: _locating
                                           ? const SizedBox(
                                         width: 16,
@@ -547,7 +521,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                         CircularProgressIndicator(
                                             strokeWidth: 2),
                                       )
-                                          : const Text('Use mine'),
+                                          : Text(l10n.requestUseMine),
                                     ),
                                   ],
                                 ),
@@ -593,7 +567,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                       error != null ? null : _submitRequest,
                                       style: _buttonStyle(),
                                       child: Text(
-                                        submitLabel,
+                                        l10n.submitRequest,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w600,
                                           fontSize: 15,
@@ -614,7 +588,7 @@ class _RequestDialogState extends State<RequestDialog> {
                         const SizedBox(height: 12),
                         Center(
                           child: Text(
-                            sendingLabel,
+                            l10n.sendingToTechnician,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium
                                 ?.copyWith(color: theme.hintColor),
@@ -648,7 +622,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                 ),
                                 const SizedBox(height: 12),
                                 Text(
-                                  requestSent,
+                                  l10n.requestSent,
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -657,7 +631,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  awaiting,
+                                  l10n.awaitingResponse,
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.hintColor,
@@ -666,7 +640,8 @@ class _RequestDialogState extends State<RequestDialog> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  '${widget.technician.name} was notified by SMS and email.',
+                                  l10n.requestFundiNotified(
+                                      widget.technician.name),
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.hintColor,
@@ -681,7 +656,7 @@ class _RequestDialogState extends State<RequestDialog> {
                                     onPressed: _closeDialog,
                                     style: _buttonStyle(elevation: 0),
                                     child: Text(
-                                      doneLabel,
+                                      l10n.done,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w600,
                                         fontSize: 15,

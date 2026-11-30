@@ -54,6 +54,28 @@ class AppLocalizationsSw extends AppLocalizations {
   String get becomeFundi => 'Kuwa Fundi';
 
   @override
+  String get requestSignInMessage => 'Ingia ili kutuma ombi.';
+
+  @override
+  String get requestNoJobLocation => 'Hakuna eneo la kazi lililowekwa';
+
+  @override
+  String requestJobLocation(String place) {
+    return 'Eneo la kazi: $place';
+  }
+
+  @override
+  String get requestMyCurrentLocation => 'Eneo langu la sasa';
+
+  @override
+  String get requestUseMine => 'Tumia langu';
+
+  @override
+  String requestFundiNotified(String name) {
+    return '$name amearifiwa kwa SMS na barua pepe.';
+  }
+
+  @override
   String get loginRequiredTitle => 'Uhitaji kuingia';
 
   @override

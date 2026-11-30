@@ -22,12 +22,23 @@
 // - A "clear search" button sits right after the yellow search button and
 //   only shows when there is something to clear.
 // - All user-facing strings come from AppLocalizations (en / sw).
+//
+// Search engine:
+// - The location field is auto-filled with the user's current location on
+//   first open (editable; the "my location" button re-detects it).
+// - SERVICES ONLY: no category fetching / filtering in the search engine
+//   (categories stay on the backend).
+// - Typing a specific service (e.g. "AC Repair") auto-selects the matching
+//   service chip (tick state).
+// - The selected service (id + name + typed text) and the search location
+//   are published to BookingPrefill so the booking dialog opens pre-filled.
 
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -46,6 +57,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/technician_provider.dart';
 import '../../services/route_service.dart';
 import '../../utils/auth_guard.dart';
+import '../../utils/booking_prefill.dart';
 import '../../utils/image_utils.dart';
 import '../../widgets/route_polylines.dart';
 import '../../widgets/safe_network_image.dart';
@@ -140,6 +152,14 @@ class NearbyConstants {
   static const int suggestionCacheSize = 40;
 
   static const String historyPrefsKey = 'location_search_history';
+
+  // Current-location auto-fill
+  static const Duration locationTimeout = Duration(seconds: 15);
+  static const Duration reverseGeocodeTimeout = Duration(seconds: 5);
+
+  /// When true, the search also runs automatically right after the current
+  /// location is auto-filled. Default: only fill the field.
+  static const bool autoSearchAfterLocate = false;
 }
 
 // ================================================================
@@ -206,7 +226,6 @@ class _NearbyScreenState extends State<NearbyScreen>
   TextEditingController();
   final FocusNode _locationFocus = FocusNode();
   final ScrollController _serviceChipScrollController = ScrollController();
-  final ScrollController _categoryChipScrollController = ScrollController();
   final ScrollController _carouselController = ScrollController();
   final MapController _mapController = MapController();
 
@@ -226,10 +245,14 @@ class _NearbyScreenState extends State<NearbyScreen>
   bool _isHeaderVisible = true;
   bool _isSearching = false;
   bool _isFetchingRoutes = false;
+  bool _isLocating = false;
 
   int? _selectedServiceId;
-  int? _selectedCategoryId;
   int? _selectedTechnicianId;
+
+  /// True when the selected service was picked automatically from the typed
+  /// service query (so it can be un-picked again when the query changes).
+  bool _autoServiceSelected = false;
 
   String _serviceSearchQuery = '';
   String _currentLocale = 'en';
@@ -285,6 +308,9 @@ class _NearbyScreenState extends State<NearbyScreen>
       _currentLocale = settings.locale;
       context.read<ServiceProvider>().fetchServices(locale: _currentLocale);
       _loadSearchHistory();
+
+      // Default the location to where the user is right now (editable).
+      unawaited(_fillCurrentLocation(silent: true));
     });
   }
 
@@ -302,7 +328,6 @@ class _NearbyScreenState extends State<NearbyScreen>
     _serviceSearchController.dispose();
     _locationFocus.dispose();
     _serviceChipScrollController.dispose();
-    _categoryChipScrollController.dispose();
     _carouselController.dispose();
     _mapController.dispose();
 
@@ -433,6 +458,205 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
+  // CURRENT LOCATION (auto-fill, editable)
+  // ==============================================================
+
+  /// Detects the user's position and puts a readable place name in the
+  /// location field.
+  ///
+  /// [silent] = true (first open): no snackbars, never overwrites text the
+  /// user already typed. [silent] = false (tap on the "my location" button):
+  /// shows feedback and always replaces the field.
+  Future<void> _fillCurrentLocation({required bool silent}) async {
+    if (_isLocating || !mounted) return;
+    if (!AuthGuard.isLoggedIn(context)) return;
+
+    // Resolve strings BEFORE any await.
+    final l10n = AppLocalizations.of(context)!;
+
+    setState(() => _isLocating = true);
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        if (!silent) {
+          _showActionSnackBar(
+            l10n.pickerEnableLocation,
+            actionLabel: l10n.pickerSettings,
+            onAction: () => Geolocator.openLocationSettings(),
+          );
+        }
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (!silent) _showActionSnackBar(l10n.pickerPermissionDenied);
+          return;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        if (!silent) {
+          _showActionSnackBar(
+            l10n.pickerPermissionDeniedForever,
+            actionLabel: l10n.pickerSettings,
+            onAction: () => Geolocator.openAppSettings(),
+          );
+        }
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: NearbyConstants.locationTimeout,
+      );
+      if (!mounted) return;
+
+      final point = LatLng(position.latitude, position.longitude);
+      if (!TanzaniaMap.containsLatLng(point)) {
+        if (!silent) _showActionSnackBar(l10n.pickerOutsideTanzania);
+        return;
+      }
+
+      // The user may have started typing while we were locating.
+      if (silent && _locationController.text.trim().isNotEmpty) return;
+
+      final name =
+          await _reverseGeocodeName(point) ?? _coordinateLabel(point);
+      if (!mounted) return;
+      if (silent && _locationController.text.trim().isNotEmpty) return;
+
+      _suggestionDebounce?.cancel();
+      _suggestionRequestId++;
+
+      _locationController.text = name;
+      _pickedPlace = _Place(
+        name: name,
+        full: name,
+        lat: point.latitude,
+        lng: point.longitude,
+      );
+      BookingPrefill.setLocation(
+        lat: point.latitude,
+        lng: point.longitude,
+        placeName: name,
+      );
+
+      setState(() {
+        _showSuggestions = false;
+        _placeSuggestions = [];
+        _isLoadingSuggestions = false;
+      });
+
+      if (NearbyConstants.autoSearchAfterLocate) {
+        await _runSearch(
+          place: name,
+          lat: point.latitude,
+          lng: point.longitude,
+        );
+      }
+    } catch (e) {
+      debugPrint('fillCurrentLocation error: $e');
+      if (!silent && mounted) {
+        _showActionSnackBar(l10n.pickerLocationFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
+  }
+
+  Future<String?> _reverseGeocodeName(LatLng point) async {
+    try {
+      final url = Uri.parse(
+        'https://nominatim.openstreetmap.org/reverse'
+            '?lat=${point.latitude}&lon=${point.longitude}'
+            '&format=json&addressdetails=1&zoom=16',
+      );
+
+      final response = await _http
+          .get(url, headers: {'User-Agent': 'NearbyFundi/1.0'})
+          .timeout(NearbyConstants.reverseGeocodeTimeout);
+
+      if (response.statusCode != 200) return null;
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) return null;
+      return _nameFromReverse(data);
+    } catch (e) {
+      debugPrint('reverseGeocode error: $e');
+      return null;
+    }
+  }
+
+  String? _nameFromReverse(Map<String, dynamic> data) {
+    String? fromDisplay() {
+      final display = data['display_name']?.toString();
+      return (display != null && display.isNotEmpty)
+          ? display.split(',').take(3).join(',').trim()
+          : null;
+    }
+
+    final address = data['address'];
+    if (address is! Map) return fromDisplay();
+
+    String? pick(List<String> keys) {
+      for (final k in keys) {
+        final v = address[k];
+        if (v != null && v.toString().trim().isNotEmpty) {
+          return v.toString().trim();
+        }
+      }
+      return null;
+    }
+
+    final village = pick([
+      'village',
+      'hamlet',
+      'suburb',
+      'neighbourhood',
+      'residential',
+      'quarter',
+    ]);
+    final district = pick(['county', 'state_district', 'district']);
+    final city = pick(['city', 'town', 'municipality']);
+    final region = pick(['state', 'region']);
+
+    final parts = <String>[];
+    for (final c in [village, district, city, region]) {
+      if (c != null && !parts.contains(c)) parts.add(c);
+    }
+    if (parts.isNotEmpty) return parts.take(3).join(', ');
+
+    return fromDisplay();
+  }
+
+  // Intentionally NOT localized: stable value used as search text / history.
+  String _coordinateLabel(LatLng point) =>
+      'Lat: ${point.latitude.toStringAsFixed(4)}, '
+          'Lng: ${point.longitude.toStringAsFixed(4)}';
+
+  void _showActionSnackBar(
+      String message, {
+        String? actionLabel,
+        VoidCallback? onAction,
+      }) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          action: (actionLabel != null && onAction != null)
+              ? SnackBarAction(label: actionLabel, onPressed: onAction)
+              : null,
+        ),
+      );
+  }
+
+  // ==============================================================
   // PLACE SUGGESTIONS
   // ==============================================================
 
@@ -555,7 +779,9 @@ class _NearbyScreenState extends State<NearbyScreen>
         builder: (_) => MapLocationPickerScreen(
           initialCenter: techProvider.hasSearchOrigin
               ? LatLng(techProvider.searchLat!, techProvider.searchLng!)
-              : null,
+              : (_pickedPlace != null
+              ? LatLng(_pickedPlace!.lat, _pickedPlace!.lng)
+              : null),
         ),
       ),
     );
@@ -644,11 +870,14 @@ class _NearbyScreenState extends State<NearbyScreen>
       return;
     }
 
+    _publishBookingPrefill(techProvider, place);
+
     _collapsePanelIfResults();
     _updateMapBounds();
     await _fetchRoutesForTechnicians();
   }
 
+  /// SERVICES ONLY: categories are no longer sent from the search engine.
   Future<bool> _fetchTechnicians(
       TechnicianProvider techProvider, {
         required String place,
@@ -661,7 +890,6 @@ class _NearbyScreenState extends State<NearbyScreen>
     Future<void> byPlace() => techProvider.searchByPlace(
       place: place,
       serviceId: _selectedServiceId,
-      categoryId: _selectedCategoryId,
       radius: _searchRadiusKm,
       search: search,
       locale: _currentLocale,
@@ -674,7 +902,6 @@ class _NearbyScreenState extends State<NearbyScreen>
             lat: lat,
             lng: lng,
             serviceId: _selectedServiceId,
-            categoryId: _selectedCategoryId,
             radius: _searchRadiusKm,
             search: search,
             locale: _currentLocale,
@@ -731,6 +958,48 @@ class _NearbyScreenState extends State<NearbyScreen>
         behavior: SnackBarBehavior.floating,
         backgroundColor: Theme.of(context).colorScheme.error,
       ),
+    );
+  }
+
+  // ==============================================================
+  // BOOKING PRE-FILL
+  // ==============================================================
+
+  /// Publishes the service + location of the last successful search so the
+  /// booking dialog opens pre-filled.
+  void _publishBookingPrefill(TechnicianProvider techProvider, String place) {
+    _publishService();
+
+    if (techProvider.hasSearchOrigin) {
+      BookingPrefill.setLocation(
+        lat: techProvider.searchLat!,
+        lng: techProvider.searchLng!,
+        placeName: (techProvider.searchPlace?.trim().isNotEmpty ?? false)
+            ? techProvider.searchPlace!
+            : place,
+      );
+    }
+  }
+
+  /// Publishes the selected service (id + name) and the typed service text.
+  void _publishService() {
+    String? name;
+    if (_selectedServiceId != null) {
+      final all = context.read<ServiceProvider>().localizedServices;
+      for (final s in all) {
+        if (s.id == _selectedServiceId) {
+          name = s.name;
+          break;
+        }
+      }
+    }
+
+    BookingPrefill.setService(
+      id: _selectedServiceId,
+      name: name,
+      query: _serviceSearchQuery.trim().isEmpty
+          ? null
+          : _serviceSearchQuery.trim(),
     );
   }
 
@@ -809,7 +1078,6 @@ class _NearbyScreenState extends State<NearbyScreen>
           _serviceSearchController.text.isNotEmpty ||
           _searchedArea.isNotEmpty ||
           _selectedServiceId != null ||
-          _selectedCategoryId != null ||
           p.hasSearchOrigin ||
           p.technicians.isNotEmpty;
 
@@ -820,10 +1088,11 @@ class _NearbyScreenState extends State<NearbyScreen>
     _suggestionRequestId++;
     _searchRequestId++;
     _pickedPlace = null;
+    BookingPrefill.clear();
 
     setState(() {
       _selectedServiceId = null;
-      _selectedCategoryId = null;
+      _autoServiceSelected = false;
       _selectedTechnicianId = null;
       _serviceSearchQuery = '';
       _resetRoutes();
@@ -898,7 +1167,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
-  // FILTER SERVICES
+  // SERVICES (services only - no categories)
   // ==============================================================
 
   List<Service> _getFilteredServices(List<Service> services) {
@@ -909,10 +1178,61 @@ class _NearbyScreenState extends State<NearbyScreen>
         .toList();
   }
 
-  List<ServiceCategory> _getCategoriesForSelectedService(
-      ServiceProvider provider) {
-    if (_selectedServiceId == null) return [];
-    return provider.getCategoriesForService(_selectedServiceId!);
+  /// Manual chip selection.
+  void _selectService(int? serviceId) {
+    setState(() {
+      _selectedServiceId = serviceId;
+      _autoServiceSelected = false;
+    });
+    _publishService();
+  }
+
+  /// Typing in the service box. When the text names exactly one service
+  /// (e.g. "AC Repair") that service is selected automatically, so its chip
+  /// shows the tick state. Un-matching the text un-selects an auto selection.
+  void _onServiceQueryChanged(String value) {
+    final query = value.trim().toLowerCase();
+    final all = context.read<ServiceProvider>().localizedServices;
+
+    int? matchId;
+    if (query.isNotEmpty) {
+      for (final s in all) {
+        if (s.name.trim().toLowerCase() == query) {
+          matchId = s.id;
+          break;
+        }
+      }
+      if (matchId == null) {
+        final partial =
+        all.where((s) => s.matchesSearch(query, _currentLocale)).toList();
+        if (partial.length == 1) matchId = partial.first.id;
+      }
+    }
+
+    setState(() {
+      _serviceSearchQuery = value;
+      if (matchId != null) {
+        _selectedServiceId = matchId;
+        _autoServiceSelected = true;
+      } else if (_autoServiceSelected) {
+        _selectedServiceId = null;
+        _autoServiceSelected = false;
+      }
+    });
+
+    _publishService();
+  }
+
+  void _clearServiceQuery() {
+    _serviceSearchController.clear();
+    setState(() {
+      _serviceSearchQuery = '';
+      if (_autoServiceSelected) {
+        _selectedServiceId = null;
+        _autoServiceSelected = false;
+      }
+    });
+    _publishService();
   }
 
   // ==============================================================
@@ -1555,7 +1875,6 @@ class _NearbyScreenState extends State<NearbyScreen>
     }
 
     final services = _getFilteredServices(serviceProvider.localizedServices);
-    final categories = _getCategoriesForSelectedService(serviceProvider);
 
     _syncDerived(techProvider.technicians);
     final sortedByRank = _rankedTechs;
@@ -1618,7 +1937,6 @@ class _NearbyScreenState extends State<NearbyScreen>
                           context,
                           theme,
                           services,
-                          categories,
                           techProvider,
                           hasFilters,
                         ),
@@ -1757,7 +2075,6 @@ class _NearbyScreenState extends State<NearbyScreen>
       BuildContext context,
       ThemeData theme,
       List<Service> services,
-      List<ServiceCategory> categories,
       TechnicianProvider techProvider,
       bool hasFilters,
       ) {
@@ -1839,16 +2156,44 @@ class _NearbyScreenState extends State<NearbyScreen>
                       textInputAction: TextInputAction.search,
                       style: const TextStyle(fontSize: 14.5),
                       decoration: InputDecoration(
-                        hintText: l10n.searchLocation,
+                        hintText: _isLocating
+                            ? context.t.pickerGettingAddress
+                            : l10n.searchLocation,
                         hintStyle:
                         TextStyle(color: theme.hintColor, fontSize: 14),
                         prefixIcon:
                         Icon(Icons.search_rounded, color: ink, size: 22),
-                        // The inline "x" lives next to the search button now.
-                        suffixIcon: IconButton(
-                          tooltip: context.t.nearbyChooseOnMap,
-                          icon: Icon(Icons.map_outlined, color: ink, size: 22),
-                          onPressed: _openMapPicker,
+                        // "my location" (auto-detect again) + map picker
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _isLocating
+                                ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12),
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: ink,
+                                ),
+                              ),
+                            )
+                                : IconButton(
+                              tooltip: context.t.pickerMyLocation,
+                              icon: Icon(Icons.my_location_rounded,
+                                  color: ink, size: 22),
+                              onPressed: () =>
+                                  _fillCurrentLocation(silent: false),
+                            ),
+                            IconButton(
+                              tooltip: context.t.nearbyChooseOnMap,
+                              icon: Icon(Icons.map_outlined,
+                                  color: ink, size: 22),
+                              onPressed: _openMapPicker,
+                            ),
+                          ],
                         ),
                         filled: true,
                         fillColor: _softFill(context),
@@ -2013,6 +2358,7 @@ class _NearbyScreenState extends State<NearbyScreen>
 
               const SizedBox(height: 10),
 
+              // ── Service filter (typing auto-selects the matching chip) ──
               SizedBox(
                 height: 42,
                 child: TextField(
@@ -2038,10 +2384,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                         ? IconButton(
                       tooltip: context.t.nearbyClear,
                       icon: const Icon(Icons.close_rounded, size: 16),
-                      onPressed: () {
-                        _serviceSearchController.clear();
-                        setState(() => _serviceSearchQuery = '');
-                      },
+                      onPressed: _clearServiceQuery,
                     )
                         : null,
                     filled: true,
@@ -2053,9 +2396,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                     enabledBorder: _borderless(14),
                     focusedBorder: _borderless(14),
                   ),
-                  onChanged: (value) {
-                    setState(() => _serviceSearchQuery = value);
-                  },
+                  onChanged: _onServiceQueryChanged,
                 ),
               ),
 
@@ -2071,54 +2412,18 @@ class _NearbyScreenState extends State<NearbyScreen>
                         _buildChip(
                           label: context.t.nearbyAll,
                           isSelected: _selectedServiceId == null,
-                          onTap: () {
-                            setState(() {
-                              _selectedServiceId = null;
-                              _selectedCategoryId = null;
-                            });
-                          },
+                          onTap: () => _selectService(null),
                         ),
                         ...services.map((service) {
                           final selected = _selectedServiceId == service.id;
                           return _buildChip(
                             label: service.name,
                             isSelected: selected,
-                            onTap: () {
-                              setState(() {
-                                _selectedServiceId =
-                                selected ? null : service.id;
-                                _selectedCategoryId = null;
-                              });
-                            },
+                            onTap: () =>
+                                _selectService(selected ? null : service.id),
                           );
                         }),
                       ],
-                    ),
-                  ),
-                ),
-
-              if (categories.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: SizedBox(
-                    height: 34,
-                    child: ListView(
-                      controller: _categoryChipScrollController,
-                      scrollDirection: Axis.horizontal,
-                      children: categories.map((category) {
-                        final selected = _selectedCategoryId == category.id;
-                        return _buildChip(
-                          label: category.name,
-                          isSelected: selected,
-                          outlined: true,
-                          onTap: () {
-                            setState(() {
-                              _selectedCategoryId =
-                              selected ? null : category.id;
-                            });
-                          },
-                        );
-                      }).toList(),
                     ),
                   ),
                 ),
@@ -3047,65 +3352,25 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
-  // GOOGLE MAPS
-  // ==============================================================
-
-  // ignore: unused_element
-  Future<void> _openDirectionsInGoogleMaps(
-      BuildContext context, {
-        required LatLng origin,
-        required LatLng destination,
-      }) async {
-    final url = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1'
-          '&origin=${origin.latitude},${origin.longitude}'
-          '&destination=${destination.latitude},${destination.longitude}'
-          '&travelmode=driving',
-    );
-
-    bool launched = false;
-    try {
-      launched = await launchUrl(url, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      launched = false;
-    }
-
-    if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.t.nearbyCouldNotOpenMaps)),
-      );
-    }
-  }
-
-  // ==============================================================
   // CHIP
   // ==============================================================
   //
   // The chip background is painted by the Material itself (it animates
   // color changes), so the InkWell splash is drawn above it and stays
   // visible instead of being covered by a child decoration.
+  // A selected chip shows the tick icon.
 
   Widget _buildChip({
     required String label,
     required bool isSelected,
     required VoidCallback onTap,
-    bool outlined = false,
   }) {
     final theme = Theme.of(context);
-    final ink = _ink(context);
-    final isDark = theme.brightness == Brightness.dark;
 
-    final Color background = isSelected
-        ? (outlined
-        ? (isDark
-        ? Colors.white.withValues(alpha: 0.18)
-        : AppTheme.primary.withValues(alpha: 0.12))
-        : AppTheme.primary)
-        : _softFill(context);
-
-    final Color foreground = isSelected
-        ? (outlined ? ink : Colors.white)
-        : theme.colorScheme.onSurface;
+    final Color background =
+    isSelected ? AppTheme.primary : _softFill(context);
+    final Color foreground =
+    isSelected ? Colors.white : theme.colorScheme.onSurface;
 
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -3130,7 +3395,7 @@ class _NearbyScreenState extends State<NearbyScreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isSelected && !outlined) ...[
+                if (isSelected) ...[
                   const Icon(Icons.check_rounded, size: 15, color: _gold),
                   const SizedBox(width: 5),
                 ],

@@ -17,6 +17,28 @@
   "soon": "Hivi karibuni",
   "becomeFundi": "Kuwa Fundi",
 
+    "requestSignInMessage": "Ingia ili kutuma ombi.",
+
+    "requestNoJobLocation": "Hakuna eneo la kazi lililowekwa",
+
+    "requestJobLocation": "Eneo la kazi: {place}",
+    "@requestJobLocation": {
+      "placeholders": {
+        "place": { "type": "String" }
+      }
+    },
+
+    "requestMyCurrentLocation": "Eneo langu la sasa",
+
+    "requestUseMine": "Tumia langu",
+
+    "requestFundiNotified": "{name} amearifiwa kwa SMS na barua pepe.",
+    "@requestFundiNotified": {
+      "placeholders": {
+        "name": { "type": "String" }
+      }
+    },
+
     "loginRequiredTitle": "Uhitaji kuingia",
     "loginChooseContinue": "Chagua jinsi unavyotaka kuendelea",
     "loginAsCustomer": "Ingia kama Mteja",

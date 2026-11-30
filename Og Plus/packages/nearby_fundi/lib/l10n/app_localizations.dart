@@ -185,6 +185,42 @@ abstract class AppLocalizations {
   /// **'Become a Fundi'**
   String get becomeFundi;
 
+  /// No description provided for @requestSignInMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to send a request.'**
+  String get requestSignInMessage;
+
+  /// No description provided for @requestNoJobLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'No job location set'**
+  String get requestNoJobLocation;
+
+  /// No description provided for @requestJobLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Job location: {place}'**
+  String requestJobLocation(String place);
+
+  /// No description provided for @requestMyCurrentLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'My current location'**
+  String get requestMyCurrentLocation;
+
+  /// No description provided for @requestUseMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Use mine'**
+  String get requestUseMine;
+
+  /// No description provided for @requestFundiNotified.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was notified by SMS and email.'**
+  String requestFundiNotified(String name);
+
   /// No description provided for @loginRequiredTitle.
   ///
   /// In en, this message translates to:

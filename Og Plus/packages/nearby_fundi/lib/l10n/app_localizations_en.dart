@@ -54,6 +54,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get becomeFundi => 'Become a Fundi';
 
   @override
+  String get requestSignInMessage => 'Sign in to send a request.';
+
+  @override
+  String get requestNoJobLocation => 'No job location set';
+
+  @override
+  String requestJobLocation(String place) {
+    return 'Job location: $place';
+  }
+
+  @override
+  String get requestMyCurrentLocation => 'My current location';
+
+  @override
+  String get requestUseMine => 'Use mine';
+
+  @override
+  String requestFundiNotified(String name) {
+    return '$name was notified by SMS and email.';
+  }
+
+  @override
   String get loginRequiredTitle => 'Login required';
 
   @override
