@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\TechnicianServiceChangeController;
+use App\Http\Controllers\Api\TechnicianLocationChangeController;
 use App\Http\Controllers\Api\SearchNearbyFundiController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\PortfolioController;
@@ -576,7 +577,13 @@ Route::prefix('v19')->group(function () {
         Route::get('technicians/service-changes/options', [TechnicianServiceChangeController::class, 'options']);
 
         Route::post('technicians/heartbeat', [TechnicianController::class, 'heartbeat']);
+        // Live GPS only. The profile location changes through approval below.
         Route::post('technicians/location', [TechnicianController::class, 'updateLocation']);
+
+        // Fundi location change requests
+        Route::get('technicians/location-changes', [TechnicianLocationChangeController::class, 'options']);
+        Route::post('technicians/location-changes', [TechnicianLocationChangeController::class, 'store'])
+            ->middleware('throttle:10,1');
     });
 });
 
@@ -606,6 +613,22 @@ Route::prefix('v20')->middleware(['auth:sanctum', 'active.session'])->group(func
     Route::post('admin/service-changes/{id}/reject', [TechnicianServiceChangeController::class, 'reject'])
         ->whereNumber('id')
         ->middleware('permission:service-changes.reject');
+
+    // Fundi location change approvals
+    Route::get('admin/location-changes', [TechnicianLocationChangeController::class, 'adminIndex'])
+        ->middleware('permission:location-changes.view');
+    Route::get('admin/location-changes/{id}', [TechnicianLocationChangeController::class, 'adminShow'])
+        ->whereNumber('id')
+        ->middleware('permission:location-changes.view');
+    Route::post('admin/location-changes/{id}/approve', [TechnicianLocationChangeController::class, 'approve'])
+        ->whereNumber('id')
+        ->middleware('permission:location-changes.approve');
+    Route::post('admin/location-changes/{id}/reject', [TechnicianLocationChangeController::class, 'reject'])
+        ->whereNumber('id')
+        ->middleware('permission:location-changes.reject');
+    Route::post('admin/location-changes/{id}/unblock', [TechnicianLocationChangeController::class, 'unblock'])
+        ->whereNumber('id')
+        ->middleware('permission:location-changes.unblock');
 });
 
 // =============================================

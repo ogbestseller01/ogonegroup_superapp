@@ -618,7 +618,7 @@ class TechnicianController extends BaseApiController
         return $this->successResponse($technician);
     }
 
-    public function updateProfile(Request $request, GeocodingService $geocoder)
+    public function updateProfile(Request $request)
     {
         $technician = $request->user()->technician;
 
@@ -627,28 +627,46 @@ class TechnicianController extends BaseApiController
         }
 
         $request->validate([
+            'bio'         => 'nullable|string|max:2000',
             'hourly_rate' => 'nullable|numeric|min:0|max:999999.99',
             'area'        => 'nullable|string|max:255',
             'latitude'    => 'nullable|numeric|between:-90,90',
             'longitude'   => 'nullable|numeric|between:-180,180',
         ]);
 
-        $updateData = $request->only(['hourly_rate', 'area', 'latitude', 'longitude']);
-
-        if ($request->filled('area') && !$request->has('latitude') && !$request->has('longitude')) {
-            $coords = $geocoder->geocode($request->area);
-            if (!$coords) {
-                abort(422, "We couldn't locate '{$request->area}'. Please check the spelling or enter a more specific location.");
-            }
-            $updateData['latitude']  = $coords['lat'];
-            $updateData['longitude'] = $coords['lng'];
+        // Location changes only through the approval flow. Old app versions
+        // still send the unchanged location, so only a DIFFERENT one fails.
+        if ($this->changesLocation($request, $technician)) {
+            return $this->errorResponse(
+                'A location change needs admin approval. Update the app and use "Change location".',
+                422
+            );
         }
 
-        $technician->update($updateData);
+        $technician->update($request->only(['bio', 'hourly_rate']));
 
         $this->logAudit('update_technician_profile', 'technician', $technician->id, 'Profile updated');
 
         return $this->successResponse($technician->load('services'), 'Profile updated.');
+    }
+
+    private function changesLocation(Request $request, Technician $technician): bool
+    {
+        if ($request->filled('area')
+            && mb_strtolower(trim((string) $request->input('area')))
+                !== mb_strtolower(trim((string) $technician->area))) {
+            return true;
+        }
+
+        foreach (['latitude', 'longitude'] as $field) {
+            if ($request->filled($field)
+                && ($technician->{$field} === null
+                    || abs((float) $request->input($field) - (float) $technician->{$field}) > 0.00001)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function uploadProfilePhoto(Request $request)
@@ -682,7 +700,7 @@ class TechnicianController extends BaseApiController
     // ═══════════════════════════════════════════════════════
     public function updateLocation(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'latitude'  => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
         ]);
@@ -693,29 +711,65 @@ class TechnicianController extends BaseApiController
             return $this->notFound('Technician profile not found.');
         }
 
-        $technician->update([
-            'latitude'            => $request->latitude,
-            'longitude'           => $request->longitude,
-            'location_updated_at' => now(),
-        ]);
+        $this->saveLiveLocation($technician, (float) $data['latitude'], (float) $data['longitude']);
 
         return $this->successResponse(null, 'Location updated.');
     }
 
     public function heartbeat(Request $request)
     {
+        $data = $request->validate([
+            'latitude'  => 'nullable|required_with:longitude|numeric|between:-90,90',
+            'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
+        ]);
+
         $technician = $request->user()->technician;
 
         if (!$technician) {
             return $this->notFound('Technician profile not found.');
         }
 
-        $technician->recordHeartbeat(
-            $request->input('latitude'),
-            $request->input('longitude')
-        );
+        $this->recordHeartbeatKeepingLocation($technician);
+
+        if (isset($data['latitude'], $data['longitude'])) {
+            $this->saveLiveLocation($technician, (float) $data['latitude'], (float) $data['longitude']);
+        }
 
         return $this->successResponse(null, 'Heartbeat recorded.');
+    }
+
+    /**
+     * Runs recordHeartbeat() and keeps the approved location, whatever
+     * that method writes. The row lock stops a clash with admin approval.
+     */
+    private function recordHeartbeatKeepingLocation(Technician $technician): void
+    {
+        DB::transaction(function () use ($technician) {
+            $row = DB::table('technicians')->where('id', $technician->id);
+
+            $approved = (clone $row)->lockForUpdate()->first(['latitude', 'longitude']);
+
+            $technician->recordHeartbeat(null, null);
+
+            (clone $row)->update([
+                'latitude'  => $approved->latitude,
+                'longitude' => $approved->longitude,
+            ]);
+        }, 3);
+
+        // Drops any unsaved coordinates left on the model.
+        $technician->refresh();
+    }
+
+    /** Live GPS only. latitude/longitude change through admin approval. */
+    private function saveLiveLocation(Technician $technician, float $lat, float $lng): void
+    {
+        $technician->forceFill([
+            'live_latitude'            => $lat,
+            'live_longitude'           => $lng,
+            'live_location_updated_at' => now(),
+            'location_updated_at'      => now(),
+        ])->save();
     }
 
     // ═══════════════════════════════════════════════════════
@@ -793,8 +847,10 @@ class TechnicianController extends BaseApiController
             return $this->notFound('Technician or Customer not found.');
         }
 
-        $techLat = $technician->latitude;
-        $techLng = $technician->longitude;
+        // Live GPS first; the approved location is the fallback.
+        $hasLive = $technician->live_latitude !== null && $technician->live_longitude !== null;
+        $techLat = $hasLive ? $technician->live_latitude : $technician->latitude;
+        $techLng = $hasLive ? $technician->live_longitude : $technician->longitude;
         $custLat = $requestModel->latitude ?? $customer->latitude;
         $custLng = $requestModel->longitude ?? $customer->longitude;
 
