@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Notification as NotificationModel;
 use App\Models\User;
 use App\Models\UserDeviceToken;
+use App\Support\PushRouting; // PUSH: routing metadata
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Exception\Messaging\NotFound;
 use Kreait\Firebase\Factory;
@@ -57,6 +58,84 @@ class FcmService
     }
 
     // ================================================================
+    // PUSH-NEW: GENERIC GATEWAY SEND (used by PushGateway)
+    // ================================================================
+
+    public function sendToUser(
+        User $user,
+        string $title,
+        string $body,
+        string $type = 'general',
+        array $data = [],
+        ?string $deepLink = null
+    ): array {
+        if (!$this->isReady()) {
+            return [
+                'success' => false,
+                'skipped' => true,
+                'error'   => 'FCM disabled or not configured',
+                'sent'    => 0,
+                'failed'  => 0,
+            ];
+        }
+
+        $tokens = $user->allSuperAppTokens();
+
+        if (empty($tokens)) {
+            return [
+                'success' => false,
+                'skipped' => true,
+                'error'   => 'No super-app FCM token',
+                'sent'    => 0,
+                'failed'  => 0,
+            ];
+        }
+
+        $type   = $type !== '' ? $type : 'general';
+        $silent = in_array($type, self::SILENT_TYPES, true);
+        $title  = trim($title);
+        $body   = trim($body);
+
+        if (!$silent && (!$this->isValidText($title) || !$this->isValidText($body))) {
+            return [
+                'success' => false,
+                'skipped' => true,
+                'error'   => 'Invalid title/body',
+                'sent'    => 0,
+                'failed'  => 0,
+            ];
+        }
+
+        $payload = array_merge($data, [
+            'type'         => $type,
+            'title'        => $title,
+            'body'         => $body,
+            'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
+        ]);
+        $payload = array_merge($payload, PushRouting::meta($user, $type, $payload, $deepLink));
+
+        $badge  = $this->unreadCountFor($user) + 1;
+        $sent   = 0;
+        $failed = 0;
+
+        foreach ($tokens as $token) {
+            $ok = $silent
+                ? $this->sendSilentDataToDevice($token, $payload)
+                : $this->sendVisible($token, $title, $body, $payload, $badge);
+
+            $ok ? $sent++ : $failed++;
+        }
+
+        return [
+            'success' => $sent > 0,
+            'skipped' => false,
+            'sent'    => $sent,
+            'failed'  => $failed,
+            'error'   => $sent === 0 ? 'All super-app FCM sends failed' : null,
+        ];
+    }
+
+    // ================================================================
     // SYSTEM UPDATE — SUPER APP ONLY
     // ================================================================
 
@@ -96,6 +175,9 @@ class FcmService
             'description'  => \Illuminate\Support\Str::limit(trim((string) $update->description), 500),
             'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
         ];
+
+        // PUSH: routing metadata (system updates stay in OG Plus)
+        $data = array_merge($data, PushRouting::meta($user, 'system_update', $data));
 
         $sent   = 0;
         $failed = 0;
@@ -180,6 +262,9 @@ class FcmService
             'priority'        => 'high',
         ];
 
+        // PUSH: routing metadata ($receiver is a User here, tokens were non-empty)
+        $data = array_merge($data, PushRouting::meta($receiver, 'chat_message', $data));
+
         $any = false;
         foreach ($tokens as $token) {
             if ($this->sendSilentDataToDevice($token, $data)) {
@@ -230,6 +315,9 @@ class FcmService
                 'click_action'    => 'FLUTTER_NOTIFICATION_CLICK',
             ]
         );
+
+        // PUSH: routing metadata (target_user_id, mini_app, sub_app, deep_link, priority)
+        $data = array_merge($data, PushRouting::meta($user, $type, $data));
 
         $any = false;
         foreach ($tokens as $token) {

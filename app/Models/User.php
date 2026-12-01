@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log; // PUSH
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -51,6 +52,74 @@ class User extends Authenticatable
         'is_active'               => 'boolean',
         'subscription_expires_at' => 'datetime',
     ];
+
+    // ── PUSH: token registry link ─────────────────────────
+    /**
+     * Whenever ANY existing code sets users.fcm_device_token (login with
+     * fcm_token, /v1/device/fcm-token, registration step 6 ...), tie that
+     * device token to this user in user_device_tokens (app = og_one_super).
+     * This is what lets OG Plus deliver pushes to the right user_id.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (User $user) {
+            if (!$user->wasChanged('fcm_device_token')) {
+                return;
+            }
+
+            $token = (string) $user->fcm_device_token;
+            if ($token === '') {
+                return;
+            }
+
+            try {
+                $user->linkSuperAppToken($token);
+            } catch (\Throwable $e) {
+                Log::warning('linkSuperAppToken failed', [
+                    'user_id' => $user->id,
+                    'error'   => $e->getMessage(),
+                ]);
+            }
+        });
+    }
+
+    /**
+     * A device token belongs to ONE user at a time: other users' rows for the
+     * same token are removed, anonymous rows (user_id null) are claimed.
+     */
+    public function linkSuperAppToken(string $token, ?string $platform = null): void
+    {
+        UserDeviceToken::where('token', $token)
+            ->where('user_id', '!=', $this->id)
+            ->delete();
+
+        $row = UserDeviceToken::firstOrNew([
+            'token' => $token,
+            'app'   => UserDeviceToken::APP_SUPER,
+        ]);
+
+        $row->user_id      = $this->id;
+        $row->last_seen_at = now();
+
+        if (!$row->exists || empty($row->platform)) {
+            $row->platform = $platform ?: self::guessPlatform();
+        }
+
+        $row->save();
+    }
+
+    private static function guessPlatform(): string
+    {
+        try {
+            $ua = strtolower((string) request()->userAgent());
+        } catch (\Throwable $e) {
+            $ua = '';
+        }
+
+        return (str_contains($ua, 'ios') || str_contains($ua, 'iphone') || str_contains($ua, 'darwin'))
+            ? 'ios'
+            : 'android';
+    }
 
     public function getLocaleAttribute($value)
     {
