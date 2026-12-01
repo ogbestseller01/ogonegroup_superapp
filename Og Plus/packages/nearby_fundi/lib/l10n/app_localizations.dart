@@ -4145,6 +4145,66 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get closeAction;
 
+  /// No description provided for @gateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Login required'**
+  String get gateTitle;
+
+  /// No description provided for @gateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how you want to continue'**
+  String get gateSubtitle;
+
+  /// No description provided for @gateCustomerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Login as Customer'**
+  String get gateCustomerTitle;
+
+  /// No description provided for @gateCustomerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Book a Fundi near you'**
+  String get gateCustomerSubtitle;
+
+  /// No description provided for @gateFundiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Login as Fundi'**
+  String get gateFundiTitle;
+
+  /// No description provided for @gateFundiSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage jobs, requests & portfolio'**
+  String get gateFundiSubtitle;
+
+  /// No description provided for @gateGoHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Go Home'**
+  String get gateGoHome;
+
+  /// No description provided for @chatRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get chatRetry;
+
+  /// No description provided for @chatSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again.'**
+  String get chatSignInAgain;
+
+  /// No description provided for @chatOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the chat. Please try again.'**
+  String get chatOpenFailed;
+
   /// No description provided for @secureChatMarkComplete.
   ///
   /// In en, this message translates to:

@@ -94,7 +94,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen> {
 
     return RegisterShell(
       step: 3,
-      total: 6,
+      total: 7,
       title: l10n.regFingerprintTitle,
       subtitle: success
           ? l10n.regFingerprintDescDone

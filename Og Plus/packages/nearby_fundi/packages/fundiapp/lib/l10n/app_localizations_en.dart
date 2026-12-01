@@ -12,7 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'FUNDI APP';
 
   @override
-  String get fundiAppTitle => ' FUNDI APP';
+  String get fundiAppTitle => 'FUNDI APP';
 
   @override
   String get hello => 'Hello';
@@ -55,6 +55,167 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get quickActions => 'Quick Actions';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get oops => 'Oops!';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get confirm => 'Confirm';
+
+  @override
+  String get retry => 'Retry';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get email => 'Email';
+
+  @override
+  String get emailInvalid => 'Enter a valid email address';
+
+  @override
+  String get phoneInvalid => 'Enter a valid phone number';
+
+  @override
+  String get experienceYears => 'Years of experience';
+
+  @override
+  String get experienceInvalid => 'Enter a number between 0 and 80';
+
+  @override
+  String get accountInfo => 'Account information';
+
+  @override
+  String get professionalInfo => 'Professional details';
+
+  @override
+  String get passwordRequiredForChange => 'Changing your phone or email needs your password';
+
+  @override
+  String get confirmPasswordTitle => 'Confirm your password';
+
+  @override
+  String get couldNotLoadProfile => 'Could not load your profile';
+
+  @override
+  String get logoutTitle => 'Log out?';
+
+  @override
+  String get loggingOut => 'Logging out…';
+
+  @override
+  String logoutFailed(Object error) {
+    return 'Logout failed: $error';
+  }
+
+  @override
+  String get regFaceAuto => 'AUTO';
+
+  @override
+  String get regFaceManual => 'MANUAL';
+
+  @override
+  String get payTitle => 'Account information';
+
+  @override
+  String get paySubtitle => 'Where you get paid';
+
+  @override
+  String get paySaved => 'Account information saved.';
+
+  @override
+  String get payRemoved => 'Account information removed.';
+
+  @override
+  String get payGenericError => 'Something went wrong. Try again.';
+
+  @override
+  String get paySave => 'Save';
+
+  @override
+  String get payRemove => 'Remove account';
+
+  @override
+  String get payOptionalTitle => 'Account information (optional)';
+
+  @override
+  String get payOptionalSubtitle => 'Where should you be paid? Add one, or skip and add it later.';
+
+  @override
+  String get payLoadFailedOptional => 'Could not load a saved account. You can still add one or skip.';
+
+  @override
+  String get payRemoveAndSkip => 'Remove account and skip';
+
+  @override
+  String get paySkip => 'Skip for now';
+
+  @override
+  String get payNotAdded => 'Not added (optional).';
+
+  @override
+  String get payAdd => 'Add account information';
+
+  @override
+  String get payChange => 'Change account information';
+
+  @override
+  String get payTypeMobile => 'Mobile money';
+
+  @override
+  String get payTypeLipa => 'Lipa number';
+
+  @override
+  String get payTypeBank => 'Bank account';
+
+  @override
+  String get payMobileNumber => 'Mobile number';
+
+  @override
+  String get payLipaNumber => 'Lipa number';
+
+  @override
+  String get payBankNumber => 'Bank account number';
+
+  @override
+  String get payMobileHint => '682131140';
+
+  @override
+  String get payMobileHelper => 'Enter 9 digits starting with 6 or 7';
+
+  @override
+  String get payAccountName => 'Account name';
+
+  @override
+  String get payAccountNameHint => 'Name as registered with the provider';
+
+  @override
+  String get payBankName => 'Bank name';
+
+  @override
+  String get payProviderOptional => 'Provider (optional)';
+
+  @override
+  String get payMobileProviderHint => 'e.g. M-Pesa, Tigo Pesa, Airtel Money';
+
+  @override
+  String get payLipaProviderHint => 'e.g. Lipa Namba provider';
+
+  @override
+  String get payBankProviderHint => 'e.g. CRDB, NMB, Equity…';
+
+  @override
+  String get payConfirmPassword => 'Confirm your password';
+
+  @override
+  String get payPasswordHint => 'Password';
 
   @override
   String get locTitle => 'Change location';
@@ -126,18 +287,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapNoResults => 'No place found.';
 
   @override
-  String get registrationSessionLost => 'Registration session lost. Please start again.';
+  String get registrationSessionLost => 'Registration session lost. Please start over.';
 
   @override
-  String otpResentTo(String identifier) {
+  String otpResentTo(Object identifier) {
     return 'OTP resent to $identifier';
   }
 
   @override
-  String get failedToResendOtp => 'Failed to resend OTP.';
+  String get failedToResendOtp => 'Failed to resend OTP';
 
   @override
-  String resendAvailableIn(int seconds) {
+  String resendAvailableIn(Object seconds) {
     return 'Resend available in ${seconds}s';
   }
 
@@ -145,12 +306,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get didntReceiveCode => 'Didn\'t receive the code?';
 
   @override
-  String sending(String percent) {
-    return 'Sending…';
+  String sending(Object percent) {
+    return 'Sending… $percent%';
   }
 
   @override
-  String get wait => 'Wait';
+  String get wait => 'Wait...';
 
   @override
   String get resend => 'Resend';
@@ -174,12 +335,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regOtpDeliveryFailed => 'Account created, but we could not send the code right now. Tap Resend on the next screen.';
 
   @override
-  String regOtpSentSms(String recipient) {
+  String regOtpSentSms(Object recipient) {
     return 'We sent a 6-digit verification code via SMS to $recipient';
   }
 
   @override
-  String regOtpSentEmail(String recipient) {
+  String regOtpSentEmail(Object recipient) {
     return 'We sent a 6-digit verification code to your email $recipient';
   }
 
@@ -191,9 +352,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emailAddress => 'Email Address';
-
-  @override
-  String get password => 'Password';
 
   @override
   String get forgotPassword => 'Forgot Password?';
@@ -244,13 +402,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterCodeSent => 'Enter the code sent to';
 
   @override
-  String get enterOtp => 'Enter the 6-digit OTP';
+  String get enterOtp => 'Enter OTP';
 
   @override
   String get otpSent => 'A 6-digit code has been sent to your email';
 
   @override
-  String get verifyOtp => 'Verify';
+  String get verifyOtp => 'Verify OTP';
 
   @override
   String get backToSignIn => 'Back to Sign In';
@@ -349,7 +507,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginRememberMe => 'Remember me';
 
   @override
-  String loginContinueAs(String name) {
+  String loginContinueAs(Object name) {
     return 'Continue as $name';
   }
 
@@ -393,7 +551,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginSubmitFailed => 'Registration submission failed. Please try again.';
 
   @override
-  String get myProfile => ' Profile';
+  String get myProfile => 'Profile';
 
   @override
   String get editProfile => 'Edit Profile';
@@ -405,7 +563,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateInfo => 'Update Your Info';
 
   @override
-  String get name => 'Name';
+  String get name => 'Full Name';
 
   @override
   String get phone => 'Phone';
@@ -417,7 +575,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hourlyRate => 'Hourly Rate (TZS)';
 
   @override
-  String get area => 'Area';
+  String get area => 'Service Area';
 
   @override
   String get experience => 'Experience';
@@ -438,7 +596,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineStatus => 'Online Status';
 
   @override
-  String get servicesIOffer => 'Services I offer';
+  String get servicesIOffer => 'Services I Offer';
 
   @override
   String get noServicesSelected => 'No services selected';
@@ -447,10 +605,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveChanges => 'Save Changes';
 
   @override
-  String get updateFailed => 'Update failed. Please try again.';
-
-  @override
-  String get retry => 'Retry';
+  String get updateFailed => 'Update failed';
 
   @override
   String get back => 'Back';
@@ -471,7 +626,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedToSavePost => 'Failed to save post';
 
   @override
-  String get deleteFailed => 'Failed to delete file';
+  String get deleteFailed => 'Delete failed';
 
   @override
   String get imageNotAvailable => 'Image not available';
@@ -483,17 +638,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get justNow => 'Just now';
 
   @override
-  String minutesAgo(int minutes) {
+  String minutesAgo(Object minutes) {
     return '${minutes}m ago';
   }
 
   @override
-  String hoursAgo(int hours) {
+  String hoursAgo(Object hours) {
     return '${hours}h ago';
   }
 
   @override
-  String daysAgo(int days) {
+  String daysAgo(Object days) {
     return '${days}d ago';
   }
 
@@ -519,10 +674,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requests => 'Requests';
 
   @override
-  String get filterByCustomerService => 'Filter by customer or service...';
+  String get filterByCustomerService => 'Filter by customer, service…';
 
   @override
-  String get noRequests => 'No requests yet.';
+  String get noRequests => 'No requests yet';
 
   @override
   String get noMatchingRequests => 'No matching requests';
@@ -552,12 +707,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatWithCustomer => 'Chat with Customer';
 
   @override
-  String jobLabel(String number) {
+  String jobLabel(Object number) {
     return 'Job $number';
   }
 
   @override
-  String jobWithStatus(String number, String status) {
+  String jobWithStatus(Object number, Object status) {
     return 'Job $number • $status';
   }
 
@@ -568,7 +723,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requestCancelledBanner => 'Request Cancelled';
 
   @override
-  String failedToStartChat(String error) {
+  String failedToStartChat(Object error) {
     return 'Failed to start chat: $error';
   }
 
@@ -597,10 +752,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statAccepted => 'Accepted';
 
   @override
-  String get typing => 'Typing...';
+  String get typing => 'typing…';
 
   @override
-  String get sayHelloToStart => 'Say hello to start chatting!';
+  String get sayHelloToStart => 'Say hello to start the conversation';
 
   @override
   String get replyEllipsis => 'Reply…';
@@ -624,9 +779,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delete => 'Delete';
 
   @override
-  String get cancel => 'Cancel';
-
-  @override
   String get forwarded => 'Forwarded';
 
   @override
@@ -648,7 +800,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteMessage => 'Delete message?';
 
   @override
-  String deleteMessages(int count) {
+  String deleteMessages(Object count) {
     return 'Delete $count messages?';
   }
 
@@ -665,7 +817,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteForMeSubtitle => 'Only removed on this phone';
 
   @override
-  String deleteEveryoneFailed(int count) {
+  String deleteEveryoneFailed(Object count) {
     return '$count message(s) could not be deleted for everyone.';
   }
 
@@ -676,7 +828,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileTypeNotAllowed => 'This file type is not allowed.';
 
   @override
-  String fileTooLarge(int limit) {
+  String fileTooLarge(Object limit) {
     return 'File too large. Max $limit MB for this type.';
   }
 
@@ -699,7 +851,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pinnedMessage => 'Pinned message';
 
   @override
-  String pinnedXofY(int i, int n) {
+  String pinnedXofY(Object i, Object n) {
     return 'Pinned $i of $n';
   }
 
@@ -755,7 +907,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filterUnread => 'Unread';
 
   @override
-  String filterUnreadCount(int count) {
+  String filterUnreadCount(Object count) {
     return 'Unread $count';
   }
 
@@ -778,7 +930,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteChat => 'Delete chat';
 
   @override
-  String deleteChatWith(String name) {
+  String deleteChatWith(Object name) {
     return 'Delete chat with $name?';
   }
 
@@ -813,7 +965,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileEmoji => '📁 File';
 
   @override
-  String replyChip(String sender, String text) {
+  String replyChip(Object sender, Object text) {
     return '↩ $sender: $text';
   }
 
@@ -830,9 +982,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customersWillAppear => 'Customers will appear here when they message you';
 
   @override
-  String get deleteChatConfirmation => 'All messages and files will be removed for both of you.';
-
-  @override
   String get chatDeleted => 'Chat deleted';
 
   @override
@@ -845,34 +994,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatUnarchived => 'Chat unarchived';
 
   @override
-  String get forward => 'Forward';
-
-  @override
-  String get star => 'Star';
-
-  @override
-  String get unstar => 'Unstar';
-
-  @override
-  String get pin => 'Pin';
-
-  @override
-  String get unpin => 'Unpin';
-
-  @override
-  String get info => 'Info';
-
-  @override
-  String get select => 'Select';
-
-  @override
   String get savedToGallery => 'Saved to your gallery';
 
   @override
   String get noAppToOpen => 'No app installed that can open this file type.';
 
   @override
-  String get photo => 'Photo';
+  String get photo => '📷 Photo';
 
   @override
   String get videoFile => '🎥 Video';
@@ -908,13 +1036,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get share => 'Share';
 
   @override
-  String get messageDeleted => 'Message deleted';
+  String get messageDeleted => 'This message was deleted';
 
   @override
   String get notSentTapToRetry => 'Not sent · Tap to retry';
 
   @override
-  String errorTapToRetry(String error) {
+  String errorTapToRetry(Object error) {
     return '$error · Tap to retry';
   }
 
@@ -922,13 +1050,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveShare => 'Save / share';
 
   @override
+  String get pin => 'Pin';
+
+  @override
+  String get unpin => 'Unpin';
+
+  @override
+  String get forward => 'Forward';
+
+  @override
+  String get star => 'Star';
+
+  @override
+  String get unstar => 'Unstar';
+
+  @override
   String get save => 'Save';
+
+  @override
+  String get info => 'Info';
+
+  @override
+  String get select => 'Select';
 
   @override
   String get forwardMessageTo => 'Forward message to…';
 
   @override
-  String forwardMessagesTo(int count) {
+  String forwardMessagesTo(Object count) {
     return 'Forward $count messages to…';
   }
 
@@ -957,7 +1106,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sent => 'Sent';
 
   @override
-  String reactionsCount(int count) {
+  String reactionsCount(Object count) {
     return 'Reactions · $count';
   }
 
@@ -983,13 +1132,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeFundi => 'Welcome Fundi';
 
   @override
-  String get manageServicesPosts => 'Manage your services, posts and all your requests in one place.';
+  String get manageServicesPosts => 'Manage your services, posts, and requests all in one place.';
 
   @override
   String get stayConnected => 'Stay Connected';
 
   @override
-  String get getNotifications => 'Get instant notifications for new requests and updates.';
+  String get getNotifications => 'Get real-time notifications for new requests and updates.';
 
   @override
   String get getStarted => 'Get Started';
@@ -1010,7 +1159,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get completed => 'Completed';
 
   @override
-  String get myPosts => ' Posts';
+  String get myPosts => 'Posts';
 
   @override
   String get noPosts => 'No posts yet.';
@@ -1100,9 +1249,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get getInTouch => 'Get in Touch';
 
   @override
-  String get email => 'Email';
-
-  @override
   String get website => 'Website';
 
   @override
@@ -1133,13 +1279,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushNotifications => 'Push Notifications';
 
   @override
-  String get receiveAlerts => 'Receive alerts about requests';
+  String get receiveAlerts => 'Receive alerts for new requests and updates.';
 
   @override
   String get viewNotifications => 'View Notifications';
 
   @override
-  String get seeAllNotifications => 'See all your incoming notifications';
+  String get seeAllNotifications => 'See all your notifications in one place.';
 
   @override
   String get languageEnglish => 'English';
@@ -1148,7 +1294,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSwahili => 'Kiswahili';
 
   @override
-  String get logoutConfirmation => 'Are you sure you want to logout?';
+  String get logoutConfirmation => 'Are you sure you want to log out?';
 
   @override
   String get logoutConfirmTitle => 'Log out?';
@@ -1157,24 +1303,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logoutConfirmMessage => 'You’ll need to sign in again to access your account.';
 
   @override
-  String logoutFailed(Object error) {
-    return 'Logout failed: $error';
-  }
+  String get deleteAccountConfirmation => 'Are you sure you want to delete your account? This action cannot be undone.';
 
   @override
-  String get loggingOut => 'Logging out…';
+  String get couldNotDeleteAccount => 'Could not delete account.';
 
   @override
-  String get deleteAccountConfirmation => 'This action is permanent. All your data will be lost. Are you sure?';
+  String get profileUpdated => 'Profile updated successfully.';
 
   @override
-  String get couldNotDeleteAccount => 'Could not delete account';
-
-  @override
-  String get profileUpdated => 'Profile updated successfully';
-
-  @override
-  String get tapToChangePhoto => 'Tap camera to change photo';
+  String get tapToChangePhoto => 'Tap to change photo';
 
   @override
   String get nameRequired => 'Name required';
@@ -1192,13 +1330,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectAtLeastOneService => 'Select at least one service';
 
   @override
-  String get editServices => 'Edit services';
+  String get editServices => 'Edit Services';
 
   @override
-  String get noServicesAvailable => 'No services available.';
+  String get noServicesAvailable => 'No services available';
 
   @override
-  String get servicesUpdated => 'Services updated';
+  String get servicesUpdated => 'Services updated successfully.';
 
   @override
   String get typeAreaOrPickOnMap => 'Type area or pick on map';
@@ -1208,6 +1346,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locationSetOnMap => 'Location set on map';
+
+  @override
+  String get homeDefaultName => 'Fundi';
+
+  @override
+  String get homeNotificationsSubtitle => 'Stay updated on your jobs and messages';
+
+  @override
+  String get homeNotificationsEmptyHint => 'You will see updates about your jobs, requests and messages here.';
+
+  @override
+  String get homeNotificationFallback => 'Notification';
 
   @override
   String get svcTitle => 'My services';
@@ -1237,7 +1387,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get svcSelectOne => 'Select at least one service';
 
   @override
-  String svcSelectedCount(int count) {
+  String svcSelectedCount(Object count) {
     return 'Selected services: $count';
   }
 
@@ -1293,6 +1443,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get svcRejectionReason => 'Reason';
 
   @override
+  String get svcSubmitting => 'Submitting changes...';
+
+  @override
+  String get svcBack => 'Back';
+
+  @override
+  String get svcClearSearch => 'Clear search';
+
+  @override
+  String get svcDiscardTitle => 'Discard changes?';
+
+  @override
+  String get svcDiscardBody => 'Your selection has not been submitted and will be lost.';
+
+  @override
+  String get svcDiscard => 'Discard';
+
+  @override
+  String get svcKeepEditing => 'Keep editing';
+
+  @override
   String get viewJobDetails => 'View job details';
 
   @override
@@ -1309,18 +1480,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get jobChatUnavailable => 'Could not open the chat. Please try again.';
-
-  @override
-  String get homeDefaultName => 'Fundi';
-
-  @override
-  String get homeNotificationsSubtitle => 'Stay updated on your jobs and messages';
-
-  @override
-  String get homeNotificationsEmptyHint => 'You will see updates about your jobs, requests and messages here.';
-
-  @override
-  String get homeNotificationFallback => 'Notification';
 
   @override
   String get privacyPolicy => 'Privacy Policy';
@@ -1587,7 +1746,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paymentInstructions => 'Payment Instructions';
 
   @override
-  String sendAmountTo(String amount) {
+  String sendAmountTo(Object amount) {
     return 'Send $amount to:';
   }
 
@@ -1628,17 +1787,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get subscriptionInactive => 'Inactive';
 
   @override
-  String daysRemaining(int days) {
+  String daysRemaining(Object days) {
     return '$days days remaining';
   }
 
   @override
-  String expiresOn(String date) {
+  String expiresOn(Object date) {
     return 'Expires: $date';
   }
 
   @override
-  String validUntil(String date) {
+  String validUntil(Object date) {
     return 'Valid until: $date';
   }
 
@@ -1649,7 +1808,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noInvoices => 'No invoices available';
 
   @override
-  String invoiceNumber(String number) {
+  String invoiceNumber(Object number) {
     return 'Invoice #$number';
   }
 
@@ -1735,32 +1894,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get certificate => 'Certificate';
 
   @override
-  String approvedOn(String date) {
+  String approvedOn(Object date) {
     return 'Approved on $date';
   }
 
   @override
-  String startedOn(String date) {
+  String startedOn(Object date) {
     return 'Started: $date';
   }
 
   @override
-  String createdOn(String date) {
+  String createdOn(Object date) {
     return 'Created: $date';
   }
 
   @override
-  String paidOn(String date) {
+  String paidOn(Object date) {
     return 'Paid: $date';
   }
 
   @override
-  String dueOn(String date) {
+  String dueOn(Object date) {
     return 'Due: $date';
   }
 
   @override
-  String subscriptionReference(String id) {
+  String subscriptionReference(Object id) {
     return 'Subscription #$id';
   }
 
@@ -1775,12 +1934,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get openPdf => 'Open PDF';
-
-  @override
-  String get typeArea => 'Type area';
-
-  @override
-  String get oops => 'Oops!';
 
   @override
   String get themeLabel => 'Theme';
@@ -1801,7 +1954,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regContinue => 'Continue';
 
   @override
-  String regStepOf(int current, int total) {
+  String regStepOf(Object current, Object total) {
     return 'Step $current of $total';
   }
 
@@ -1974,12 +2127,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regFaceNoCamera => 'No camera available on this device.';
 
   @override
-  String regFaceOpenFailed(String error) {
+  String regFaceOpenFailed(Object error) {
     return 'Could not open the camera: $error';
   }
 
   @override
-  String regFaceCaptureFailed(String error) {
+  String regFaceCaptureFailed(Object error) {
     return 'Could not capture the photo: $error';
   }
 
@@ -1987,12 +2140,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regFaceSaveFailed => 'Could not save the face capture.';
 
   @override
-  String regFaceSubmitFailed(String error) {
+  String regFaceSubmitFailed(Object error) {
     return 'Submission failed: $error';
   }
 
   @override
-  String regFaceFallbackFailed(String error) {
+  String regFaceFallbackFailed(Object error) {
     return 'Camera fallback failed: $error';
   }
 
@@ -2138,7 +2291,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noTicket => 'No ticket';
 
   @override
-  String ticketsCount(int count) {
+  String ticketsCount(Object count) {
     return 'Tickets ($count)';
   }
 
@@ -2149,7 +2302,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadTicket => 'Download Ticket';
 
   @override
-  String downloadingTicket(String number) {
+  String downloadingTicket(Object number) {
     return 'Downloading ticket $number...';
   }
 
@@ -2191,27 +2344,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filterCompleted => 'Completed';
-
-  @override
-  String get svcSubmitting => 'Submitting changes...';
-
-  @override
-  String get svcBack => 'Back';
-
-  @override
-  String get svcClearSearch => 'Clear search';
-
-  @override
-  String get svcDiscardTitle => 'Discard changes?';
-
-  @override
-  String get svcDiscardBody => 'Your selection has not been submitted and will be lost.';
-
-  @override
-  String get svcDiscard => 'Discard';
-
-  @override
-  String get svcKeepEditing => 'Keep editing';
 
   @override
   String get payments => 'Payments';
@@ -2283,7 +2415,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goodEvening => 'Good evening';
 
   @override
-  String pendingCount(int count) {
+  String pendingCount(Object count) {
     return '$count Pending';
   }
 

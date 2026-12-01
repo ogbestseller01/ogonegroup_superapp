@@ -31,6 +31,14 @@ Color _muted(bool isDark) =>
 double _hPad(BuildContext context) =>
     MediaQuery.sizeOf(context).width < 360 ? 12.0 : 16.0;
 
+List<BoxShadow> _shadow(bool isDark) => [
+  BoxShadow(
+    color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.07),
+    blurRadius: 16,
+    offset: const Offset(0, 6),
+  ),
+];
+
 /// Package name of this SDK, so assets resolve inside the host super-app.
 const String _kAssetPackage = 'fundiapp_sdk';
 
@@ -59,6 +67,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
   Future<void> _refreshAll() => Future.wait([
     context.read<TechnicianProvider>().fetchMyProfile(),
     context.read<ServiceProvider>().fetchServices(forceRefresh: true),
+    context.read<AuthProvider>().refreshUser(),
   ]);
 
   void _snack(String message, {bool error = false}) {
@@ -73,22 +82,18 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
   }
 
   Future<void> _goToEditProfile() async {
-    await context.read<TechnicianProvider>().fetchMyProfile();
+    await Navigator.pushNamed(context, AppRoutes.editProfile);
     if (!mounted) return;
-    Navigator.pushNamed(context, AppRoutes.editProfile);
+    context.read<TechnicianProvider>().fetchMyProfile();
   }
 
   /// Opens the manage-services flow (admin-approved changes).
-  /// Service editing no longer happens inline on this screen.
   Future<void> _editServices() async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ManageServicesScreen()),
     );
-    // Refresh after returning (in case admin already approved)
-    if (mounted) {
-      context.read<TechnicianProvider>().fetchMyProfile();
-    }
+    if (mounted) context.read<TechnicianProvider>().fetchMyProfile();
   }
 
   /// Location changes need a reason and admin approval.
@@ -97,9 +102,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       context,
       MaterialPageRoute(builder: (_) => const ChangeLocationScreen()),
     );
-    if (mounted) {
-      context.read<TechnicianProvider>().fetchMyProfile();
-    }
+    if (mounted) context.read<TechnicianProvider>().fetchMyProfile();
   }
 
   Future<void> _logout() async {
@@ -151,9 +154,15 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       SettingsProvider settings, AuthProvider auth, AppLocalizations l10n) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    Future<void> pick(BuildContext ctx, String code) async {
+      await settings.updateLocale(code);
+      await auth.updateLocale(code);
+      if (ctx.mounted) Navigator.pop(ctx);
+    }
+
     showModalBottomSheet(
       context: context,
-      backgroundColor: isDark ? AppTheme.darkSurface : Colors.white,
+      backgroundColor: _cardBg(isDark),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -186,11 +195,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                 localeCode: 'en',
                 selected: settings.locale == 'en',
                 isDark: isDark,
-                onTap: () async {
-                  await settings.updateLocale('en');
-                  await auth.updateLocale('en');
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+                onTap: () => pick(ctx, 'en'),
               ),
               const SizedBox(height: 10),
               _langTile(
@@ -198,11 +203,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                 localeCode: 'sw',
                 selected: settings.locale == 'sw',
                 isDark: isDark,
-                onTap: () async {
-                  await settings.updateLocale('sw');
-                  await auth.updateLocale('sw');
-                  if (ctx.mounted) Navigator.pop(ctx);
-                },
+                onTap: () => pick(ctx, 'sw'),
               ),
             ],
           ),
@@ -282,7 +283,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                inherit: true,
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.5,
@@ -303,7 +303,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
         child: Text(
           text.toUpperCase(),
           style: TextStyle(
-            inherit: true,
             fontSize: 12,
             fontWeight: FontWeight.w800,
             letterSpacing: 0.8,
@@ -314,13 +313,36 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     );
   }
 
-  Widget _header(bool isDark, AuthProvider auth, Technician? t) {
+  Widget _infoLine(IconData icon, String text) => Padding(
+    padding: const EdgeInsets.only(top: 3),
+    child: Row(
+      children: [
+        Icon(icon, size: 14, color: Colors.white.withValues(alpha: 0.75)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _header(
+      bool isDark, AppLocalizations l10n, AuthProvider auth, Technician? t) {
     final compact = MediaQuery.sizeOf(context).width < 360;
     final user = auth.user;
     final name = user?.name ?? '';
     final email = user?.email ?? '';
     final phone = user?.phone ?? '';
     final avatarSize = compact ? 68.0 : 84.0;
+    final verified = t?.verified ?? false;
 
     final initial = Container(
       color: Colors.white,
@@ -328,15 +350,12 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       child: Text(
         name.isNotEmpty ? name[0].toUpperCase() : 'F',
         style: TextStyle(
-          inherit: true,
           fontSize: compact ? 30 : 38,
           fontWeight: FontWeight.w800,
           color: AppTheme.primary,
         ),
       ),
     );
-
-    final verified = t?.verified ?? false;
 
     return Container(
       width: double.infinity,
@@ -430,59 +449,16 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        inherit: true,
                         fontSize: compact ? 17 : 20,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.3,
                         color: Colors.white,
                       ),
                     ),
-                    if (email.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Icon(Icons.mail_outline_rounded,
-                              size: 14,
-                              color: Colors.white.withValues(alpha: 0.75)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                inherit: true,
-                                fontSize: 12.5,
-                                color: Colors.white.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (phone.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          Icon(Icons.phone_outlined,
-                              size: 14,
-                              color: Colors.white.withValues(alpha: 0.75)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              phone,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                inherit: true,
-                                fontSize: 12.5,
-                                color: Colors.white.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    if (email.isNotEmpty)
+                      _infoLine(Icons.mail_outline_rounded, email),
+                    if (phone.isNotEmpty)
+                      _infoLine(Icons.phone_outlined, phone),
                     if (t != null) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -496,12 +472,10 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                         ),
                         child: Text(
                           verified
-                              ? AppLocalizations.of(context)!.verifiedLabel
-                              : (t.verificationStatus ??
-                              AppLocalizations.of(context)!.pending)
+                              ? l10n.verifiedLabel
+                              : (t.verificationStatus ?? l10n.pending)
                               .toUpperCase(),
                           style: TextStyle(
-                            inherit: true,
                             color: verified ? Colors.white : AppTheme.primary,
                             fontWeight: FontWeight.w800,
                             fontSize: 11,
@@ -541,13 +515,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: _shadow(isDark),
       ),
       child: _card(
         isDark,
@@ -577,7 +545,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          inherit: true,
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: _ink(isDark),
@@ -603,17 +570,12 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
               child: services.isEmpty
                   ? Text(
                 l10n.noServicesSelected,
-                style: TextStyle(
-                  inherit: true,
-                  fontSize: 13,
-                  color: _muted(isDark),
-                ),
+                style: TextStyle(fontSize: 13, color: _muted(isDark)),
               )
                   : Column(
                 children: [
                   for (final s in services)
-                    _serviceTile(
-                        isDark, s, _categoryLabel(catalog, s)),
+                    _serviceTile(isDark, s, _categoryLabel(catalog, s)),
                 ],
               ),
             ),
@@ -641,7 +603,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
           Text(
             s.name,
             style: TextStyle(
-              inherit: true,
               fontWeight: FontWeight.w700,
               fontSize: 14,
               color: _ink(isDark),
@@ -651,11 +612,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
             const SizedBox(height: 5),
             Text(
               category,
-              style: TextStyle(
-                inherit: true,
-                fontSize: 12,
-                color: _muted(isDark),
-              ),
+              style: TextStyle(fontSize: 12, color: _muted(isDark)),
             ),
           ],
         ],
@@ -693,13 +650,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
         color: _cardBg(isDark),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _cardBorder(isDark)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: _shadow(isDark),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,7 +670,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                 child: Text(
                   l10n.profileDetails,
                   style: TextStyle(
-                    inherit: true,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: _ink(isDark),
@@ -738,7 +688,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                   child: Text(
                     rows[i].key,
                     style: TextStyle(
-                      inherit: true,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: _muted(isDark),
@@ -749,7 +698,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                   child: Text(
                     rows[i].value,
                     style: TextStyle(
-                      inherit: true,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       height: 1.35,
@@ -802,13 +750,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        boxShadow: _shadow(isDark),
       ),
       child: _card(isDark, child: Column(children: children)),
     );
@@ -840,7 +782,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      inherit: true,
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: color ?? _ink(isDark),
@@ -852,11 +793,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        inherit: true,
-                        fontSize: 12,
-                        color: _muted(isDark),
-                      ),
+                      style: TextStyle(fontSize: 12, color: _muted(isDark)),
                     ),
                   ],
                 ],
@@ -879,6 +816,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
         required bool value,
         required ValueChanged<bool> onChanged,
       }) {
+    final accent = _accent(isDark);
     return _menuTile(
       isDark,
       icon: icon,
@@ -888,8 +826,14 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       trailing: Switch(
         value: value,
         onChanged: onChanged,
-        activeColor: _accent(isDark),
-        activeTrackColor: _accent(isDark).withValues(alpha: 0.45),
+        thumbColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected) ? accent : null,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.selected)
+              ? accent.withValues(alpha: 0.45)
+              : null,
+        ),
       ),
     );
   }
@@ -911,7 +855,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
             title: l10n.pushNotifications,
             subtitle: l10n.receiveAlerts,
             value: settings.notificationsEnabled,
-            onChanged: (val) => settings.updateNotificationStatus(val),
+            onChanged: settings.updateNotificationStatus,
           ),
           _menuTile(
             isDark,
@@ -921,8 +865,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
-                builder: (_) => const NotificationListScreen(),
-              ),
+                  builder: (_) => const NotificationListScreen()),
             ),
           ),
           _menuTile(
@@ -933,9 +876,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _FlagPng(
-                    asset: _flagAsset(settings.locale),
-                    height: 20,
-                    width: 28),
+                    asset: _flagAsset(settings.locale), height: 20, width: 28),
                 const SizedBox(width: 8),
                 Text(
                   settings.locale == 'sw'
@@ -958,8 +899,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                 ? Icons.dark_mode_rounded
                 : Icons.light_mode_rounded,
             title: l10n.settingsDarkMode,
-            subtitle:
-            isDarkMode ? l10n.settingsDarkOn : l10n.settingsLightOn,
+            subtitle: isDarkMode ? l10n.settingsDarkOn : l10n.settingsLightOn,
             value: isDarkMode,
             onChanged: (val) => themeProvider
                 .setThemeMode(val ? ThemeMode.dark : ThemeMode.light),
@@ -1059,9 +999,9 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                         constraints: const BoxConstraints(maxWidth: 720),
                         child: Column(
                           children: [
-                            // ── Profile (now under Settings) ──
+                            // ── Profile ──
                             _sectionLabel(isDark, l10n.profile),
-                            _header(isDark, auth, t),
+                            _header(isDark, l10n, auth, t),
                             const SizedBox(height: 18),
                             _servicesCard(isDark, l10n, t, catalog),
                             const SizedBox(height: 18),
@@ -1074,6 +1014,15 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                                 title: l10n.locTitle,
                                 subtitle: l10n.locNeedsApproval,
                                 onTap: _changeLocation,
+                              ),
+                              _menuTile(
+                                isDark,
+                                icon: Icons
+                                    .account_balance_wallet_outlined,
+                                title: l10n.payTitle,
+                                subtitle: l10n.paySubtitle,
+                                onTap: () => Navigator.pushNamed(
+                                    context, AppRoutes.paymentAccount),
                               ),
                             ]),
                             const SizedBox(height: 26),
@@ -1103,15 +1052,11 @@ class _FlagPng extends StatelessWidget {
   final double height;
   final double width;
 
-  const _FlagPng({
-    required this.asset,
-    this.height = 20,
-    this.width = 28,
-  });
+  const _FlagPng({required this.asset, this.height = 20, this.width = 28});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final primary = Theme.of(context).colorScheme.primary;
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: Image.asset(
@@ -1125,12 +1070,8 @@ class _FlagPng extends StatelessWidget {
           height: height,
           width: width,
           alignment: Alignment.center,
-          color: theme.colorScheme.primary.withValues(alpha: 0.10),
-          child: Icon(
-            Icons.flag_rounded,
-            size: height * 0.7,
-            color: theme.colorScheme.primary,
-          ),
+          color: primary.withValues(alpha: 0.10),
+          child: Icon(Icons.flag_rounded, size: height * 0.7, color: primary),
         ),
       ),
     );

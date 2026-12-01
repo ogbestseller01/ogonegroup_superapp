@@ -15,21 +15,35 @@
 import 'package:flutter/material.dart';
 import 'package:fundiapp_sdk/fundi_app_mini.dart';
 
+import 'l10n/app_localizations.dart';
 import 'nearby_fundi_mini.dart' show NearbyFundiMiniApp;
 
 enum NearbyFundiRole { customer, fundi }
 
-/// Override these to localise the dialog from the host app.
+/// Texts of the dialog. By default they come from this package's own
+/// translations in the host's current language (English / Kiswahili).
+/// Pass your own instance to override them.
 class NearbyFundiGateLabels {
   const NearbyFundiGateLabels({
-    this.title = 'Login required',
-    this.subtitle = 'Choose how you want to continue',
-    this.customerTitle = 'Login as Customer',
-    this.customerSubtitle = 'Book a Fundi near you',
-    this.fundiTitle = 'Login as Fundi',
-    this.fundiSubtitle = 'Manage jobs, requests & portfolio',
-    this.goHome = 'Go Home',
+    required this.title,
+    required this.subtitle,
+    required this.customerTitle,
+    required this.customerSubtitle,
+    required this.fundiTitle,
+    required this.fundiSubtitle,
+    required this.goHome,
   });
+
+  factory NearbyFundiGateLabels.fromL10n(AppLocalizations l10n) =>
+      NearbyFundiGateLabels(
+        title: l10n.gateTitle,
+        subtitle: l10n.gateSubtitle,
+        customerTitle: l10n.gateCustomerTitle,
+        customerSubtitle: l10n.gateCustomerSubtitle,
+        fundiTitle: l10n.gateFundiTitle,
+        fundiSubtitle: l10n.gateFundiSubtitle,
+        goHome: l10n.gateGoHome,
+      );
 
   final String title;
   final String subtitle;
@@ -47,12 +61,15 @@ abstract final class NearbyFundiGate {
   /// "Go Home" or dismissed the dialog.
   static Future<bool> open(
       BuildContext context, {
-        NearbyFundiGateLabels labels = const NearbyFundiGateLabels(),
+        NearbyFundiGateLabels? labels,
       }) async {
+    final resolved = labels ?? await _labelsFor(context);
+    if (!context.mounted) return false;
+
     final role = await showDialog<NearbyFundiRole>(
       context: context,
       barrierColor: Colors.black54,
-      builder: (_) => _GateDialog(labels: labels),
+      builder: (_) => _GateDialog(labels: resolved),
     );
 
     if (role == null || !context.mounted) return false;
@@ -66,6 +83,18 @@ abstract final class NearbyFundiGate {
       MaterialPageRoute<void>(builder: (_) => page),
     );
     return true;
+  }
+
+  /// Loads this package's strings for the HOST's locale. The host's widget
+  /// tree does not contain our localizations delegate, so we load directly.
+  static Future<NearbyFundiGateLabels> _labelsFor(BuildContext context) async {
+    final hostLocale = Localizations.maybeLocaleOf(context);
+    final locale =
+    (hostLocale != null && AppLocalizations.delegate.isSupported(hostLocale))
+        ? hostLocale
+        : const Locale('en');
+    final l10n = await AppLocalizations.delegate.load(locale);
+    return NearbyFundiGateLabels.fromL10n(l10n);
   }
 }
 
@@ -91,7 +120,7 @@ class _GateDialog extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 26, 22, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -103,7 +132,7 @@ class _GateDialog extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: primary.withOpacity(0.10),
+                  color: primary.withValues(alpha: 0.10),
                 ),
                 child: Icon(
                   Icons.lock_outline_rounded,
@@ -128,7 +157,7 @@ class _GateDialog extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
-                  color: onSurface.withOpacity(0.6),
+                  color: onSurface.withValues(alpha: 0.6),
                 ),
               ),
               const SizedBox(height: 22),
@@ -197,7 +226,10 @@ class _RoleButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: filled
                 ? null
-                : Border.all(color: primary.withOpacity(0.5), width: 1.4),
+                : Border.all(
+              color: primary.withValues(alpha: 0.5),
+              width: 1.4,
+            ),
           ),
           child: Row(
             children: [
@@ -220,7 +252,7 @@ class _RoleButton extends StatelessWidget {
                       subtitle,
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: fg.withOpacity(0.75),
+                        color: fg.withValues(alpha: 0.75),
                       ),
                     ),
                   ],
@@ -229,7 +261,7 @@ class _RoleButton extends StatelessWidget {
               Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 15,
-                color: fg.withOpacity(0.7),
+                color: fg.withValues(alpha: 0.7),
               ),
             ],
           ),

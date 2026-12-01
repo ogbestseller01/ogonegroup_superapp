@@ -2146,6 +2146,36 @@ class AppLocalizationsSw extends AppLocalizations {
   String get closeAction => 'Funga';
 
   @override
+  String get gateTitle => 'Unahitaji kuingia';
+
+  @override
+  String get gateSubtitle => 'Chagua jinsi unavyotaka kuendelea';
+
+  @override
+  String get gateCustomerTitle => 'Ingia kama Mteja';
+
+  @override
+  String get gateCustomerSubtitle => 'Mpate Fundi aliye karibu nawe';
+
+  @override
+  String get gateFundiTitle => 'Ingia kama Fundi';
+
+  @override
+  String get gateFundiSubtitle => 'Simamia kazi, maombi na kazi zako';
+
+  @override
+  String get gateGoHome => 'Rudi Mwanzo';
+
+  @override
+  String get chatRetry => 'Jaribu tena';
+
+  @override
+  String get chatSignInAgain => 'Tafadhali ingia tena.';
+
+  @override
+  String get chatOpenFailed => 'Imeshindwa kufungua mazungumzo. Jaribu tena.';
+
+  @override
   String get secureChatMarkComplete => 'Baada ya kazi kumalizika, weka kama imekamilika kwenye programu.';
 
   @override

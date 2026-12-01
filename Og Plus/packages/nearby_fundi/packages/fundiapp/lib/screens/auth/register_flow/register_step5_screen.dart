@@ -78,8 +78,8 @@ class _RegisterStep5ScreenState extends State<RegisterStep5Screen> {
     if (ok) {
       Navigator.pushReplacementNamed(
         context,
-        AppRoutes.registerReview,
-        arguments: {
+        AppRoutes.registerPaymentAccount,
+        arguments: <String, dynamic>{
           'draftId': widget.draftId,
           'nextOfKinName': _nameC.text.trim(),
           'nextOfKinPhone': _phoneC.text.trim(),
@@ -100,7 +100,7 @@ class _RegisterStep5ScreenState extends State<RegisterStep5Screen> {
 
     return RegisterShell(
       step: 5,
-      total: 6,
+      total: 7,
       title: l10n.regKinTitle,
       subtitle: l10n.regKinSubtitle,
       isLoading: busy,

@@ -522,6 +522,50 @@ class ApiService {
       _get('/v19/technicians/my-registration-status');
 
   // ============================================================
+  // SECTION 5B: FUNDI PAYMENT ACCOUNT
+  // ============================================================
+
+  static const String _draftPaymentPath =
+      '/v19/technicians/register/payment-account';
+  static const String _paymentPath = '/v19/technicians/payment-account';
+
+  Future<ApiResponse> getDraftPaymentAccount(String registrationToken) => _get(
+    _draftPaymentPath,
+    headers: {'Authorization': 'Bearer $registrationToken'},
+  );
+
+  Future<ApiResponse> saveDraftPaymentAccount({
+    required String registrationToken,
+    required Map<String, dynamic> account,
+  }) =>
+      _post(
+        _draftPaymentPath,
+        data: account,
+        headers: {'Authorization': 'Bearer $registrationToken'},
+      );
+
+  Future<ApiResponse> deleteDraftPaymentAccount(String registrationToken) =>
+      _delete(
+        _draftPaymentPath,
+        headers: {'Authorization': 'Bearer $registrationToken'},
+      );
+
+  /// Logged-in fundi (the interceptor attaches the session token).
+  Future<ApiResponse> getPaymentAccount() => _get(_paymentPath);
+
+  Future<ApiResponse> savePaymentAccount({
+    required Map<String, dynamic> account,
+    required String currentPassword,
+  }) =>
+      _put(_paymentPath, data: {
+        ...account,
+        'current_password': currentPassword,
+      });
+
+  Future<ApiResponse> deletePaymentAccount(String currentPassword) =>
+      _delete(_paymentPath, data: {'current_password': currentPassword});
+
+  // ============================================================
   // SECTION 6: TECHNICIAN DIRECTORY & ADMIN
   // ============================================================
 
@@ -1138,12 +1182,14 @@ class ApiService {
 
   Future<ApiResponse> _delete(
       String path, {
+        dynamic data,
         Map<String, dynamic>? query,
         Map<String, String>? headers,
       }) async {
     try {
       final res = await _dio.delete(
         path,
+        data: data,
         queryParameters: query,
         options: _opts(headers),
       );

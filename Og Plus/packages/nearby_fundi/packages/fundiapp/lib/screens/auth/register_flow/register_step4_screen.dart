@@ -5,8 +5,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -26,7 +26,7 @@ class RegisterStep4Screen extends StatefulWidget {
 
 enum _FacePhase { booting, previewing, capturing, review, submitting }
 
-/// Hints/errors are stored as enums so they re-translate when the language changes.
+/// Hints/errors are enums so they re-translate when the language changes.
 enum _Hint { opening, position, confirm, saving, unavailable }
 
 enum _Err {
@@ -40,6 +40,8 @@ enum _Err {
 
 class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     with WidgetsBindingObserver {
+  static const Duration _holdDuration = Duration(milliseconds: 650);
+
   CameraController? _controller;
 
   final FaceDetector _faceDetector = FaceDetector(
@@ -47,7 +49,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
       performanceMode: FaceDetectorMode.fast,
       enableLandmarks: false,
       enableContours: false,
-      enableClassification: true, // helpful for eye-open check if desired
+      enableClassification: true,
       minFaceSize: 0.25,
     ),
   );
@@ -58,8 +60,6 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
   bool _autoCaptureEnabled = true;
   bool _faceAligned = false;
   DateTime? _alignedSince;
-
-  static const Duration _holdDuration = Duration(milliseconds: 650);
 
   _FacePhase _phase = _FacePhase.booting;
   _Hint _hint = _Hint.opening;
@@ -95,9 +95,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     _alignedSince = null;
     final c = _controller;
     _controller = null;
-    _stopImageStreamSafely(c).whenComplete(() {
-      c?.dispose();
-    });
+    _stopImageStreamSafely(c).whenComplete(() => c?.dispose());
     _faceDetector.close();
     super.dispose();
   }
@@ -138,7 +136,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     }
   }
 
-  // ── Camera & Face Detection Stream ──────────────────────
+  // ── Camera & face detection stream ──────────────────────
   Future<void> _bootstrapCamera() async {
     if (_booting || _capturedFile != null) return;
     _booting = true;
@@ -159,7 +157,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
 
       final ctrl = CameraController(
         front,
-        ResolutionPreset.high, // High resolution for a clear selfie
+        ResolutionPreset.high,
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
             ? ImageFormatGroup.nv21
@@ -181,9 +179,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
         _hint = _Hint.position;
       });
 
-      if (_autoCaptureEnabled) {
-        await _startImageStream(ctrl);
-      }
+      if (_autoCaptureEnabled) await _startImageStream(ctrl);
     } catch (e) {
       _fail(_Err.openFailed, '$e');
     } finally {
@@ -192,7 +188,9 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
   }
 
   Future<void> _startImageStream(CameraController ctrl) async {
-    if (_isStreaming || !ctrl.value.isInitialized || ctrl.value.isStreamingImages) {
+    if (_isStreaming ||
+        !ctrl.value.isInitialized ||
+        ctrl.value.isStreamingImages) {
       return;
     }
 
@@ -239,36 +237,29 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
         return;
       }
 
-      // Require exactly one face of reasonable size with moderate head tilt
+      // Exactly one face of reasonable size with moderate head tilt.
       Face? validFace;
       if (faces.length == 1) {
         final face = faces.first;
         final box = face.boundingBox;
         final imgW = image.width.toDouble();
         final imgH = image.height.toDouble();
-        final relativeWidth = imgW > 0 ? box.width / imgW : 0.0;
-        final relativeHeight = imgH > 0 ? box.height / imgH : 0.0;
+        final relW = imgW > 0 ? box.width / imgW : 0.0;
+        final relH = imgH > 0 ? box.height / imgH : 0.0;
 
         final yawOk = (face.headEulerAngleY ?? 0).abs() < 22;
         final rollOk = (face.headEulerAngleZ ?? 0).abs() < 22;
         final sizeOk =
-            relativeWidth >= 0.16 &&
-                relativeWidth <= 0.85 &&
-                relativeHeight >= 0.16 &&
-                relativeHeight <= 0.85;
+            relW >= 0.16 && relW <= 0.85 && relH >= 0.16 && relH <= 0.85;
 
-        if (yawOk && rollOk && sizeOk) {
-          validFace = face;
-        }
+        if (yawOk && rollOk && sizeOk) validFace = face;
       }
 
       if (validFace != null) {
         final now = DateTime.now();
         _alignedSince ??= now;
 
-        if (!_faceAligned && mounted) {
-          setState(() => _faceAligned = true);
-        }
+        if (!_faceAligned && mounted) setState(() => _faceAligned = true);
 
         if (now.difference(_alignedSince!) >= _holdDuration) {
           _alignedSince = null;
@@ -276,12 +267,10 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
         }
       } else {
         _alignedSince = null;
-        if (_faceAligned && mounted) {
-          setState(() => _faceAligned = false);
-        }
+        if (_faceAligned && mounted) setState(() => _faceAligned = false);
       }
     } catch (_) {
-      // Ignore transient frame conversion errors without breaking live preview
+      // Transient frame conversion errors must not break the live preview.
     } finally {
       _isDetectingFrame = false;
     }
@@ -295,33 +284,27 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     final format = InputImageFormatValue.fromRawValue(image.format.raw);
     if (format == null) return null;
 
+    final metadata = InputImageMetadata(
+      size: Size(image.width.toDouble(), image.height.toDouble()),
+      rotation: rotation,
+      format: format,
+      bytesPerRow: image.planes.first.bytesPerRow,
+    );
+
     if (Platform.isAndroid && image.planes.length == 1) {
       return InputImage.fromBytes(
         bytes: image.planes.first.bytes,
-        metadata: InputImageMetadata(
-          size: Size(image.width.toDouble(), image.height.toDouble()),
-          rotation: rotation,
-          format: format,
-          bytesPerRow: image.planes.first.bytesPerRow,
-        ),
+        metadata: metadata,
       );
     }
 
-    final WriteBuffer allBytes = WriteBuffer();
+    final allBytes = WriteBuffer();
     for (final Plane plane in image.planes) {
       allBytes.putUint8List(plane.bytes);
     }
     final Uint8List bytes = allBytes.done().buffer.asUint8List();
 
-    return InputImage.fromBytes(
-      bytes: bytes,
-      metadata: InputImageMetadata(
-        size: Size(image.width.toDouble(), image.height.toDouble()),
-        rotation: rotation,
-        format: format,
-        bytesPerRow: image.planes.first.bytesPerRow,
-      ),
-    );
+    return InputImage.fromBytes(bytes: bytes, metadata: metadata);
   }
 
   Future<void> _releaseCamera() async {
@@ -330,7 +313,6 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     if (c == null) return;
 
     await _stopImageStreamSafely(c);
-
     try {
       await c.dispose();
     } catch (_) {}
@@ -437,8 +419,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
         imageQuality: 80,
         maxWidth: 1280,
       );
-      if (file == null) return;
-      if (!mounted) return;
+      if (file == null || !mounted) return;
       setState(() {
         _capturedFile = file;
         _phase = _FacePhase.review;
@@ -474,7 +455,9 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     });
 
     final ctrl = _controller;
-    if (ctrl == null || !ctrl.value.isInitialized || _phase != _FacePhase.previewing) {
+    if (ctrl == null ||
+        !ctrl.value.isInitialized ||
+        _phase != _FacePhase.previewing) {
       return;
     }
 
@@ -495,7 +478,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
 
     return RegisterShell(
       step: 4,
-      total: 6,
+      total: 7,
       title: l10n.regFaceTitle,
       subtitle: _hintText(l10n),
       showNext: false,
@@ -568,8 +551,8 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     final size = ctrl.value.previewSize;
     final statusMessage = _phase == _FacePhase.capturing
         ? l10n.regFaceCapturing
-        : (_autoCaptureEnabled
-        ? (_faceAligned ? l10n.regFaceCapturing : _hintText(l10n))
+        : (_autoCaptureEnabled && _faceAligned
+        ? l10n.regFaceCapturing
         : _hintText(l10n));
 
     return ClipRRect(
@@ -581,7 +564,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
             FittedBox(
               fit: BoxFit.cover,
               child: SizedBox(
-                width: size.height, // preview is landscape-reported
+                width: size.height, // preview is reported in landscape
                 height: size.width,
                 child: CameraPreview(ctrl),
               ),
@@ -589,7 +572,6 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
           else
             CameraPreview(ctrl),
 
-          // Face alignment guide that highlights when a face is detected
           _FaceGuideOverlay(faceDetected: _faceAligned),
 
           Positioned(
@@ -600,9 +582,11 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
               borderRadius: BorderRadius.circular(20),
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                onTap: _phase == _FacePhase.capturing ? null : _toggleAutoCapture,
+                onTap:
+                _phase == _FacePhase.capturing ? null : _toggleAutoCapture,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -611,11 +595,15 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
                             ? Icons.face_retouching_natural
                             : Icons.face_unlock_outlined,
                         size: 16,
-                        color: _autoCaptureEnabled ? Colors.greenAccent : Colors.white70,
+                        color: _autoCaptureEnabled
+                            ? Colors.greenAccent
+                            : Colors.white70,
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        _autoCaptureEnabled ? 'AUTO' : 'MANUAL',
+                        _autoCaptureEnabled
+                            ? l10n.regFaceAuto
+                            : l10n.regFaceManual,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -659,8 +647,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
             child: OutlinedButton.icon(
               onPressed: submitting ? null : _retake,
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
+                  minimumSize: const Size.fromHeight(52)),
               icon: const Icon(Icons.refresh_rounded),
               label: Text(l10n.regFaceRetake),
             ),
@@ -670,8 +657,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
             child: FilledButton.icon(
               onPressed: submitting ? null : _confirmAndSubmit,
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
+                  minimumSize: const Size.fromHeight(52)),
               icon: const Icon(Icons.check_rounded),
               label: Text(l10n.regFaceConfirm),
             ),

@@ -1,6 +1,6 @@
+// lib/screens/auth/register_flow/register_step2_screen.dart
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -37,29 +37,22 @@ class _RegisterStep2ScreenState extends State<RegisterStep2Screen> {
     super.dispose();
   }
 
+  Future<void> _backToStart() async {
+    await context.read<AuthProvider>().abandonDraft();
+    if (!mounted) return;
+    Navigator.pushReplacementNamed(context, AppRoutes.registerStep1);
+  }
+
   Future<void> _checkAccess() async {
     final auth = context.read<AuthProvider>();
 
-    debugPrint('🔎 Step2 access check → '
-        'hasToken=${auth.hasRegistrationToken}, '
-        'draftId=${widget.draftId}');
-
-    // 1) No registration token → the OTP step didn't issue one.
+    // No registration token: the OTP step did not issue one.
     if (!auth.hasRegistrationToken) {
-      debugPrint('❌ No registration token — abandoning draft. '
-          'Did the OTP screen call auth.verifyDraftOtp() and not '
-          'auth.verifyOtp() or a direct API call?');
-      await auth.abandonDraft();
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, AppRoutes.registerStep1);
+      await _backToStart();
       return;
     }
 
-    // 2) Check server-side draft state via the public status endpoint.
     final res = await auth.api.getRegistrationStatus(widget.draftId);
-    debugPrint('🔎 getRegistrationStatus → '
-        'success=${res.success}, msg=${res.message}, data=${res.data}');
-
     if (!mounted) return;
 
     final data = (res.success && res.data is Map)
@@ -67,31 +60,29 @@ class _RegisterStep2ScreenState extends State<RegisterStep2Screen> {
         : null;
 
     if (data == null || data['can_proceed'] == false) {
-      debugPrint('❌ Draft not usable — '
-          'data=${data?.toString() ?? "null"}');
-      await auth.abandonDraft();
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, AppRoutes.registerStep1);
+      await _backToStart();
       return;
     }
 
     final step = (data['registration_step'] as num?)?.toInt() ?? 0;
-    debugPrint('✅ Draft OK at step $step — allowing Step 2 screen');
 
-    // If the server has progressed beyond step 1, jump to the correct step.
+    // The server is ahead of this screen: jump to the right step.
     if (step > 1 && step < 5) {
-      final route = step == 2
-          ? AppRoutes.registerStep3
-          : step == 3
-          ? AppRoutes.registerStep4
-          : AppRoutes.registerStep5;
+      final route = switch (step) {
+        2 => AppRoutes.registerStep3,
+        3 => AppRoutes.registerStep4,
+        _ => AppRoutes.registerStep5,
+      };
       Navigator.pushReplacementNamed(context, route,
           arguments: widget.draftId);
       return;
     }
     if (step >= 5) {
-      Navigator.pushReplacementNamed(context, AppRoutes.registerReview,
-          arguments: {'draftId': widget.draftId});
+      Navigator.pushReplacementNamed(
+        context,
+        AppRoutes.registerReview,
+        arguments: {'draftId': widget.draftId},
+      );
     }
   }
 
@@ -213,7 +204,7 @@ class _RegisterStep2ScreenState extends State<RegisterStep2Screen> {
 
     return RegisterShell(
       step: 2,
-      total: 6,
+      total: 7,
       title: l10n.regIdentityTitle,
       subtitle: l10n.regIdentitySubtitle,
       isLoading: busy,
@@ -235,9 +226,8 @@ class _RegisterStep2ScreenState extends State<RegisterStep2Screen> {
                   value: 'drivers_license', child: Text(l10n.regIdLicense)),
               DropdownMenuItem(value: 'voter_id', child: Text(l10n.regIdVoter)),
             ],
-            onChanged: busy
-                ? null
-                : (v) => setState(() => _idType = v ?? 'nida'),
+            onChanged:
+            busy ? null : (v) => setState(() => _idType = v ?? 'nida'),
             decoration: regInputDecoration(context,
                 hint: '', icon: Icons.assignment_ind_outlined),
           ),
@@ -263,7 +253,8 @@ class _RegisterStep2ScreenState extends State<RegisterStep2Screen> {
                 color: p.field,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                    color: Theme.of(context).dividerColor.withOpacity(0.4)),
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
+                ),
               ),
               child: _idImage != null
                   ? ClipRRect(
@@ -282,8 +273,7 @@ class _RegisterStep2ScreenState extends State<RegisterStep2Screen> {
                     child: Text(
                       l10n.regAddIdPhoto,
                       textAlign: TextAlign.center,
-                      style:
-                      TextStyle(color: p.muted, fontSize: 13.5),
+                      style: TextStyle(color: p.muted, fontSize: 13.5),
                     ),
                   ),
                 ],

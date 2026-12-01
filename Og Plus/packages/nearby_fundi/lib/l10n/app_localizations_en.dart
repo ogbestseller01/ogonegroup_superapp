@@ -2146,6 +2146,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeAction => 'Close';
 
   @override
+  String get gateTitle => 'Login required';
+
+  @override
+  String get gateSubtitle => 'Choose how you want to continue';
+
+  @override
+  String get gateCustomerTitle => 'Login as Customer';
+
+  @override
+  String get gateCustomerSubtitle => 'Book a Fundi near you';
+
+  @override
+  String get gateFundiTitle => 'Login as Fundi';
+
+  @override
+  String get gateFundiSubtitle => 'Manage jobs, requests & portfolio';
+
+  @override
+  String get gateGoHome => 'Go Home';
+
+  @override
+  String get chatRetry => 'Retry';
+
+  @override
+  String get chatSignInAgain => 'Please sign in again.';
+
+  @override
+  String get chatOpenFailed => 'Could not open the chat. Please try again.';
+
+  @override
   String get secureChatMarkComplete => 'After the job is finished, mark it as complete in the app.';
 
   @override

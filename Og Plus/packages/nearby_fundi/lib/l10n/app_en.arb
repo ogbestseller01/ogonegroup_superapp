@@ -832,6 +832,18 @@
   "fieldStatus": "Status",
   "closeAction": "Close",
 
+  "appTitle": "NearbyFundi",
+  "gateTitle": "Login required",
+  "gateSubtitle": "Choose how you want to continue",
+  "gateCustomerTitle": "Login as Customer",
+  "gateCustomerSubtitle": "Book a Fundi near you",
+  "gateFundiTitle": "Login as Fundi",
+  "gateFundiSubtitle": "Manage jobs, requests & portfolio",
+  "gateGoHome": "Go Home",
+  "chatRetry": "Retry",
+  "chatSignInAgain": "Please sign in again.",
+  "chatOpenFailed": "Could not open the chat. Please try again.",
+
   "secureChatMarkComplete": "After the job is finished, mark it as complete in the app.",
   "secureChatOtpToFundi": "The system sends an OTP to the fundi for confirmation.",
   "secureChatFundiConfirm": "The fundi confirms the job is complete using the OTP.",

@@ -104,7 +104,7 @@ abstract class AppLocalizations {
   /// No description provided for @fundiAppTitle.
   ///
   /// In en, this message translates to:
-  /// **' FUNDI APP'**
+  /// **'FUNDI APP'**
   String get fundiAppTitle;
 
   /// No description provided for @hello.
@@ -190,6 +190,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Quick Actions'**
   String get quickActions;
+
+  /// No description provided for @edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get edit;
+
+  /// No description provided for @oops.
+  ///
+  /// In en, this message translates to:
+  /// **'Oops!'**
+  String get oops;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
+
+  /// No description provided for @password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// No description provided for @email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get email;
+
+  /// No description provided for @emailInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address'**
+  String get emailInvalid;
+
+  /// No description provided for @phoneInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid phone number'**
+  String get phoneInvalid;
+
+  /// No description provided for @experienceYears.
+  ///
+  /// In en, this message translates to:
+  /// **'Years of experience'**
+  String get experienceYears;
+
+  /// No description provided for @experienceInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number between 0 and 80'**
+  String get experienceInvalid;
+
+  /// No description provided for @accountInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Account information'**
+  String get accountInfo;
+
+  /// No description provided for @professionalInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Professional details'**
+  String get professionalInfo;
+
+  /// No description provided for @passwordRequiredForChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing your phone or email needs your password'**
+  String get passwordRequiredForChange;
+
+  /// No description provided for @confirmPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your password'**
+  String get confirmPasswordTitle;
+
+  /// No description provided for @couldNotLoadProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your profile'**
+  String get couldNotLoadProfile;
+
+  /// No description provided for @logoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log out?'**
+  String get logoutTitle;
+
+  /// No description provided for @loggingOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Logging out…'**
+  String get loggingOut;
+
+  /// No description provided for @logoutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Logout failed: {error}'**
+  String logoutFailed(Object error);
+
+  /// No description provided for @regFaceAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'AUTO'**
+  String get regFaceAuto;
+
+  /// No description provided for @regFaceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'MANUAL'**
+  String get regFaceManual;
+
+  /// No description provided for @payTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account information'**
+  String get payTitle;
+
+  /// No description provided for @paySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where you get paid'**
+  String get paySubtitle;
+
+  /// No description provided for @paySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Account information saved.'**
+  String get paySaved;
+
+  /// No description provided for @payRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Account information removed.'**
+  String get payRemoved;
+
+  /// No description provided for @payGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get payGenericError;
+
+  /// No description provided for @paySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get paySave;
+
+  /// No description provided for @payRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove account'**
+  String get payRemove;
+
+  /// No description provided for @payOptionalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account information (optional)'**
+  String get payOptionalTitle;
+
+  /// No description provided for @payOptionalSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should you be paid? Add one, or skip and add it later.'**
+  String get payOptionalSubtitle;
+
+  /// No description provided for @payLoadFailedOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load a saved account. You can still add one or skip.'**
+  String get payLoadFailedOptional;
+
+  /// No description provided for @payRemoveAndSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove account and skip'**
+  String get payRemoveAndSkip;
+
+  /// No description provided for @paySkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get paySkip;
+
+  /// No description provided for @payNotAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Not added (optional).'**
+  String get payNotAdded;
+
+  /// No description provided for @payAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account information'**
+  String get payAdd;
+
+  /// No description provided for @payChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change account information'**
+  String get payChange;
+
+  /// No description provided for @payTypeMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money'**
+  String get payTypeMobile;
+
+  /// No description provided for @payTypeLipa.
+  ///
+  /// In en, this message translates to:
+  /// **'Lipa number'**
+  String get payTypeLipa;
+
+  /// No description provided for @payTypeBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get payTypeBank;
+
+  /// No description provided for @payMobileNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number'**
+  String get payMobileNumber;
+
+  /// No description provided for @payLipaNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Lipa number'**
+  String get payLipaNumber;
+
+  /// No description provided for @payBankNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account number'**
+  String get payBankNumber;
+
+  /// No description provided for @payMobileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'682131140'**
+  String get payMobileHint;
+
+  /// No description provided for @payMobileHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 9 digits starting with 6 or 7'**
+  String get payMobileHelper;
+
+  /// No description provided for @payAccountName.
+  ///
+  /// In en, this message translates to:
+  /// **'Account name'**
+  String get payAccountName;
+
+  /// No description provided for @payAccountNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name as registered with the provider'**
+  String get payAccountNameHint;
+
+  /// No description provided for @payBankName.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank name'**
+  String get payBankName;
+
+  /// No description provided for @payProviderOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider (optional)'**
+  String get payProviderOptional;
+
+  /// No description provided for @payMobileProviderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. M-Pesa, Tigo Pesa, Airtel Money'**
+  String get payMobileProviderHint;
+
+  /// No description provided for @payLipaProviderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Lipa Namba provider'**
+  String get payLipaProviderHint;
+
+  /// No description provided for @payBankProviderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. CRDB, NMB, Equity…'**
+  String get payBankProviderHint;
+
+  /// No description provided for @payConfirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your password'**
+  String get payConfirmPassword;
+
+  /// No description provided for @payPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get payPasswordHint;
 
   /// No description provided for @locTitle.
   ///
@@ -329,31 +647,31 @@ abstract class AppLocalizations {
   /// **'No place found.'**
   String get mapNoResults;
 
-  /// Shown when the registration draft is missing during OTP step
+  /// No description provided for @registrationSessionLost.
   ///
   /// In en, this message translates to:
-  /// **'Registration session lost. Please start again.'**
+  /// **'Registration session lost. Please start over.'**
   String get registrationSessionLost;
 
-  /// Confirmation after resending OTP
+  /// No description provided for @otpResentTo.
   ///
   /// In en, this message translates to:
   /// **'OTP resent to {identifier}'**
-  String otpResentTo(String identifier);
+  String otpResentTo(Object identifier);
 
-  /// Error when OTP resend fails
+  /// No description provided for @failedToResendOtp.
   ///
   /// In en, this message translates to:
-  /// **'Failed to resend OTP.'**
+  /// **'Failed to resend OTP'**
   String get failedToResendOtp;
 
-  /// Countdown before OTP can be resent
+  /// No description provided for @resendAvailableIn.
   ///
   /// In en, this message translates to:
   /// **'Resend available in {seconds}s'**
-  String resendAvailableIn(int seconds);
+  String resendAvailableIn(Object seconds);
 
-  /// Prompt to resend OTP
+  /// No description provided for @didntReceiveCode.
   ///
   /// In en, this message translates to:
   /// **'Didn\'t receive the code?'**
@@ -362,40 +680,40 @@ abstract class AppLocalizations {
   /// No description provided for @sending.
   ///
   /// In en, this message translates to:
-  /// **'Sending…'**
-  String sending(String percent);
+  /// **'Sending… {percent}%'**
+  String sending(Object percent);
 
-  /// Shown while resend countdown is active
+  /// No description provided for @wait.
   ///
   /// In en, this message translates to:
-  /// **'Wait'**
+  /// **'Wait...'**
   String get wait;
 
-  /// Resend OTP action label
+  /// No description provided for @resend.
   ///
   /// In en, this message translates to:
   /// **'Resend'**
   String get resend;
 
-  /// Validation message for OTP field
+  /// No description provided for @enter6DigitOtp.
   ///
   /// In en, this message translates to:
   /// **'Enter 6-digit OTP'**
   String get enter6DigitOtp;
 
-  /// Validation message for password field
+  /// No description provided for @passwordMinLength.
   ///
   /// In en, this message translates to:
   /// **'Password must be at least 8 characters'**
   String get passwordMinLength;
 
-  /// Validation message for confirm password
+  /// No description provided for @passwordsDoNotMatch.
   ///
   /// In en, this message translates to:
   /// **'Passwords do not match'**
   String get passwordsDoNotMatch;
 
-  /// Validation message for email field
+  /// No description provided for @enterValidEmail.
   ///
   /// In en, this message translates to:
   /// **'Enter a valid email'**
@@ -417,13 +735,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'We sent a 6-digit verification code via SMS to {recipient}'**
-  String regOtpSentSms(String recipient);
+  String regOtpSentSms(Object recipient);
 
   /// No description provided for @regOtpSentEmail.
   ///
   /// In en, this message translates to:
   /// **'We sent a 6-digit verification code to your email {recipient}'**
-  String regOtpSentEmail(String recipient);
+  String regOtpSentEmail(Object recipient);
 
   /// No description provided for @welcomeBack.
   ///
@@ -442,12 +760,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Email Address'**
   String get emailAddress;
-
-  /// No description provided for @password.
-  ///
-  /// In en, this message translates to:
-  /// **'Password'**
-  String get password;
 
   /// No description provided for @forgotPassword.
   ///
@@ -548,7 +860,7 @@ abstract class AppLocalizations {
   /// No description provided for @enterOtp.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 6-digit OTP'**
+  /// **'Enter OTP'**
   String get enterOtp;
 
   /// No description provided for @otpSent.
@@ -560,7 +872,7 @@ abstract class AppLocalizations {
   /// No description provided for @verifyOtp.
   ///
   /// In en, this message translates to:
-  /// **'Verify'**
+  /// **'Verify OTP'**
   String get verifyOtp;
 
   /// No description provided for @backToSignIn.
@@ -759,7 +1071,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Continue as {name}'**
-  String loginContinueAs(String name);
+  String loginContinueAs(Object name);
 
   /// No description provided for @loginUseAnother.
   ///
@@ -842,7 +1154,7 @@ abstract class AppLocalizations {
   /// No description provided for @myProfile.
   ///
   /// In en, this message translates to:
-  /// **' Profile'**
+  /// **'Profile'**
   String get myProfile;
 
   /// No description provided for @editProfile.
@@ -866,7 +1178,7 @@ abstract class AppLocalizations {
   /// No description provided for @name.
   ///
   /// In en, this message translates to:
-  /// **'Name'**
+  /// **'Full Name'**
   String get name;
 
   /// No description provided for @phone.
@@ -890,7 +1202,7 @@ abstract class AppLocalizations {
   /// No description provided for @area.
   ///
   /// In en, this message translates to:
-  /// **'Area'**
+  /// **'Service Area'**
   String get area;
 
   /// No description provided for @experience.
@@ -932,7 +1244,7 @@ abstract class AppLocalizations {
   /// No description provided for @servicesIOffer.
   ///
   /// In en, this message translates to:
-  /// **'Services I offer'**
+  /// **'Services I Offer'**
   String get servicesIOffer;
 
   /// No description provided for @noServicesSelected.
@@ -950,14 +1262,8 @@ abstract class AppLocalizations {
   /// No description provided for @updateFailed.
   ///
   /// In en, this message translates to:
-  /// **'Update failed. Please try again.'**
+  /// **'Update failed'**
   String get updateFailed;
-
-  /// No description provided for @retry.
-  ///
-  /// In en, this message translates to:
-  /// **'Retry'**
-  String get retry;
 
   /// No description provided for @back.
   ///
@@ -998,7 +1304,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteFailed.
   ///
   /// In en, this message translates to:
-  /// **'Failed to delete file'**
+  /// **'Delete failed'**
   String get deleteFailed;
 
   /// No description provided for @imageNotAvailable.
@@ -1023,19 +1329,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{minutes}m ago'**
-  String minutesAgo(int minutes);
+  String minutesAgo(Object minutes);
 
   /// No description provided for @hoursAgo.
   ///
   /// In en, this message translates to:
   /// **'{hours}h ago'**
-  String hoursAgo(int hours);
+  String hoursAgo(Object hours);
 
   /// No description provided for @daysAgo.
   ///
   /// In en, this message translates to:
   /// **'{days}d ago'**
-  String daysAgo(int days);
+  String daysAgo(Object days);
 
   /// No description provided for @editPost.
   ///
@@ -1082,13 +1388,13 @@ abstract class AppLocalizations {
   /// No description provided for @filterByCustomerService.
   ///
   /// In en, this message translates to:
-  /// **'Filter by customer or service...'**
+  /// **'Filter by customer, service…'**
   String get filterByCustomerService;
 
   /// No description provided for @noRequests.
   ///
   /// In en, this message translates to:
-  /// **'No requests yet.'**
+  /// **'No requests yet'**
   String get noRequests;
 
   /// No description provided for @noMatchingRequests.
@@ -1149,13 +1455,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Job {number}'**
-  String jobLabel(String number);
+  String jobLabel(Object number);
 
   /// No description provided for @jobWithStatus.
   ///
   /// In en, this message translates to:
   /// **'Job {number} • {status}'**
-  String jobWithStatus(String number, String status);
+  String jobWithStatus(Object number, Object status);
 
   /// No description provided for @requestRejectedBanner.
   ///
@@ -1173,7 +1479,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Failed to start chat: {error}'**
-  String failedToStartChat(String error);
+  String failedToStartChat(Object error);
 
   /// No description provided for @statusPending.
   ///
@@ -1226,13 +1532,13 @@ abstract class AppLocalizations {
   /// No description provided for @typing.
   ///
   /// In en, this message translates to:
-  /// **'Typing...'**
+  /// **'typing…'**
   String get typing;
 
   /// No description provided for @sayHelloToStart.
   ///
   /// In en, this message translates to:
-  /// **'Say hello to start chatting!'**
+  /// **'Say hello to start the conversation'**
   String get sayHelloToStart;
 
   /// No description provided for @replyEllipsis.
@@ -1276,12 +1582,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get delete;
-
-  /// No description provided for @cancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get cancel;
 
   /// No description provided for @forwarded.
   ///
@@ -1329,7 +1629,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete {count} messages?'**
-  String deleteMessages(int count);
+  String deleteMessages(Object count);
 
   /// No description provided for @deleteForEveryone.
   ///
@@ -1359,7 +1659,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} message(s) could not be deleted for everyone.'**
-  String deleteEveryoneFailed(int count);
+  String deleteEveryoneFailed(Object count);
 
   /// No description provided for @originalMessageUnavailable.
   ///
@@ -1377,7 +1677,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'File too large. Max {limit} MB for this type.'**
-  String fileTooLarge(int limit);
+  String fileTooLarge(Object limit);
 
   /// No description provided for @attachCamera.
   ///
@@ -1419,7 +1719,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Pinned {i} of {n}'**
-  String pinnedXofY(int i, int n);
+  String pinnedXofY(Object i, Object n);
 
   /// No description provided for @you.
   ///
@@ -1527,7 +1827,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Unread {count}'**
-  String filterUnreadCount(int count);
+  String filterUnreadCount(Object count);
 
   /// No description provided for @filterPinned.
   ///
@@ -1569,7 +1869,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete chat with {name}?'**
-  String deleteChatWith(String name);
+  String deleteChatWith(Object name);
 
   /// No description provided for @deleteChatWarning.
   ///
@@ -1635,7 +1935,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'↩ {sender}: {text}'**
-  String replyChip(String sender, String text);
+  String replyChip(Object sender, Object text);
 
   /// No description provided for @backTooltip.
   ///
@@ -1661,12 +1961,6 @@ abstract class AppLocalizations {
   /// **'Customers will appear here when they message you'**
   String get customersWillAppear;
 
-  /// No description provided for @deleteChatConfirmation.
-  ///
-  /// In en, this message translates to:
-  /// **'All messages and files will be removed for both of you.'**
-  String get deleteChatConfirmation;
-
   /// No description provided for @chatDeleted.
   ///
   /// In en, this message translates to:
@@ -1691,48 +1985,6 @@ abstract class AppLocalizations {
   /// **'Chat unarchived'**
   String get chatUnarchived;
 
-  /// No description provided for @forward.
-  ///
-  /// In en, this message translates to:
-  /// **'Forward'**
-  String get forward;
-
-  /// No description provided for @star.
-  ///
-  /// In en, this message translates to:
-  /// **'Star'**
-  String get star;
-
-  /// No description provided for @unstar.
-  ///
-  /// In en, this message translates to:
-  /// **'Unstar'**
-  String get unstar;
-
-  /// No description provided for @pin.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin'**
-  String get pin;
-
-  /// No description provided for @unpin.
-  ///
-  /// In en, this message translates to:
-  /// **'Unpin'**
-  String get unpin;
-
-  /// No description provided for @info.
-  ///
-  /// In en, this message translates to:
-  /// **'Info'**
-  String get info;
-
-  /// No description provided for @select.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get select;
-
   /// No description provided for @savedToGallery.
   ///
   /// In en, this message translates to:
@@ -1748,7 +2000,7 @@ abstract class AppLocalizations {
   /// No description provided for @photo.
   ///
   /// In en, this message translates to:
-  /// **'Photo'**
+  /// **'📷 Photo'**
   String get photo;
 
   /// No description provided for @videoFile.
@@ -1820,7 +2072,7 @@ abstract class AppLocalizations {
   /// No description provided for @messageDeleted.
   ///
   /// In en, this message translates to:
-  /// **'Message deleted'**
+  /// **'This message was deleted'**
   String get messageDeleted;
 
   /// No description provided for @notSentTapToRetry.
@@ -1833,7 +2085,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{error} · Tap to retry'**
-  String errorTapToRetry(String error);
+  String errorTapToRetry(Object error);
 
   /// No description provided for @saveShare.
   ///
@@ -1841,11 +2093,53 @@ abstract class AppLocalizations {
   /// **'Save / share'**
   String get saveShare;
 
+  /// No description provided for @pin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get pin;
+
+  /// No description provided for @unpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get unpin;
+
+  /// No description provided for @forward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get forward;
+
+  /// No description provided for @star.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get star;
+
+  /// No description provided for @unstar.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstar'**
+  String get unstar;
+
   /// No description provided for @save.
   ///
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
+
+  /// No description provided for @info.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
+  String get info;
+
+  /// No description provided for @select.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get select;
 
   /// No description provided for @forwardMessageTo.
   ///
@@ -1857,7 +2151,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Forward {count} messages to…'**
-  String forwardMessagesTo(int count);
+  String forwardMessagesTo(Object count);
 
   /// No description provided for @search.
   ///
@@ -1911,7 +2205,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Reactions · {count}'**
-  String reactionsCount(int count);
+  String reactionsCount(Object count);
 
   /// No description provided for @online.
   ///
@@ -1958,7 +2252,7 @@ abstract class AppLocalizations {
   /// No description provided for @manageServicesPosts.
   ///
   /// In en, this message translates to:
-  /// **'Manage your services, posts and all your requests in one place.'**
+  /// **'Manage your services, posts, and requests all in one place.'**
   String get manageServicesPosts;
 
   /// No description provided for @stayConnected.
@@ -1970,7 +2264,7 @@ abstract class AppLocalizations {
   /// No description provided for @getNotifications.
   ///
   /// In en, this message translates to:
-  /// **'Get instant notifications for new requests and updates.'**
+  /// **'Get real-time notifications for new requests and updates.'**
   String get getNotifications;
 
   /// No description provided for @getStarted.
@@ -2012,7 +2306,7 @@ abstract class AppLocalizations {
   /// No description provided for @myPosts.
   ///
   /// In en, this message translates to:
-  /// **' Posts'**
+  /// **'Posts'**
   String get myPosts;
 
   /// No description provided for @noPosts.
@@ -2189,12 +2483,6 @@ abstract class AppLocalizations {
   /// **'Get in Touch'**
   String get getInTouch;
 
-  /// No description provided for @email.
-  ///
-  /// In en, this message translates to:
-  /// **'Email'**
-  String get email;
-
   /// No description provided for @website.
   ///
   /// In en, this message translates to:
@@ -2258,7 +2546,7 @@ abstract class AppLocalizations {
   /// No description provided for @receiveAlerts.
   ///
   /// In en, this message translates to:
-  /// **'Receive alerts about requests'**
+  /// **'Receive alerts for new requests and updates.'**
   String get receiveAlerts;
 
   /// No description provided for @viewNotifications.
@@ -2270,7 +2558,7 @@ abstract class AppLocalizations {
   /// No description provided for @seeAllNotifications.
   ///
   /// In en, this message translates to:
-  /// **'See all your incoming notifications'**
+  /// **'See all your notifications in one place.'**
   String get seeAllNotifications;
 
   /// No description provided for @languageEnglish.
@@ -2288,7 +2576,7 @@ abstract class AppLocalizations {
   /// No description provided for @logoutConfirmation.
   ///
   /// In en, this message translates to:
-  /// **'Are you sure you want to logout?'**
+  /// **'Are you sure you want to log out?'**
   String get logoutConfirmation;
 
   /// No description provided for @logoutConfirmTitle.
@@ -2303,40 +2591,28 @@ abstract class AppLocalizations {
   /// **'You’ll need to sign in again to access your account.'**
   String get logoutConfirmMessage;
 
-  /// No description provided for @logoutFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Logout failed: {error}'**
-  String logoutFailed(Object error);
-
-  /// No description provided for @loggingOut.
-  ///
-  /// In en, this message translates to:
-  /// **'Logging out…'**
-  String get loggingOut;
-
   /// No description provided for @deleteAccountConfirmation.
   ///
   /// In en, this message translates to:
-  /// **'This action is permanent. All your data will be lost. Are you sure?'**
+  /// **'Are you sure you want to delete your account? This action cannot be undone.'**
   String get deleteAccountConfirmation;
 
   /// No description provided for @couldNotDeleteAccount.
   ///
   /// In en, this message translates to:
-  /// **'Could not delete account'**
+  /// **'Could not delete account.'**
   String get couldNotDeleteAccount;
 
   /// No description provided for @profileUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Profile updated successfully'**
+  /// **'Profile updated successfully.'**
   String get profileUpdated;
 
   /// No description provided for @tapToChangePhoto.
   ///
   /// In en, this message translates to:
-  /// **'Tap camera to change photo'**
+  /// **'Tap to change photo'**
   String get tapToChangePhoto;
 
   /// No description provided for @nameRequired.
@@ -2372,19 +2648,19 @@ abstract class AppLocalizations {
   /// No description provided for @editServices.
   ///
   /// In en, this message translates to:
-  /// **'Edit services'**
+  /// **'Edit Services'**
   String get editServices;
 
   /// No description provided for @noServicesAvailable.
   ///
   /// In en, this message translates to:
-  /// **'No services available.'**
+  /// **'No services available'**
   String get noServicesAvailable;
 
   /// No description provided for @servicesUpdated.
   ///
   /// In en, this message translates to:
-  /// **'Services updated'**
+  /// **'Services updated successfully.'**
   String get servicesUpdated;
 
   /// No description provided for @typeAreaOrPickOnMap.
@@ -2404,6 +2680,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Location set on map'**
   String get locationSetOnMap;
+
+  /// No description provided for @homeDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'Fundi'**
+  String get homeDefaultName;
+
+  /// No description provided for @homeNotificationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay updated on your jobs and messages'**
+  String get homeNotificationsSubtitle;
+
+  /// No description provided for @homeNotificationsEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You will see updates about your jobs, requests and messages here.'**
+  String get homeNotificationsEmptyHint;
+
+  /// No description provided for @homeNotificationFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification'**
+  String get homeNotificationFallback;
 
   /// No description provided for @svcTitle.
   ///
@@ -2463,7 +2763,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Selected services: {count}'**
-  String svcSelectedCount(int count);
+  String svcSelectedCount(Object count);
 
   /// No description provided for @svcReviewChanges.
   ///
@@ -2567,6 +2867,48 @@ abstract class AppLocalizations {
   /// **'Reason'**
   String get svcRejectionReason;
 
+  /// No description provided for @svcSubmitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitting changes...'**
+  String get svcSubmitting;
+
+  /// No description provided for @svcBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get svcBack;
+
+  /// No description provided for @svcClearSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get svcClearSearch;
+
+  /// No description provided for @svcDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get svcDiscardTitle;
+
+  /// No description provided for @svcDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your selection has not been submitted and will be lost.'**
+  String get svcDiscardBody;
+
+  /// No description provided for @svcDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get svcDiscard;
+
+  /// No description provided for @svcKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get svcKeepEditing;
+
   /// No description provided for @viewJobDetails.
   ///
   /// In en, this message translates to:
@@ -2602,30 +2944,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the chat. Please try again.'**
   String get jobChatUnavailable;
-
-  /// No description provided for @homeDefaultName.
-  ///
-  /// In en, this message translates to:
-  /// **'Fundi'**
-  String get homeDefaultName;
-
-  /// No description provided for @homeNotificationsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Stay updated on your jobs and messages'**
-  String get homeNotificationsSubtitle;
-
-  /// No description provided for @homeNotificationsEmptyHint.
-  ///
-  /// In en, this message translates to:
-  /// **'You will see updates about your jobs, requests and messages here.'**
-  String get homeNotificationsEmptyHint;
-
-  /// No description provided for @homeNotificationFallback.
-  ///
-  /// In en, this message translates to:
-  /// **'Notification'**
-  String get homeNotificationFallback;
 
   /// No description provided for @privacyPolicy.
   ///
@@ -3159,7 +3477,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Send {amount} to:'**
-  String sendAmountTo(String amount);
+  String sendAmountTo(Object amount);
 
   /// No description provided for @account.
   ///
@@ -3237,19 +3555,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{days} days remaining'**
-  String daysRemaining(int days);
+  String daysRemaining(Object days);
 
   /// No description provided for @expiresOn.
   ///
   /// In en, this message translates to:
   /// **'Expires: {date}'**
-  String expiresOn(String date);
+  String expiresOn(Object date);
 
   /// No description provided for @validUntil.
   ///
   /// In en, this message translates to:
   /// **'Valid until: {date}'**
-  String validUntil(String date);
+  String validUntil(Object date);
 
   /// No description provided for @noSubscriptions.
   ///
@@ -3267,7 +3585,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Invoice #{number}'**
-  String invoiceNumber(String number);
+  String invoiceNumber(Object number);
 
   /// No description provided for @invoiceStatus.
   ///
@@ -3435,37 +3753,37 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Approved on {date}'**
-  String approvedOn(String date);
+  String approvedOn(Object date);
 
   /// No description provided for @startedOn.
   ///
   /// In en, this message translates to:
   /// **'Started: {date}'**
-  String startedOn(String date);
+  String startedOn(Object date);
 
   /// No description provided for @createdOn.
   ///
   /// In en, this message translates to:
   /// **'Created: {date}'**
-  String createdOn(String date);
+  String createdOn(Object date);
 
   /// No description provided for @paidOn.
   ///
   /// In en, this message translates to:
   /// **'Paid: {date}'**
-  String paidOn(String date);
+  String paidOn(Object date);
 
   /// No description provided for @dueOn.
   ///
   /// In en, this message translates to:
   /// **'Due: {date}'**
-  String dueOn(String date);
+  String dueOn(Object date);
 
   /// No description provided for @subscriptionReference.
   ///
   /// In en, this message translates to:
   /// **'Subscription #{id}'**
-  String subscriptionReference(String id);
+  String subscriptionReference(Object id);
 
   /// No description provided for @plan.
   ///
@@ -3490,18 +3808,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open PDF'**
   String get openPdf;
-
-  /// No description provided for @typeArea.
-  ///
-  /// In en, this message translates to:
-  /// **'Type area'**
-  String get typeArea;
-
-  /// No description provided for @oops.
-  ///
-  /// In en, this message translates to:
-  /// **'Oops!'**
-  String get oops;
 
   /// No description provided for @themeLabel.
   ///
@@ -3543,7 +3849,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Step {current} of {total}'**
-  String regStepOf(int current, int total);
+  String regStepOf(Object current, Object total);
 
   /// No description provided for @regCreateAccountTitle.
   ///
@@ -3885,13 +4191,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Could not open the camera: {error}'**
-  String regFaceOpenFailed(String error);
+  String regFaceOpenFailed(Object error);
 
   /// No description provided for @regFaceCaptureFailed.
   ///
   /// In en, this message translates to:
   /// **'Could not capture the photo: {error}'**
-  String regFaceCaptureFailed(String error);
+  String regFaceCaptureFailed(Object error);
 
   /// No description provided for @regFaceSaveFailed.
   ///
@@ -3903,13 +4209,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Submission failed: {error}'**
-  String regFaceSubmitFailed(String error);
+  String regFaceSubmitFailed(Object error);
 
   /// No description provided for @regFaceFallbackFailed.
   ///
   /// In en, this message translates to:
   /// **'Camera fallback failed: {error}'**
-  String regFaceFallbackFailed(String error);
+  String regFaceFallbackFailed(Object error);
 
   /// No description provided for @regFaceCapturing.
   ///
@@ -4197,7 +4503,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Tickets ({count})'**
-  String ticketsCount(int count);
+  String ticketsCount(Object count);
 
   /// No description provided for @noTicketsForJob.
   ///
@@ -4215,7 +4521,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Downloading ticket {number}...'**
-  String downloadingTicket(String number);
+  String downloadingTicket(Object number);
 
   /// No description provided for @jobNumber.
   ///
@@ -4294,48 +4600,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Completed'**
   String get filterCompleted;
-
-  /// Loading text shown while the service change request is being submitted to the server.
-  ///
-  /// In en, this message translates to:
-  /// **'Submitting changes...'**
-  String get svcSubmitting;
-
-  /// No description provided for @svcBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Back'**
-  String get svcBack;
-
-  /// No description provided for @svcClearSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear search'**
-  String get svcClearSearch;
-
-  /// No description provided for @svcDiscardTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard changes?'**
-  String get svcDiscardTitle;
-
-  /// No description provided for @svcDiscardBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Your selection has not been submitted and will be lost.'**
-  String get svcDiscardBody;
-
-  /// No description provided for @svcDiscard.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard'**
-  String get svcDiscard;
-
-  /// No description provided for @svcKeepEditing.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep editing'**
-  String get svcKeepEditing;
 
   /// No description provided for @payments.
   ///
@@ -4479,7 +4743,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} Pending'**
-  String pendingCount(int count);
+  String pendingCount(Object count);
 
   /// No description provided for @acceptedStatus.
   ///

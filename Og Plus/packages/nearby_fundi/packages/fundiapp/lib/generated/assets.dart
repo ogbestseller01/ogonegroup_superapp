@@ -96,6 +96,8 @@ class $AssetsProfileGen {
       'lib/screens/fundi/profile/fundi_settings_screen.dart';
   final String manageServicesScreen =
       'lib/screens/fundi/profile/manage_services_screen.dart';
+  final String paymentAccountScreen =
+      'lib/screens/fundi/profile/payment_account_screen.dart';
   final String pickMapLocationScreen =
       'lib/screens/fundi/profile/pick_map_location_screen.dart';
 }

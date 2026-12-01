@@ -722,6 +722,18 @@
   "couldNotStartCompletion": "Imeshindwa kuanza kukamilisha.",
   "viewDetails": "Angalia Maelezo",
 
+  "appTitle": "NearbyFundi",
+  "gateTitle": "Unahitaji kuingia",
+  "gateSubtitle": "Chagua jinsi unavyotaka kuendelea",
+  "gateCustomerTitle": "Ingia kama Mteja",
+  "gateCustomerSubtitle": "Mpate Fundi aliye karibu nawe",
+  "gateFundiTitle": "Ingia kama Fundi",
+  "gateFundiSubtitle": "Simamia kazi, maombi na kazi zako",
+  "gateGoHome": "Rudi Mwanzo",
+  "chatRetry": "Jaribu tena",
+  "chatSignInAgain": "Tafadhali ingia tena.",
+  "chatOpenFailed": "Imeshindwa kufungua mazungumzo. Jaribu tena.",
+
   "noTicketsYet": "Hakuna tiketi bado",
   "noTicketsHint": "Tiketi huundwa unapoweka ombi kama kazi.",
   "fundiLabel": "Fundi",

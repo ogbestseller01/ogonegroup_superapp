@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../config/app_routes.dart';
+import '../models/payment_account.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
 import '../services/fcm_service.dart';
@@ -52,6 +53,13 @@ class AuthProvider extends ChangeNotifier {
   // ── OTP delivery info (from Step 1 / resend response) ────
   String? _otpChannel; // 'sms' | 'email' | 'failed' | 'none'
   String? _otpSentTo; // phone or email
+
+  // ── Fundi payment account ────────────────────────────────
+  PaymentAccount? _draftPaymentAccount; // during registration
+  PaymentAccount? _paymentAccount; // logged-in fundi
+
+  PaymentAccount? get draftPaymentAccount => _draftPaymentAccount;
+  PaymentAccount? get paymentAccount => _paymentAccount;
 
   // Startup / session-expiry guards
   bool _isInitialized = false;
@@ -431,6 +439,49 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
+  /// NEW: re-reads /v1/auth/me so screens (Edit Profile) show fresh data.
+  Future<void> refreshUser() => _refreshProfile();
+
+  /// NEW: saves account + professional fields through the technician
+  /// profile endpoint (PUT /v19/technicians/profile). Phone / email changes
+  /// must include `current_password`. The backend answers with the
+  /// technician and its nested `user`.
+  Future<bool> updateAccount(Map<String, dynamic> data) async {
+    final token = _token;
+    if (token == null) {
+      _issue = AuthIssue.sessionExpired;
+      notifyListeners();
+      return false;
+    }
+
+    _setLoading(true);
+    final res = await _api.updateTechnicianProfile(data);
+
+    if (res.success == true && res.data is Map) {
+      final rawUser = (res.data as Map)['user'];
+      if (rawUser is Map) {
+        var fresh = User.fromJson(Map<String, dynamic>.from(rawUser), token);
+        final previous = _user;
+        if (previous != null) {
+          // The nested user has no photo / nida: keep what we already have.
+          fresh = fresh.copyWith(
+            profilePhoto: fresh.profilePhoto ?? previous.profilePhoto,
+            nida: fresh.nida ?? previous.nida,
+          );
+        }
+        _user = fresh;
+        await _storeUser();
+        unawaited(_syncRememberedProfile(fresh));
+      }
+      _setLoading(false);
+      return true;
+    }
+
+    _fail(res);
+    _setLoading(false);
+    return false;
+  }
+
   Future<bool> changePassword(String current, String newPwd) async {
     _setLoading(true);
     final res = await _api.changePassword(
@@ -506,6 +557,7 @@ class AuthProvider extends ChangeNotifier {
     _draftId = null;
     _otpChannel = null;
     _otpSentTo = null;
+    _draftPaymentAccount = null;
     notifyListeners();
 
     if (token != null) unawaited(_revokeRemote(token, fcm));
@@ -541,6 +593,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<int?> registerTechnicianStep1(Map<String, dynamic> data) async {
+    _draftPaymentAccount = null;
     _setLoading(true);
     final res = await _api.registerTechnicianStep1(data);
 
@@ -574,9 +627,10 @@ class AuthProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Sets [AuthIssue.registrationExpired]; the UI shows the localized text.
   bool _ensureDraftToken() {
     if (_registrationToken == null || _registrationToken!.isEmpty) {
-      _error = 'Registration session expired. Please start over.';
+      _error = null;
       _issue = AuthIssue.registrationExpired;
       notifyListeners();
       return false;
@@ -656,6 +710,90 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
+  // ══════════════════════════════════════════════════════════
+  // PAYMENT ACCOUNT: registration (optional step)
+  // ══════════════════════════════════════════════════════════
+
+  /// True when the request worked, even if nothing is saved yet.
+  Future<bool> loadDraftPaymentAccount() async {
+    if (!_ensureDraftToken()) return false;
+    final res = await _api.getDraftPaymentAccount(_registrationToken!);
+    return _applyPaymentResponse(res, draft: true);
+  }
+
+  Future<bool> saveDraftPaymentAccount(PaymentAccount account) async {
+    if (!_ensureDraftToken()) return false;
+    _setLoading(true);
+    final res = await _api.saveDraftPaymentAccount(
+      registrationToken: _registrationToken!,
+      account: account.toJson(),
+    );
+    final ok = _applyPaymentResponse(res, draft: true);
+    _setLoading(false);
+    return ok;
+  }
+
+  Future<bool> removeDraftPaymentAccount() async {
+    if (!_ensureDraftToken()) return false;
+    _setLoading(true);
+    final res = await _api.deleteDraftPaymentAccount(_registrationToken!);
+    final ok = _applyPaymentResponse(res, draft: true);
+    _setLoading(false);
+    return ok;
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // PAYMENT ACCOUNT: logged-in fundi
+  // ══════════════════════════════════════════════════════════
+
+  Future<bool> loadPaymentAccount() async {
+    _error = null;
+    _issue = null;
+    final res = await _api.getPaymentAccount();
+    return _applyPaymentResponse(res, draft: false);
+  }
+
+  Future<bool> savePaymentAccount(
+      PaymentAccount account,
+      String currentPassword,
+      ) async {
+    _setLoading(true);
+    final res = await _api.savePaymentAccount(
+      account: account.toJson(),
+      currentPassword: currentPassword,
+    );
+    final ok = _applyPaymentResponse(res, draft: false);
+    _setLoading(false);
+    return ok;
+  }
+
+  Future<bool> removePaymentAccount(String currentPassword) async {
+    _setLoading(true);
+    final res = await _api.deletePaymentAccount(currentPassword);
+    final ok = _applyPaymentResponse(res, draft: false);
+    _setLoading(false);
+    return ok;
+  }
+
+  /// All six endpoints answer {data: {payment_account: {...} | null}}.
+  bool _applyPaymentResponse(ApiResponse res, {required bool draft}) {
+    final data = res.data;
+    if (!res.success || data is! Map) {
+      _fail(res);
+      notifyListeners();
+      return false;
+    }
+
+    final account = PaymentAccount.tryParse(data['payment_account']);
+    if (draft) {
+      _draftPaymentAccount = account;
+    } else {
+      _paymentAccount = account;
+    }
+    notifyListeners();
+    return true;
+  }
+
   Future<bool> submitTechnicianRegistration() async {
     if (!_ensureDraftToken()) return false;
     _setLoading(true);
@@ -670,9 +808,8 @@ class AuthProvider extends ChangeNotifier {
     if (res.success == true && res.data is Map) {
       final map = Map<String, dynamic>.from(res.data as Map);
 
-      // FIX: step 6 intentionally returns NO token (pending fundi). That is
-      // a successful submit, not a failure. Revert these 3 lines if your UI
-      // relied on the old behaviour.
+      // Step 6 intentionally returns NO token (pending fundi): that is a
+      // successful submit, not a failure.
       final hasToken = (map['token']?.toString() ?? '').isNotEmpty;
       final ok = hasToken ? await _saveSession(map, fcmToken: fcmToken) : true;
 
@@ -681,13 +818,14 @@ class AuthProvider extends ChangeNotifier {
         _draftId = null;
         _otpChannel = null;
         _otpSentTo = null;
+        _draftPaymentAccount = null;
         await StorageService.clearTechnicianData();
       }
       _setLoading(false);
       return ok;
     }
 
-    _error = _humanizeSubmitError(res.message);
+    _error = res.message;
     _issue = res.statusCode == null ? AuthIssue.network : _issueForSubmit(res.message);
     _setLoading(false);
     return false;
@@ -698,6 +836,7 @@ class AuthProvider extends ChangeNotifier {
     _draftId = null;
     _otpChannel = null;
     _otpSentTo = null;
+    _draftPaymentAccount = null;
     await StorageService.clearTechnicianData();
     notifyListeners();
   }
@@ -854,6 +993,7 @@ class AuthProvider extends ChangeNotifier {
     final hadSession = _token != null || _user != null;
     _token = null;
     _user = null;
+    _paymentAccount = null;
     await StorageService.clearAuth(); // does NOT touch the remember store
     if (hadSession) notifyListeners();
   }
@@ -869,18 +1009,16 @@ class AuthProvider extends ChangeNotifier {
     try {
       final fcmToken = providedToken ?? await _fcmTokenSafe();
       if (fcmToken == null || fcmToken.isEmpty) {
-        debugPrint('⚠️ FCM token unavailable');
+        debugPrint('FCM token unavailable');
         return;
       }
 
       final res = await _api.updateFcmDeviceToken(fcmToken);
       if (res.success != true) {
-        debugPrint('⚠️ Failed to push FCM token: ${res.message}');
-      } else {
-        debugPrint('✅ FCM token registered');
+        debugPrint('Failed to push FCM token: ${res.message}');
       }
     } catch (e) {
-      debugPrint('⚠️ FCM registration error: $e');
+      debugPrint('FCM registration error: $e');
     }
   }
 
@@ -984,33 +1122,6 @@ class AuthProvider extends ChangeNotifier {
       return AuthIssue.stepsIncomplete;
     }
     return AuthIssue.submitFailed;
-  }
-
-  /// English fallback text for screens that do not use [issue] yet.
-  String _humanizeSubmitError(String? raw) {
-    final msg = (raw ?? '').trim();
-    switch (_issueForSubmit(raw)) {
-      case AuthIssue.phoneTaken:
-        return 'This phone number is already registered. '
-            'Please log in or use a different number. '
-            'If you believe this is a mistake, contact support.';
-      case AuthIssue.phoneDeleted:
-        return 'This phone number belongs to a deleted account. '
-            'Please contact support to restore it, or use a different number.';
-      case AuthIssue.emailTaken:
-        return 'This email is already registered. '
-            'Please log in or use a different email.';
-      case AuthIssue.idTaken:
-        return 'This ID number has already been registered. '
-            'Contact support if you believe this is a mistake.';
-      case AuthIssue.stepsIncomplete:
-        return 'Some registration steps are incomplete. '
-            'Please go back and complete them before submitting.';
-      default:
-        return msg.isEmpty
-            ? 'Registration submission failed. Please try again.'
-            : msg;
-    }
   }
 
   void _setLoading(bool value) {

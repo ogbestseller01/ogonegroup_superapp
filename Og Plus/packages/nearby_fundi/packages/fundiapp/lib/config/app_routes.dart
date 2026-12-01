@@ -21,6 +21,7 @@ class AppRoutes {
   static const String registerStep3 = '/register-step3';
   static const String registerStep4 = '/register-step4';
   static const String registerStep5 = '/register-step5';
+  static const String registerPaymentAccount = '/register-payment-account';
   static const String registerReview = '/register-review';
 
   // ===== FUNDI MAIN SCREENS =====
@@ -36,6 +37,7 @@ class AppRoutes {
   static const String profile = '/profile';
   static const String editProfile = '/edit-profile';
   static const String manageServices = '/manage-services';
+  static const String paymentAccount = '/payment-account';
   static const String settings = '/settings';
   static const String notifications = '/notifications';
 
@@ -104,6 +106,7 @@ class AppRoutes {
     registerStep3: 'Register – Step 3 (Fingerprint)',
     registerStep4: 'Register – Step 4 (Face)',
     registerStep5: 'Register – Step 5 (Emergency Contact)',
+    registerPaymentAccount: 'Register – Payment Account (Optional)',
     registerReview: 'Register – Review & Submit',
     home: 'Home Dashboard',
     posts: 'My Posts',
@@ -116,6 +119,7 @@ class AppRoutes {
     profile: 'Profile',
     editProfile: 'Edit Profile',
     manageServices: 'Manage Services',
+    paymentAccount: 'Payment Account',
     settings: 'Settings',
     notifications: 'Notifications',
     tickets: 'Tickets',

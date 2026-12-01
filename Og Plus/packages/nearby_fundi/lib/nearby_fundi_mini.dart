@@ -4,11 +4,14 @@
 // Host should import ONLY this file.
 //
 // Design:
-//  * Nested MaterialApp → own localizations, theme, routes, providers.
+//  * Nested MaterialApp: own localizations, theme, routes, providers.
 //  * Host still owns Firebase init (main.dart skips if already initialized).
 //  * Providers are scoped to this subtree.
-//  * Package-local navigatorKey (app_navigator.dart) for AuthProvider 401 redirects.
-//  * Session storage is isolated via StorageService prefix "nf_" (not shared with FundiApp).
+//  * Package-local navigatorKey (app_navigator.dart) for AuthProvider 401
+//    redirects.
+//  * Session storage is isolated via StorageService prefix "nf_"
+//    (not shared with FundiApp).
+//  * The standalone app (main.dart) uses this same widget.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -18,22 +21,10 @@ import 'app_navigator.dart' show navigatorKey;
 import 'config/app_routes.dart';
 import 'config/app_theme.dart';
 import 'l10n/app_localizations.dart';
-
-import 'providers/auth_provider.dart';
-import 'providers/chat_provider.dart';
-import 'providers/job_provider.dart';
-import 'providers/location_provider.dart';
-import 'providers/notification_provider.dart';
-import 'providers/post_provider.dart';
-import 'providers/request_provider.dart';
-import 'providers/service_provider.dart';
+import 'nearby_fundi_providers.dart';
+import 'nearby_fundi_routes.dart' show generateNearbyFundiRoute;
 import 'providers/settings_provider.dart';
-import 'providers/static_page_provider.dart';
-import 'providers/technician_provider.dart';
 import 'providers/theme_provider.dart';
-import 'providers/session_scoped.dart';
-
-import 'main.dart' show generateNearbyFundiRoute;
 
 /// Host-facing widget.
 ///
@@ -53,39 +44,17 @@ class NearbyFundiMiniApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(
-          create: (_) => AuthProvider(navigatorKey: navigatorKey),
-        ),
-
-        // Device-level (not per user)
-        ChangeNotifierProvider(create: (_) => SettingsProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => LocationProvider()),
-        ChangeNotifierProvider(create: (_) => StaticPageProvider()),
-        ChangeNotifierProvider(create: (_) => ServiceProvider()),
-
-        // Per-user: rebuilt on every logout / login / user switch
-        perSession<PostProvider>(() => PostProvider()),
-        perSession<RequestProvider>(() => RequestProvider()),
-        perSession<JobProvider>(() => JobProvider()),
-        perSession<TechnicianProvider>(() => TechnicianProvider()),
-        perSession<NotificationProvider>(() => NotificationProvider()),
-        perSession<ChatProvider>(() => ChatProvider()),
-      ],
+      providers: nearbyFundiProviders(),
       child: Consumer2<ThemeProvider, SettingsProvider>(
         builder: (context, themeProvider, settings, _) {
           return MaterialApp(
-            title: 'NearbyFundi',
+            onGenerateTitle: (ctx) => AppLocalizations.of(ctx)!.appTitle,
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
             locale: Locale(settings.locale),
-            supportedLocales: const [
-              Locale('en'),
-              Locale('sw'),
-            ],
+            supportedLocales: const [Locale('en'), Locale('sw')],
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
