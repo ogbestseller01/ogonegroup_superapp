@@ -18,12 +18,26 @@ class FcmService {
 
   static GlobalKey<NavigatorState> get navKey => navigatorKey;
 
+  // ============================================================
+  // PUSH: HOST MODE
+  // ============================================================
+
+  /// When true (embedded in NearbyFundi inside OG Plus) the HOST owns
+  /// Firebase Messaging and local notifications: init() does nothing, and
+  /// pushes arrive via handleHostMessage() / openFromPush().
+  static bool hostManaged = false;
+
   @pragma('vm:entry-point')
   static Future<void> onBackgroundMessage(RemoteMessage message) async {
     debugPrint('📩 Background message: ${message.messageId}');
   }
 
   static Future<void> init() async {
+    if (hostManaged) {
+      debugPrint('ℹ️ FCM owned by host app — FundiApp init skipped');
+      return;
+    }
+
     try {
       final settings = await _fcm.requestPermission(
         alert: true,
@@ -252,6 +266,38 @@ class FcmService {
       AppRoutes.home,
           (_) => false,
     );
+  }
+
+  // ============================================================
+  // PUSH: HOST ENTRY POINTS
+  // ============================================================
+
+  /// Host received a push in foreground: let screens refresh (no banner,
+  /// the host already shows it).
+  static void handleHostMessage(Map<String, dynamic> data) {
+    try {
+      final type = data['type']?.toString() ?? 'general';
+
+      FcmEventBus.instance.emit({
+        'title': data['title']?.toString() ?? '',
+        'body': data['body']?.toString() ?? '',
+        'type': type,
+        'data': data,
+        'received_at': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('❌ handleHostMessage error: $e');
+    }
+  }
+
+  /// Final step of the nested deep link (OG Plus -> NearbyFundi -> Fundi App).
+  static void openFromPush(Map<String, dynamic> data) {
+    try {
+      _navigateBasedOnType(data);
+    } catch (e) {
+      debugPrint('❌ openFromPush error: $e');
+      _navigateToHome();
+    }
   }
 
   static Future<String?> getToken() async {

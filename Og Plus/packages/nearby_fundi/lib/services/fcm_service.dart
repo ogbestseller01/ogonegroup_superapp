@@ -17,8 +17,27 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 class FcmService {
   static final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
 
+  // ==================== PUSH: HOST MODE ====================
+  /// When true (embedded in OG Plus) the HOST owns Firebase Messaging and
+  /// local notifications: initialize() does nothing, and pushes arrive via
+  /// handleHostMessage() / openFromPush().
+  static bool hostManaged = false;
+
+  /// deep_link (from the backend) -> NearbyFundi route name.
+  /// Add more entries here once you confirm the route names in
+  /// generateNearbyFundiRoute (e.g. '/requests': '/requests').
+  static const Map<String, String> _linkRoutes = {
+    '/chat': '/chat',
+    '/notifications': '/notifications',
+  };
+
   // ==================== INITIALIZE FCM ====================
   static Future<void> initialize() async {
+    if (hostManaged) {
+      debugPrint('ℹ️ FCM owned by host app — NearbyFundi initialize skipped');
+      return;
+    }
+
     try {
       FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
@@ -175,6 +194,61 @@ class FcmService {
       }
     } catch (e) {
       debugPrint('❌ FCM Navigation Error: $e');
+    }
+  }
+
+  // ==================== PUSH: HOST ENTRY POINTS ====================
+
+  /// Host (OG Plus) received a push in foreground. Refresh badges/lists only;
+  /// the host already shows the banner.
+  static void handleHostMessage(Map<String, dynamic> data) {
+    try {
+      final context = navigatorKey.currentContext;
+      if (context == null) return;
+
+      final String type = data['type']?.toString() ?? 'general';
+      final notificationProvider =
+      Provider.of<NotificationProvider>(context, listen: false);
+
+      if (type == 'chat_message') {
+        notificationProvider.refreshUnreadCount();
+        return;
+      }
+
+      final String? title = _validText(data['title']?.toString());
+      final String? body = _validText(data['body']?.toString());
+      if (title == null || body == null) return;
+
+      notificationProvider.addLocalNotification({
+        'id': data['notification_id'] ??
+            DateTime.now().millisecondsSinceEpoch.toString(),
+        'title': title,
+        'body': body,
+        'type': type,
+        'data': data,
+        'is_read': false,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('❌ handleHostMessage error: $e');
+    }
+  }
+
+  /// Final step of the nested deep link (customer target inside NearbyFundi).
+  static void openFromPush(Map<String, dynamic> data) {
+    try {
+      final String type = data['type']?.toString() ?? '';
+      final String link = data['deep_link']?.toString() ?? '';
+
+      if (type == 'chat_message') {
+        navigatorKey.currentState?.pushNamed('/chat', arguments: data);
+        return;
+      }
+
+      final String route = _linkRoutes[link] ?? '/notifications';
+      navigatorKey.currentState?.pushNamed(route);
+    } catch (e) {
+      debugPrint('❌ openFromPush error: $e');
     }
   }
 }

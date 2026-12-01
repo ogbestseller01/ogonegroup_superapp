@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nearbyfundi_sdk/nearby_fundi_mini.dart'; // PUSH
 import 'package:provider/provider.dart';
 
 import 'config/app_routes.dart';
@@ -22,6 +23,7 @@ import 'screens/splash_screen.dart';
 import 'services/app_security_middleware.dart';
 import 'services/fcm_token_service.dart';
 import 'services/internet_checker.dart';
+import 'services/notification_hub.dart'; // PUSH
 import 'services/security_service.dart';
 import 'widgets/app_gates.dart';
 import 'widgets/developer_mode_gate.dart';
@@ -96,6 +98,11 @@ Future<void> _bootstrap() async {
 
   await _safeInit('Firebase', _initFirebase);
 
+  // PUSH: OG Plus owns FCM + local notifications. Mini apps must not
+  // initialise their own (token, tap callback and getInitialMessage are
+  // per-process and "first caller wins").
+  NearbyFundiMiniApp.useHostPush();
+
   if (Firebase.apps.isNotEmpty) {
     await _safeInit('FCM background', () async {
       FirebaseMessaging.onBackgroundMessage(
@@ -109,6 +116,18 @@ Future<void> _bootstrap() async {
           error,
           stack,
           context: 'FcmTokenService.register',
+        );
+      }),
+    );
+
+    // PUSH: foreground banners (Android), tap routing, cold-start taps.
+    unawaited(
+      NotificationHub.init(navigatorKey: rootNavigatorKey)
+          .catchError((error, stack) {
+        _reportError(
+          error,
+          stack,
+          context: 'NotificationHub.init',
         );
       }),
     );
@@ -192,6 +211,7 @@ class OgPlusApp extends StatelessWidget {
 
     return MaterialApp(
       navigatorKey: rootNavigatorKey,
+      navigatorObservers: [NotificationHub.observer], // PUSH
       title: 'Og Plus',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
