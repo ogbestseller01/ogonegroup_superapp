@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Technician extends Model
 {
@@ -114,6 +115,11 @@ class Technician extends Model
                     : hash('sha256', trim((string) $plain));
             }
         });
+
+        // Deleting a technician also removes the stored payout details.
+        static::deleting(function (Technician $tech) {
+            $tech->paymentAccount()->delete();
+        });
     }
 
     public static function nidaHash(string $plain): string
@@ -130,6 +136,14 @@ class Technician extends Model
     public function services(): BelongsToMany
     {
         return $this->belongsToMany(Service::class, 'technician_services')->withTimestamps();
+    }
+
+    /**
+     * Private. Never eager-load this on public endpoints.
+     */
+    public function paymentAccount(): HasOne
+    {
+        return $this->hasOne(TechnicianPaymentAccount::class);
     }
 
     public function portfolios(): HasMany

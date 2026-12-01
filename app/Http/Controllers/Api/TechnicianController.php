@@ -6,6 +6,7 @@ use App\Models\Otp;
 use App\Models\RegistrationDraft;
 use App\Models\ServiceRequest;
 use App\Models\Technician;
+use App\Models\TechnicianPaymentAccount;
 use App\Models\User;
 use App\Services\ApprovalNotificationService;
 use App\Services\FundiRegistrationNotifier;
@@ -440,6 +441,9 @@ class TechnicianController extends BaseApiController
 
             $technician->services()->sync($draft->service_ids);
 
+            // Optional payout account saved during registration (may be none).
+            $hasPaymentAccount = TechnicianPaymentAccount::attachDraftToTechnician($draft->id, $technician->id);
+
             // Do NOT issue a full session token for a pending Fundi.
             // The app should show the "waiting for approval" screen instead of treating the user as logged in.
             $draft->tokens()->delete();
@@ -488,6 +492,7 @@ class TechnicianController extends BaseApiController
             'status'         => 'pending_verification',
             'phone_verified' => true,
             'fcm_registered' => !empty($fcmToken),
+            'has_payment_account' => $hasPaymentAccount,
             'area'           => $technician->area,
             'latitude'       => $technician->latitude,
             'longitude'      => $technician->longitude,
@@ -606,7 +611,7 @@ class TechnicianController extends BaseApiController
     public function getOwnProfile(Request $request)
     {
         $technician = $request->user()->technician()
-            ->with('services', 'portfolios', 'user')
+            ->with('services', 'portfolios', 'user', 'paymentAccount')
             ->first();
 
         if (!$technician) {

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\TechnicianController;
+use App\Http\Controllers\Api\TechnicianPaymentAccountController;
 use App\Http\Controllers\Api\TechnicianServiceChangeController;
 use App\Http\Controllers\Api\TechnicianLocationChangeController;
 use App\Http\Controllers\Api\SearchNearbyFundiController;
@@ -550,6 +551,13 @@ Route::prefix('v19')->group(function () {
         Route::post('technicians/register/step4', [TechnicianController::class, 'registerStep4']);
         Route::post('technicians/register/step5', [TechnicianController::class, 'registerStep5']);
         Route::post('technicians/register/step6', [TechnicianController::class, 'registerStep6']);
+
+        // OPTIONAL payout account, filled before step6 (registration token)
+        Route::get('technicians/register/payment-account', [TechnicianPaymentAccountController::class, 'showDraft']);
+        Route::post('technicians/register/payment-account', [TechnicianPaymentAccountController::class, 'storeDraft'])
+            ->middleware('throttle:20,1');
+        Route::delete('technicians/register/payment-account', [TechnicianPaymentAccountController::class, 'destroyDraft'])
+            ->middleware('throttle:20,1');
     });
 
     Route::post('admin/technicians/{id}/approve', [TechnicianController::class, 'approve'])
@@ -579,6 +587,13 @@ Route::prefix('v19')->group(function () {
         Route::post('technicians/heartbeat', [TechnicianController::class, 'heartbeat']);
         // Live GPS only. The profile location changes through approval below.
         Route::post('technicians/location', [TechnicianController::class, 'updateLocation']);
+
+        // Fundi payout account (logged-in fundi only)
+        Route::get('technicians/payment-account', [TechnicianPaymentAccountController::class, 'show']);
+        Route::put('technicians/payment-account', [TechnicianPaymentAccountController::class, 'update'])
+            ->middleware('throttle:6,1');
+        Route::delete('technicians/payment-account', [TechnicianPaymentAccountController::class, 'destroy'])
+            ->middleware('throttle:6,1');
 
         // Fundi location change requests
         Route::get('technicians/location-changes', [TechnicianLocationChangeController::class, 'options']);
