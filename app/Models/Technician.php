@@ -127,6 +127,21 @@ class Technician extends Model
         return hash('sha256', trim($plain));
     }
 
+        /**
+     * Stable hash of the device the fingerprint was captured on.
+     * Reads "device=<id>" from fingerprint_data; null if absent.
+     */
+    public static function fingerprintHash(?string $data): ?string
+    {
+        if (!$data || !preg_match('/(?:^|\|)device=([^|]+)/', $data, $m)) {
+            return null;
+        }
+
+        $device = trim($m[1]);
+
+        return $device === '' ? null : hash('sha256', 'fundi-device:' . $device);
+    }
+
     // ── Relationships ─────────────────────────────────────
     public function user(): BelongsTo
     {

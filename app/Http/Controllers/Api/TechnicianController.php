@@ -1393,4 +1393,14 @@ class TechnicianController extends BaseApiController
 
         return $coords;
     }
+
+
+        private function fingerprintTakenResponse(): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => 'A technician account is already registered on this device. Please sign in.',
+            'data'    => ['code' => 'fingerprint_already_registered'],
+        ], 409);
+    }
 }
