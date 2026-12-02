@@ -59,7 +59,7 @@ class RegistrationDraft extends Model
 
         'latitude'    => 'float',
         'longitude'   => 'float',
-        'service_ids' => 'array',   // JSON <-> PHP array
+        'service_ids' => 'array',
     ];
 
     protected static function booted(): void
@@ -69,10 +69,49 @@ class RegistrationDraft extends Model
         });
     }
 
-    // ── State ─────────────────────────────────────────────
+    // ────────────────────────────────────────────────
+    // Required by Sanctum + Throttle middleware
+    // (fixes: Call to undefined method getAuthIdentifier())
+    // ────────────────────────────────────────────────
+
+    public function getAuthIdentifierName()
+    {
+        return $this->getKeyName();
+    }
+
+    public function getAuthIdentifier()
+    {
+        return $this->getKey();
+    }
+
+    public function getAuthPassword()
+    {
+        return $this->password;
+    }
+
+    public function getRememberToken()
+    {
+        return null;
+    }
+
+    public function setRememberToken($value)
+    {
+        // not used for drafts
+    }
+
+    public function getRememberTokenName()
+    {
+        return null;
+    }
+
+    // ── State helpers ─────────────────────────────────
+
     public function canProceed(): bool
     {
-        if ($this->submitted_at !== null) return false;
+        if ($this->submitted_at !== null) {
+            return false;
+        }
+
         return $this->expires_at === null || now()->lt($this->expires_at);
     }
 
@@ -109,7 +148,8 @@ class RegistrationDraft extends Model
             && !empty($this->next_of_kin_relationship);
     }
 
-    // ── Cleanup ───────────────────────────────────────────
+    // ── Cleanup ───────────────────────────────────────
+
     public function purge(): void
     {
         foreach ([$this->profile_photo, $this->id_document_image] as $path) {
@@ -124,12 +164,18 @@ class RegistrationDraft extends Model
 
     public static function discardFor(?string $phone, ?string $email): void
     {
-        if (!$phone && !$email) return;
+        if (!$phone && !$email) {
+            return;
+        }
 
         static::withTrashed()
             ->where(function ($q) use ($phone, $email) {
-                if ($phone) $q->where('phone', $phone);
-                if ($email) $q->orWhere('email', $email);
+                if ($phone) {
+                    $q->where('phone', $phone);
+                }
+                if ($email) {
+                    $q->orWhere('email', $email);
+                }
             })
             ->get()
             ->each(fn (self $draft) => $draft->purge());
