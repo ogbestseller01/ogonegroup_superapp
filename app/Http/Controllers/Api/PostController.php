@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Jobs\NotifyUsersOfNewPost;
 use App\Models\Post;
 use App\Traits\Auditable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class PostController extends BaseApiController
@@ -54,12 +56,29 @@ class PostController extends BaseApiController
             return $this->errorResponse('Add at least one photo.', 422);
         }
 
+        $paths = $this->storeImages($request);
+        if (empty($paths)) {
+            return $this->errorResponse('Add at least one valid photo.', 422);
+        }
+
         $post = new Post();
         $post->technician_id = $technician->id;
-        $post->images = $this->storeImages($request);
+        $post->images = $paths;
         $post->save();
 
         $this->logAudit('create_post', 'blog', $post->id, 'Technician created a new media post');
+
+        // Notify everyone except ADMINISTRATOR / MANAGER (in-app + push with badge).
+        // Runs after the response is sent, so the technician never waits for it.
+        try {
+            NotifyUsersOfNewPost::dispatch($post->id)->afterResponse();
+        } catch (\Throwable $e) {
+            Log::warning('Could not dispatch new-post notifications', [
+                'post_id' => $post->id,
+                'error'   => $e->getMessage(),
+            ]);
+        }
+
         $post->load('technician.user');
 
         return $this->created($this->withUrls($post), 'Post created successfully.');
