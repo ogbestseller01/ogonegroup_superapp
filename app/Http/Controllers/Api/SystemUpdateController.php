@@ -146,14 +146,14 @@ class SystemUpdateController extends BaseApiController
     // ───────────── PUBLIC / USER ─────────────
 
     /**
-     * HOME CARD — latest active update (regardless of when it was published).
-     * Returns [] if nothing is active/closed.
+     * HOME CARD — latest active update published within the last 24 hours.
+     * Returns [] if nothing is currently active (older than 1 day or closed).
      */
     public function active(Request $request)
     {
-        // Removed whereDate('published_at', today()) so all active updates show
         $latest = SystemUpdate::published()
             ->whereNull('closed_at')
+            ->where('published_at', '>=', now()->subDay())
             ->latest('published_at')
             ->first();
 
@@ -165,7 +165,7 @@ class SystemUpdateController extends BaseApiController
     }
 
     /**
-     * LIST SCREEN — ALL published, non-closed updates (any date), newest first.
+     * LIST SCREEN — ALL published, non-closed updates from the last 24 hours, newest first.
      * Optional query: ?limit=200 (flat array) | ?page=1&per_page=15 (paginated).
      */
     public function all(Request $request)
@@ -174,6 +174,7 @@ class SystemUpdateController extends BaseApiController
 
         $q = SystemUpdate::published()
             ->whereNull('closed_at')
+            ->where('published_at', '>=', now()->subDay())
             ->orderByDesc('published_at');
 
         if ($limit > 0) {
@@ -195,6 +196,7 @@ class SystemUpdateController extends BaseApiController
     {
         $update = SystemUpdate::published()
             ->whereNull('closed_at')
+            ->where('published_at', '>=', now()->subDay())
             ->find($id);
 
         return $update
@@ -206,6 +208,7 @@ class SystemUpdateController extends BaseApiController
     {
         $update = SystemUpdate::published()
             ->whereNull('closed_at')
+            ->where('published_at', '>=', now()->subDay())
             ->find($id);
 
         if (!$update) return $this->notFound('Update not found.');
@@ -222,6 +225,7 @@ class SystemUpdateController extends BaseApiController
     {
         $update = SystemUpdate::published()
             ->whereNull('closed_at')
+            ->where('published_at', '>=', now()->subDay())
             ->find($id);
 
         if (!$update) return $this->notFound('Update not found.');
