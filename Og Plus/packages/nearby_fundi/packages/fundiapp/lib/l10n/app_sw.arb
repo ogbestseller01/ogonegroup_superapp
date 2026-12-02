@@ -41,6 +41,14 @@
   "regFaceAuto": "OTOMATIKI",
   "regFaceManual": "MWENYEWE",
 
+    "payTypeLabel": "Aina ya malipo",
+    "payLipaNumberHint": "Tarakimu 4 hadi 12",
+    "payBankNumberHint": "Tarakimu 6 hadi 20",
+    "payNumberRequired": "Namba ya akaunti inahitajika",
+    "payNumberInvalid": "Tafadhali angalia namba ya akaunti",
+    "payAccountNameRequired": "Weka jina lililo kwenye akaunti",
+    "paySecurityNote": "Akaunti yako ya malipo imesimbwa kwa usalama na inaonyeshwa kwa kufichwa baada ya kuhifadhiwa.",
+
   "payTitle": "Taarifa za akaunti yako",
   "paySubtitle": "Unakolipwa wapi",
   "paySaved": "Taarifa za akaunti zimehifadhiwa.",

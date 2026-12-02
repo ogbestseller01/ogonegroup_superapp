@@ -41,6 +41,14 @@
   "regFaceAuto": "AUTO",
   "regFaceManual": "MANUAL",
 
+    "payTypeLabel": "Payment type",
+    "payLipaNumberHint": "4 to 12 digits",
+    "payBankNumberHint": "6 to 20 digits",
+    "payNumberRequired": "Account number is required",
+    "payNumberInvalid": "Please check the account number",
+    "payAccountNameRequired": "Enter the name on the account",
+    "paySecurityNote": "Your payout account is encrypted at rest and only shown masked after saving.",
+
   "payTitle": "Account information",
   "paySubtitle": "Where you get paid",
   "paySaved": "Account information saved.",

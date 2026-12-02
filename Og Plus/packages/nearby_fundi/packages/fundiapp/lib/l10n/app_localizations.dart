@@ -317,6 +317,48 @@ abstract class AppLocalizations {
   /// **'MANUAL'**
   String get regFaceManual;
 
+  /// No description provided for @payTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment type'**
+  String get payTypeLabel;
+
+  /// No description provided for @payLipaNumberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'4 to 12 digits'**
+  String get payLipaNumberHint;
+
+  /// No description provided for @payBankNumberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'6 to 20 digits'**
+  String get payBankNumberHint;
+
+  /// No description provided for @payNumberRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Account number is required'**
+  String get payNumberRequired;
+
+  /// No description provided for @payNumberInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Please check the account number'**
+  String get payNumberInvalid;
+
+  /// No description provided for @payAccountNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the name on the account'**
+  String get payAccountNameRequired;
+
+  /// No description provided for @paySecurityNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payout account is encrypted at rest and only shown masked after saving.'**
+  String get paySecurityNote;
+
   /// No description provided for @payTitle.
   ///
   /// In en, this message translates to:

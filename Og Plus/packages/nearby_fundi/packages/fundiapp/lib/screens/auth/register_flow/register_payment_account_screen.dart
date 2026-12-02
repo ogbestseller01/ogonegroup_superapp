@@ -112,6 +112,7 @@ class _RegisterPaymentAccountScreenState
     if (ok) {
       _goToReview();
     } else {
+      // This will now display the exact validation error from the backend
       regSnack(context, auth.errorMessage ?? l10n.payGenericError, error: true);
     }
   }
@@ -168,7 +169,7 @@ class _RegisterPaymentAccountScreenState
           PaymentAccountForm(
             controller: _form,
             enabled: !busy,
-            onChanged: () => setState(() {}),
+            onChanged: () => setState(() {}), // Rebuilds to enable/disable the button
           ),
         ],
       ),

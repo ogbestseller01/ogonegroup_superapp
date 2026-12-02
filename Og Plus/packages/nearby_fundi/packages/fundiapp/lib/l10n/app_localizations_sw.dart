@@ -122,6 +122,27 @@ class AppLocalizationsSw extends AppLocalizations {
   String get regFaceManual => 'MWENYEWE';
 
   @override
+  String get payTypeLabel => 'Aina ya malipo';
+
+  @override
+  String get payLipaNumberHint => 'Tarakimu 4 hadi 12';
+
+  @override
+  String get payBankNumberHint => 'Tarakimu 6 hadi 20';
+
+  @override
+  String get payNumberRequired => 'Namba ya akaunti inahitajika';
+
+  @override
+  String get payNumberInvalid => 'Tafadhali angalia namba ya akaunti';
+
+  @override
+  String get payAccountNameRequired => 'Weka jina lililo kwenye akaunti';
+
+  @override
+  String get paySecurityNote => 'Akaunti yako ya malipo imesimbwa kwa usalama na inaonyeshwa kwa kufichwa baada ya kuhifadhiwa.';
+
+  @override
   String get payTitle => 'Taarifa za akaunti yako';
 
   @override

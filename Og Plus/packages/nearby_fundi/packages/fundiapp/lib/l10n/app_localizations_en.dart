@@ -122,6 +122,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regFaceManual => 'MANUAL';
 
   @override
+  String get payTypeLabel => 'Payment type';
+
+  @override
+  String get payLipaNumberHint => '4 to 12 digits';
+
+  @override
+  String get payBankNumberHint => '6 to 20 digits';
+
+  @override
+  String get payNumberRequired => 'Account number is required';
+
+  @override
+  String get payNumberInvalid => 'Please check the account number';
+
+  @override
+  String get payAccountNameRequired => 'Enter the name on the account';
+
+  @override
+  String get paySecurityNote => 'Your payout account is encrypted at rest and only shown masked after saving.';
+
+  @override
   String get payTitle => 'Account information';
 
   @override
