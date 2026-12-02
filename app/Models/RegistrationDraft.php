@@ -32,6 +32,8 @@ class RegistrationDraft extends Model
         // Biometrics
         'fingerprint_data', 'fingerprint_enrolled',
         'face_data', 'face_enrolled',
+        'fingerprint_image', 'fingerprint_hand', 'fingerprint_captured_at',
+        'face_liveness', 'face_captured_at',
 
         // Next of kin
         'next_of_kin_name', 'next_of_kin_phone', 'next_of_kin_relationship',
@@ -43,12 +45,19 @@ class RegistrationDraft extends Model
         'id_document_image',
         'fingerprint_data',
         'face_data',
+        'fingerprint_image',
+        'face_liveness',
     ];
 
     protected $casts = [
         'nida'             => EncryptedOrPlaintext::class,
         'fingerprint_data' => EncryptedOrPlaintext::class,
         'face_data'        => EncryptedOrPlaintext::class,
+        'fingerprint_image' => EncryptedOrPlaintext::class,
+        'face_liveness'     => EncryptedOrPlaintext::class,
+
+        'fingerprint_captured_at' => 'datetime',
+        'face_captured_at'        => 'datetime',
 
         'fingerprint_enrolled' => 'boolean',
         'face_enrolled'        => 'boolean',
@@ -138,7 +147,9 @@ class RegistrationDraft extends Model
         return (bool) $this->fingerprint_enrolled
             && (bool) $this->face_enrolled
             && !empty($this->fingerprint_data)
-            && !empty($this->face_data);
+            && !empty($this->face_data)
+            && !empty($this->fingerprint_image)
+            && !empty($this->face_liveness);
     }
 
     public function hasCompletedNextOfKin(): bool

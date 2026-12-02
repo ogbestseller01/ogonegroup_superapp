@@ -548,6 +548,7 @@ Route::prefix('v19')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('technicians/register/step2', [TechnicianController::class, 'registerStep2']);
         Route::post('technicians/register/step3', [TechnicianController::class, 'registerStep3']);
+        Route::post('technicians/register/step4/challenge', [TechnicianController::class, 'registerStep4Challenge']);
         Route::post('technicians/register/step4', [TechnicianController::class, 'registerStep4']);
         Route::post('technicians/register/step5', [TechnicianController::class, 'registerStep5']);
         Route::post('technicians/register/step6', [TechnicianController::class, 'registerStep6']);

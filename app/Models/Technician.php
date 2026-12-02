@@ -56,6 +56,9 @@ class Technician extends Model
         'face_image',
         'face_embedding',
         'face_captured_at',
+        'fingerprint_image',
+        'fingerprint_hand',
+        'face_liveness',
 
         // Next of Kin
         'next_of_kin_name',
@@ -73,6 +76,8 @@ class Technician extends Model
         'fingerprint_hash',
         'face_image',
         'face_embedding',
+        'fingerprint_image',
+        'face_liveness',
     ];
 
     protected function casts(): array
@@ -82,6 +87,8 @@ class Technician extends Model
             'nida'             => EncryptedOrPlaintext::class,
             'fingerprint_data' => EncryptedOrPlaintext::class,
             'face_data'        => EncryptedOrPlaintext::class,
+            'fingerprint_image' => EncryptedOrPlaintext::class,
+            'face_liveness'     => EncryptedOrPlaintext::class,
 
             'verified'               => 'boolean',
             'registration_completed' => 'boolean',

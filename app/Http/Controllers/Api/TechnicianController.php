@@ -19,16 +19,26 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 class TechnicianController extends BaseApiController
 {
     use Auditable;
+
+    /** Face check: actions (order is randomised) and timing. */
+    private const FACE_ACTIONS     = ['left', 'right', 'blink'];
+    private const FACE_TTL_SECONDS = 120;
+    private const FACE_MIN_SECONDS = 4;
 
     // ═══════════════════════════════════════════════════════
     // STEP 1 — create draft + send OTP (NO User row)
@@ -278,27 +288,67 @@ class TechnicianController extends BaseApiController
     }
 
     // ═══════════════════════════════════════════════════════
-    // STEP 3 — Fingerprint
+    // STEP 3 — Thumb photo (left or right)
     // ═══════════════════════════════════════════════════════
     public function registerStep3(Request $request)
     {
         $draft = $this->draftOrFail($request);
 
         abort_if($draft->registration_step < 2, 422, 'Complete identity verification first.');
+        $this->limitBiometric("thumb:{$draft->id}", 10);
 
-        $request->validate(['fingerprint_data' => 'required|string|max:200000']);
+        $data = $request->validate([
+            'hand'      => 'required|in:left,right',
+            'device_id' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9._:-]+$/'],
+            'thumb'     => 'required|image|mimes:jpg,jpeg|max:1024|dimensions:min_width=300,min_height=300',
+        ]);
 
         $draft->update([
-            'fingerprint_data'     => $request->fingerprint_data,
-            'fingerprint_enrolled' => true,
-            'registration_step'    => max((int) $draft->registration_step, 3),
+            'fingerprint_data' => implode('|', [
+                'method=camera_thumb_photo',
+                'hand=' . $data['hand'],
+                'device=' . $data['device_id'],
+                'captured_at=' . now()->toIso8601String(),
+            ]),
+            'fingerprint_image'       => $this->fileToBase64($request->file('thumb')),
+            'fingerprint_hand'        => $data['hand'],
+            'fingerprint_captured_at' => now(),
+            'fingerprint_enrolled'    => true,
+            'registration_step'       => max((int) $draft->registration_step, 3),
         ]);
 
         return $this->successResponse(['step' => 3], 'Fingerprint captured. Proceed to face capture.');
     }
 
     // ═══════════════════════════════════════════════════════
-    // STEP 4 — Face
+    // STEP 4a — Face: random challenge (single use)
+    // ═══════════════════════════════════════════════════════
+    public function registerStep4Challenge(Request $request)
+    {
+        $draft = $this->draftOrFail($request);
+
+        abort_if($draft->registration_step < 3, 422, 'Complete fingerprint capture first.');
+        $this->limitBiometric("face-challenge:{$draft->id}", 6);
+
+        $challenge = [
+            'id'        => (string) Str::uuid(),
+            'steps'     => array_values(Arr::shuffle(self::FACE_ACTIONS)),
+            'issued_at' => now()->timestamp,
+        ];
+
+        Cache::put("liveness:{$draft->id}", $challenge, self::FACE_TTL_SECONDS);
+
+        return $this->successResponse([
+            'challenge_id' => $challenge['id'],
+            'steps'        => $challenge['steps'],
+            'expires_in'   => self::FACE_TTL_SECONDS,
+        ]);
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // STEP 4b — Face: selfie + one frame per action
+    // The server checks freshness, single use and distinct images.
+    // It does NOT analyse the face: admin must review the frames.
     // ═══════════════════════════════════════════════════════
     public function registerStep4(Request $request)
     {
@@ -306,10 +356,47 @@ class TechnicianController extends BaseApiController
 
         abort_if($draft->registration_step < 3, 422, 'Complete fingerprint capture first.');
 
-        $request->validate(['face_data' => 'required|string|max:6000000']);
+        $image = 'required|image|mimes:jpg,jpeg|max:1024|dimensions:min_width=240,min_height=240';
+
+        $request->validate([
+            'challenge_id' => 'required|uuid',
+            'selfie'       => $image,
+            'frames'       => 'required|array|size:' . count(self::FACE_ACTIONS),
+            'frames.*'     => $image,
+        ]);
+
+        // pull() = one use only, even when a check below fails.
+        $challenge = Cache::pull("liveness:{$draft->id}");
+
+        if (!$challenge || !hash_equals($challenge['id'], (string) $request->input('challenge_id'))) {
+            return $this->errorResponse('Face check expired. Please try again.', 422);
+        }
+        if (now()->timestamp - $challenge['issued_at'] < self::FACE_MIN_SECONDS) {
+            return $this->errorResponse('Face check was too fast. Please try again.', 422);
+        }
+
+        $selfie = $request->file('selfie');
+        $frames = $request->file('frames');
+        ksort($frames);
+        $frames = array_values($frames);
+
+        $hashes = array_map(
+            fn (UploadedFile $f) => hash_file('sha256', $f->getRealPath()),
+            [...$frames, $selfie]
+        );
+        if (count(array_unique($hashes)) !== count($hashes)) {
+            return $this->errorResponse('Repeated images detected. Please try again.', 422);
+        }
+
+        $evidence = [];
+        foreach ($challenge['steps'] as $i => $action) {
+            $evidence[] = ['action' => $action, 'image' => $this->fileToBase64($frames[$i])];
+        }
 
         $draft->update([
-            'face_data'         => $request->face_data,
+            'face_data'         => $this->fileToBase64($selfie),
+            'face_liveness'     => json_encode($evidence),
+            'face_captured_at'  => now(),
             'face_enrolled'     => true,
             'registration_step' => max((int) $draft->registration_step, 4),
         ]);
@@ -426,6 +513,11 @@ class TechnicianController extends BaseApiController
                 'fingerprint_enrolled'     => true,
                 'face_data'                => $draft->face_data,
                 'face_enrolled'            => true,
+                'fingerprint_image'        => $draft->fingerprint_image,
+                'fingerprint_hand'         => $draft->fingerprint_hand,
+                'fingerprint_captured_at'  => $draft->fingerprint_captured_at,
+                'face_liveness'            => $draft->face_liveness,
+                'face_captured_at'         => $draft->face_captured_at,
                 'next_of_kin_name'         => $draft->next_of_kin_name,
                 'next_of_kin_phone'        => $draft->next_of_kin_phone,
                 'next_of_kin_relationship' => $draft->next_of_kin_relationship,
@@ -976,6 +1068,11 @@ class TechnicianController extends BaseApiController
             'face_data'        => $technician->face_data,
             'face_captured_at' => $technician->face_captured_at,
 
+            // New evidence: admin compares these with the ID document.
+            'fingerprint_hand' => $technician->fingerprint_hand,
+            'thumb_image'      => $technician->fingerprint_image,
+            'liveness_frames'  => json_decode((string) $technician->face_liveness, true) ?: [],
+
             'next_of_kin_name'         => $technician->next_of_kin_name,
             'next_of_kin_phone'        => $technician->next_of_kin_phone,
             'next_of_kin_relationship' => $technician->next_of_kin_relationship,
@@ -1158,6 +1255,17 @@ class TechnicianController extends BaseApiController
         );
 
         return $subject;
+    }
+
+    private function limitBiometric(string $key, int $max): void
+    {
+        abort_if(RateLimiter::tooManyAttempts($key, $max), 429, 'Too many attempts. Please wait and try again.');
+        RateLimiter::hit($key, 600);
+    }
+
+    private function fileToBase64(UploadedFile $file): string
+    {
+        return base64_encode(file_get_contents($file->getRealPath()));
     }
 
     private function issueDraftToken(RegistrationDraft $draft, string $message): JsonResponse
