@@ -70,17 +70,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     context.read<AuthProvider>().refreshUser(),
   ]);
 
-  void _snack(String message, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: error ? AppTheme.error : AppTheme.primary,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-    );
-  }
-
   Future<void> _goToEditProfile() async {
     await Navigator.pushNamed(context, AppRoutes.editProfile);
     if (!mounted) return;
@@ -114,21 +103,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     await auth.logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
-  }
-
-  Future<void> _deleteAccount() async {
-    final l10n = AppLocalizations.of(context)!;
-    final confirm = await showConfirmationDialog(
-        context, l10n.deleteAccount, l10n.deleteAccountConfirmation);
-    if (confirm != true || !mounted) return;
-    final auth = context.read<AuthProvider>();
-    final ok = await auth.deleteAccount();
-    if (!mounted) return;
-    if (ok) {
-      Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
-    } else {
-      _snack(auth.errorMessage ?? l10n.couldNotDeleteAccount, error: true);
-    }
   }
 
   String _maskNida(String nida) {
@@ -952,13 +926,6 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
             title: l10n.logout,
             color: AppTheme.error,
             onTap: _logout,
-          ),
-          _menuTile(
-            isDark,
-            icon: Icons.delete_outline_rounded,
-            title: l10n.deleteAccount,
-            color: AppTheme.error,
-            onTap: _deleteAccount,
           ),
         ]),
       ],

@@ -1,11 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-
 import '../../config/app_routes.dart';
 import '../../config/app_theme.dart';
-
 import '../../widgets/confirmation_dialog.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -32,7 +31,6 @@ class ProfileScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-
       appBar: AppBar(
         backgroundColor: theme.scaffoldBackgroundColor,
         foregroundColor: theme.colorScheme.onSurface,
@@ -97,7 +95,7 @@ class ProfileScreen extends StatelessWidget {
 
                   const SizedBox(height: 28),
 
-                  // QUICK ACTIONS
+                  // ACCOUNT ACTIONS
                   _SectionHeading(
                     title: l10n.yourAccount,
                     subtitle: l10n.managePersonalAccount,
@@ -150,27 +148,6 @@ class ProfileScreen extends StatelessWidget {
 
                   const SizedBox(height: 28),
 
-                  // DANGER ZONE
-                  _SectionHeading(
-                    title: l10n.dangerZone,
-                    subtitle: l10n.irreversibleActions,
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  _DangerActionCard(
-                    icon: Icons.delete_outline_rounded,
-                    title: l10n.deleteAccount,
-                    subtitle: l10n.deleteAccountSubtitle,
-                    onTap: () => _confirmDelete(
-                      context,
-                      auth,
-                      l10n,
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
                   // LOGOUT
                   _LogoutButton(
                     label: l10n.logout,
@@ -195,8 +172,7 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           l10n.appTitle,
-                          style:
-                          theme.textTheme.titleSmall?.copyWith(
+                          style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -246,115 +222,6 @@ class ProfileScreen extends StatelessWidget {
 
     if (confirm != true) return;
 
-    await auth.logout();
-
-    if (!context.mounted) return;
-
-    Navigator.pushNamedAndRemoveUntil(
-      context,
-      AppRoutes.login,
-          (_) => false,
-    );
-  }
-
-  // ============================================================
-  // DELETE ACCOUNT (just logs out)
-  // ============================================================
-
-  Future<void> _confirmDelete(
-      BuildContext context,
-      AuthProvider auth,
-      AppLocalizations l10n,
-      ) async {
-    final theme = Theme.of(context);
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        icon: Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            color: AppTheme.error.withOpacity(0.10),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.warning_amber_rounded,
-            color: AppTheme.error,
-            size: 30,
-          ),
-        ),
-        title: Text(
-          l10n.deleteAccountTitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        content: Text(
-          l10n.deleteAccountWarning,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.hintColor,
-            height: 1.45,
-          ),
-        ),
-        actionsAlignment: MainAxisAlignment.center,
-        actions: [
-          OutlinedButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(false),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: theme.colorScheme.onSurface,
-              side: BorderSide(
-                color: theme.dividerColor.withOpacity(0.5),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 14,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              l10n.cancelActionLabel,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.error,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 14,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              l10n.delete,
-              style: const TextStyle(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    // Just log out of the app — no backend deletion.
     await auth.logout();
 
     if (!context.mounted) return;
@@ -740,96 +607,6 @@ class _AccountStatusCard extends StatelessWidget {
             size: 21,
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-// DANGER ACTION CARD
-// ============================================================
-
-class _DangerActionCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _DangerActionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Material(
-      color: AppTheme.error.withOpacity(0.06),
-      borderRadius: BorderRadius.circular(17),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 15,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: AppTheme.error.withOpacity(0.16),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: AppTheme.error.withOpacity(0.10),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  icon,
-                  color: AppTheme.error,
-                  size: 23,
-                ),
-              ),
-              const SizedBox(width: 15),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.error,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.hintColor,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 15,
-                color: AppTheme.error.withOpacity(0.65),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
