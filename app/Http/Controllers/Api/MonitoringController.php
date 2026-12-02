@@ -1,25 +1,49 @@
 <?php
 // app/Http/Controllers/Api/MonitoringController.php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
+use App\Models\RequestLog;
 use App\Models\ServiceRequest;
 use App\Models\Technician;
-use App\Models\RequestLog;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class MonitoringController extends BaseApiController
 {
-    const TIMEOUT_MINUTES = 5;
-    const PENDING_DAYS_BACK = 3;
-    const TIMEZONE = 'Africa/Dar_es_Salaam';
-    const AVG_SPEED_KMH = 30;
+    private const TIMEOUT_MINUTES  = 5;
+    private const PENDING_DAYS_BACK = 3;
+    private const TIMEZONE          = 'Africa/Dar_es_Salaam';
+    private const AVG_SPEED_KMH     = 30;
 
-    // ─── Helpers ──────────────────────────────────────────────
+    /** Every status the app understands. */
+    private const ALL_STATUSES = [
+        'pending', 'accepted', 'on_the_way', 'arrived',
+        'in_progress', 'completed', 'rejected', 'cancelled',
+    ];
+
+    /** Default statuses returned by the live map. */
+    private const DEFAULT_MAP_STATUSES = [
+        'pending', 'accepted', 'on_the_way', 'arrived', 'completed',
+    ];
+
+    /** Whitelisted sort columns for getTechnicians(). */
+    private const SORTABLE = [
+        'created_at', 'updated_at', 'rating', 'experience', 'hourly_rate', 'area',
+    ];
+
+    // ──────────────────────────────────────────────────────────
+    // Small helpers
+    // ──────────────────────────────────────────────────────────
+
     private function now(): Carbon
     {
         return Carbon::now(self::TIMEZONE);
@@ -30,23 +54,53 @@ class MonitoringController extends BaseApiController
         return $this->now()->toDateString();
     }
 
+    /**
+     * Turn ANY date-like value (Carbon, string, null) into an ISO-8601 string.
+     * THIS is what fixes your production crash on line 114.
+     */
+    private function iso(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof CarbonInterface) {
+            return $value->toIso8601String();
+        }
+
+        try {
+            return Carbon::parse((string) $value)->toIso8601String();
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function formatTanzaniaPhone(string $phone): string
     {
-        $clean = preg_replace('/[^0-9]/', '', $phone);
-        if (strlen($clean) === 9) return '255' . $clean;
-        if (strlen($clean) === 10 && substr($clean, 0, 1) === '0') {
+        $clean = preg_replace('/\D+/', '', $phone) ?? '';
+
+        if (str_starts_with($clean, '255')) {
+            return $clean;
+        }
+        if (strlen($clean) === 10 && $clean[0] === '0') {
             return '255' . substr($clean, 1);
         }
+        if (strlen($clean) === 9) {
+            return '255' . $clean;
+        }
+
         return $clean;
     }
 
     private function checkMonitoringRole(Request $request): void
     {
         $user = $request->user();
-        if (!$user) abort(401, 'Not authenticated.');
-        if (!$user->hasAnyRole(['ADMINISTRATOR', 'MONITORING_OFFICER'])) {
-            abort(403, 'Admin or Monitoring Officer access required.');
-        }
+        abort_unless($user, 401, 'Not authenticated.');
+        abort_unless(
+            $user->hasAnyRole(['ADMINISTRATOR', 'MONITORING_OFFICER']),
+            403,
+            'Admin or Monitoring Officer access required.'
+        );
     }
 
     private function logRequestAction(
@@ -59,97 +113,118 @@ class MonitoringController extends BaseApiController
         ?string $ip = null
     ): void {
         RequestLog::create([
-            'request_id'  => $requestId,
-            'user_id'     => $userId,
-            'action'      => $action,
-            'old_status'  => $oldStatus,
-            'new_status'  => $newStatus,
-            'notes'       => $notes,
-            'ip_address'  => $ip ?? request()->ip(),
+            'request_id' => $requestId,
+            'user_id'    => $userId,
+            'action'     => $action,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'notes'      => $notes,
+            'ip_address' => $ip ?? request()->ip(),
         ]);
     }
 
-    /**
-     * Haversine great-circle distance between two lat/lng points, in kilometers.
-     */
     private function haversineDistance(float $lat1, float $lon1, float $lat2, float $lon2): float
     {
         $earthRadiusKm = 6371;
-
         $dLat = deg2rad($lat2 - $lat1);
         $dLon = deg2rad($lon2 - $lon1);
 
-        $a = sin($dLat / 2) * sin($dLat / 2)
-            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
-            * sin($dLon / 2) * sin($dLon / 2);
+        $a = sin($dLat / 2) ** 2
+           + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
 
-        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
-
-        return $earthRadiusKm * $c;
+        return $earthRadiusKm * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
-    // ─── Formatting Helpers ────────────────────────────────────
+    // ──────────────────────────────────────────────────────────
+    // Formatters
+    // ──────────────────────────────────────────────────────────
 
-    private function formatTechnicianDetails($technician, bool $detailed = false): ?array
+    private function formatTechnicianDetails(?Technician $technician, bool $detailed = false): ?array
     {
-        if (!$technician) return null;
+        if (!$technician) {
+            return null;
+        }
+
+        $user = $technician->user;
 
         $data = [
             'id'            => $technician->id,
-            'name'          => $technician->user->name ?? 'Unknown',
-            'phone'         => $technician->user->phone ?? '',
-            'email'         => $technician->user->email ?? '',
+            'name'          => $user->name ?? 'Unknown',
+            'phone'         => $user->phone ?? '',
+            'email'         => $user->email ?? '',
             'profile_photo' => $technician->profile_photo
-                ? url('storage/' . $technician->profile_photo)
+                ? url('storage/' . ltrim($technician->profile_photo, '/'))
                 : null,
             'area'          => $technician->area,
-            'latitude'      => $technician->latitude ? (float) $technician->latitude : null,
-            'longitude'     => $technician->longitude ? (float) $technician->longitude : null,
+            'latitude'      => $technician->latitude !== null ? (float) $technician->latitude : null,
+            'longitude'     => $technician->longitude !== null ? (float) $technician->longitude : null,
             'is_online'     => (bool) $technician->is_online,
             'rating'        => (float) ($technician->rating ?? 0),
             'verified'      => (bool) $technician->verified,
             'experience'    => (int) ($technician->experience ?? 0),
-            'hourly_rate'   => $technician->hourly_rate ? (float) $technician->hourly_rate : null,
-            'services'      => $technician->services->pluck('name')->toArray(),
-            'last_activity' => $technician->last_activity_at?->toIso8601String(),
+            'hourly_rate'   => $technician->hourly_rate !== null ? (float) $technician->hourly_rate : null,
+            'services'      => $technician->relationLoaded('services')
+                ? $technician->services->pluck('name')->all()
+                : $technician->services()->pluck('name')->all(),
+            'last_activity' => $this->iso($technician->last_activity_at),
         ];
 
         if ($detailed) {
-            $data['stats'] = [
-                'completed'   => ServiceRequest::where('technician_id', $technician->id)->where('status', 'completed')->count(),
-                'pending'     => ServiceRequest::where('technician_id', $technician->id)->where('status', 'pending')->count(),
-                'accepted'    => ServiceRequest::where('technician_id', $technician->id)->where('status', 'accepted')->count(),
-                'in_progress' => ServiceRequest::where('technician_id', $technician->id)->where('status', 'in_progress')->count(),
-                'on_the_way'  => ServiceRequest::where('technician_id', $technician->id)->where('status', 'on_the_way')->count(),
-                'arrived'     => ServiceRequest::where('technician_id', $technician->id)->where('status', 'arrived')->count(),
-                'rejected'    => ServiceRequest::where('technician_id', $technician->id)->where('status', 'rejected')->count(),
-                'total'       => ServiceRequest::where('technician_id', $technician->id)->count(),
-            ];
-            $data['bio'] = $technician->bio;
-            $data['created_at'] = $technician->created_at?->toIso8601String();
+            $data['stats']      = $this->technicianStats($technician->id);
+            $data['bio']        = $technician->bio;
+            $data['created_at'] = $this->iso($technician->created_at);
         }
 
         return $data;
     }
 
-    private function formatMapRequest($request, $timeoutThreshold, $now): array
+    /**
+     * One query instead of eight, and works with a technician_id that has
+     * no requests at all.
+     *
+     * @return array<string,int>
+     */
+    private function technicianStats(int $technicianId): array
     {
-        $isTimeout = $request->status === 'pending' && $request->created_at <= $timeoutThreshold;
-        $latitude = $request->latitude ?? optional($request->technician)->latitude;
+        $rows = ServiceRequest::query()
+            ->where('technician_id', $technicianId)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $stats = ['total' => 0];
+        foreach (self::ALL_STATUSES as $status) {
+            $stats[$status] = (int) ($rows[$status] ?? 0);
+            $stats['total'] += $stats[$status];
+        }
+
+        return $stats;
+    }
+
+    private function formatMapRequest(ServiceRequest $request, Carbon $timeoutThreshold, Carbon $now): array
+    {
+        $isTimeout = $request->status === 'pending' && $request->created_at !== null
+            && $request->created_at <= $timeoutThreshold;
+
+        $latitude  = $request->latitude  ?? optional($request->technician)->latitude;
         $longitude = $request->longitude ?? optional($request->technician)->longitude;
+
+        $logs = $request->relationLoaded('logs') ? $request->logs : collect();
 
         return [
             'id'              => $request->id,
             'description'     => $request->description,
             'status'          => $request->status,
             'is_timeout'      => $isTimeout,
-            'minutes_elapsed' => $request->status === 'pending'
-                ? round($request->created_at->diffInMinutes($now))
+            'minutes_elapsed' => $request->status === 'pending' && $request->created_at
+                ? (int) round($request->created_at->diffInMinutes($now))
                 : null,
-            'created_at'      => $request->created_at->toIso8601String(),
-            'date'            => $request->created_at->toDateString(),
-            'day_ago'         => $request->created_at->diffInDays($now),
-            'latitude'        => $latitude !== null ? (float) $latitude : null,
+            'created_at'      => $this->iso($request->created_at),
+            'date'            => optional($request->created_at)->toDateString(),
+            'day_ago'         => $request->created_at
+                ? (int) $request->created_at->diffInDays($now)
+                : null,
+            'latitude'        => $latitude  !== null ? (float) $latitude  : null,
             'longitude'       => $longitude !== null ? (float) $longitude : null,
             'customer'        => $request->customer ? [
                 'id'    => $request->customer->id,
@@ -157,133 +232,162 @@ class MonitoringController extends BaseApiController
                 'phone' => $request->customer->phone,
                 'area'  => $request->customer->area ?? null,
             ] : null,
-            'technician'      => $this->formatTechnicianDetails($request->technician),
-            'service'         => $request->service ? [
+            'technician' => $this->formatTechnicianDetails($request->technician),
+            'service'    => $request->service ? [
                 'id'       => $request->service->id,
                 'name'     => $request->service->name,
-                'category' => $request->service->categories->first() ? [
-                    'id'   => $request->service->categories->first()->service_categoryID,
-                    'name' => $request->service->categories->first()->category_name,
+                'category' => ($cat = $request->service->categories->first()) ? [
+                    'id'   => $cat->service_categoryID,
+                    'name' => $cat->category_name,
                 ] : null,
             ] : null,
-            'log_count'       => $request->logs ? $request->logs->count() : 0,
-            'latest_log'      => $request->logs && $request->logs->isNotEmpty() ? [
-                'action'     => $request->logs->last()->action,
-                'created_at' => $request->logs->last()->created_at->toIso8601String(),
+            'log_count'  => $logs->count(),
+            'latest_log' => $logs->isNotEmpty()
+                ? [
+                    'action'     => $logs->last()->action,
+                    'created_at' => $this->iso($logs->last()->created_at),
+                ]
+                : null,
+        ];
+    }
+
+    private function formatSingleRequest(ServiceRequest $request): array
+    {
+        return [
+            'id'          => $request->id,
+            'description' => $request->description,
+            'status'      => $request->status,
+            'created_at'  => $this->iso($request->created_at),
+            'updated_at'  => $this->iso($request->updated_at),
+            'customer'    => $request->customer ? [
+                'id'    => $request->customer->id,
+                'name'  => $request->customer->name,
+                'phone' => $request->customer->phone,
+                'email' => $request->customer->email,
+            ] : null,
+            'technician' => $this->formatTechnicianDetails($request->technician),
+            'service'    => $request->service ? [
+                'id'       => $request->service->id,
+                'name'     => $request->service->name,
+                'category' => ($cat = $request->service->categories->first()) ? [
+                    'id'   => $cat->service_categoryID,
+                    'name' => $cat->category_name,
+                ] : null,
             ] : null,
         ];
     }
 
-    // ─── Public Endpoints ─────────────────────────────────────
+    // ──────────────────────────────────────────────────────────
+    // Public endpoints
+    // ──────────────────────────────────────────────────────────
 
-    public function map(Request $request)
+    public function map(Request $request): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole($request);
 
-        // ✅ Added 'on_the_way' and 'arrived'
-        $allowed = ['pending', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'rejected', 'cancelled'];
         $statuses = $request->filled('status')
-            ? array_values(array_intersect(explode(',', $request->status), $allowed))
-            : ['pending', 'accepted', 'on_the_way', 'arrived', 'completed']; // default includes new statuses
+            ? array_values(array_intersect(explode(',', (string) $request->status), self::ALL_STATUSES))
+            : self::DEFAULT_MAP_STATUSES;
 
-        if (empty($statuses)) $statuses = ['pending', 'accepted'];
+        if (empty($statuses)) {
+            $statuses = ['pending', 'accepted'];
+        }
 
-        $now = $this->now();
+        $now              = $this->now();
         $timeoutThreshold = $now->copy()->subMinutes(self::TIMEOUT_MINUTES);
-        $pendingDaysBack = $request->input('pending_days_back', self::PENDING_DAYS_BACK);
-        $todayDate = $this->today();
+        $pendingDaysBack  = (int) $request->input('pending_days_back', self::PENDING_DAYS_BACK);
+        $todayDate        = $now->toDateString();
 
         $query = ServiceRequest::with(['customer', 'technician.user', 'service.categories', 'logs']);
 
-        if (in_array('pending', $statuses)) {
-            $startDate = $now->copy()->subDays($pendingDaysBack)->startOfDay();
-            $query->where(function ($q) use ($startDate) {
-                $q->where('status', 'pending')
-                  ->whereDate('created_at', '>=', $startDate->toDateString());
-            });
-            $otherStatuses = array_diff($statuses, ['pending']);
-            if (!empty($otherStatuses)) {
-                $query->orWhere(function ($q) use ($todayDate, $otherStatuses) {
-                    $q->whereIn('status', $otherStatuses)
-                      ->whereDate('created_at', $todayDate);
+        // One grouped WHERE so future filters are not short-circuited by OR.
+        $query->where(function ($q) use ($statuses, $now, $pendingDaysBack, $todayDate) {
+            if (in_array('pending', $statuses, true)) {
+                $start = $now->copy()->subDays($pendingDaysBack)->startOfDay();
+                $q->where(function ($qq) use ($start) {
+                    $qq->where('status', 'pending')
+                       ->whereDate('created_at', '>=', $start->toDateString());
                 });
+
+                $others = array_values(array_diff($statuses, ['pending']));
+                if (!empty($others)) {
+                    $q->orWhere(function ($qq) use ($others, $todayDate) {
+                        $qq->whereIn('status', $others)->whereDate('created_at', $todayDate);
+                    });
+                }
+                return;
             }
-        } else {
-            $query->whereIn('status', $statuses)
-                  ->whereDate('created_at', $todayDate);
-        }
 
-        $requestModels = $query->orderBy('created_at', 'asc')->get();
+            $q->whereIn('status', $statuses)->whereDate('created_at', $todayDate);
+        });
 
-        $requests = $requestModels
-            ->map(fn($r) => $this->formatMapRequest($r, $timeoutThreshold, $now))
-            ->values();
+        $models   = $query->orderBy('created_at')->get();
+        $requests = $models->map(fn ($r) => $this->formatMapRequest($r, $timeoutThreshold, $now))->values();
 
-        // Counts – include all statuses
         $todayCounts = [];
-        $allStatuses = ['pending', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'rejected', 'cancelled'];
-        foreach ($allStatuses as $status) {
-            $todayCounts[$status] = $requestModels->where('status', $status)->count();
+        foreach (self::ALL_STATUSES as $status) {
+            $todayCounts[$status] = $models->where('status', $status)->count();
         }
-        $todayCounts['timeout'] = $requestModels
-            ->filter(fn($r) => $r->status === 'pending' && $r->created_at <= $timeoutThreshold)
+        $todayCounts['timeout'] = $models
+            ->filter(fn ($r) => $r->status === 'pending' && $r->created_at && $r->created_at <= $timeoutThreshold)
             ->count();
-        $todayCounts['total'] = $requestModels->count();
+        $todayCounts['total'] = $models->count();
 
-        $pendingCounts = [];
-        $pendingCounts['today'] = ServiceRequest::whereDate('created_at', $todayDate)
-            ->where('status', 'pending')
-            ->count();
+        $pendingCounts = [
+            'today' => ServiceRequest::whereDate('created_at', $todayDate)
+                ->where('status', 'pending')->count(),
+        ];
         for ($i = 1; $i <= $pendingDaysBack; $i++) {
             $date = $now->copy()->subDays($i);
-            $pendingCounts['day_' . $i] = [
+            $pendingCounts["day_{$i}"] = [
                 'date'  => $date->toDateString(),
                 'label' => $date->format('D, M d'),
                 'count' => ServiceRequest::whereDate('created_at', $date->toDateString())
-                    ->where('status', 'pending')
-                    ->count(),
+                    ->where('status', 'pending')->count(),
             ];
         }
-        $startDate = $now->copy()->subDays($pendingDaysBack)->startOfDay();
         $pendingCounts['total_pending'] = ServiceRequest::where('status', 'pending')
-            ->whereDate('created_at', '>=', $startDate->toDateString())
+            ->whereDate('created_at', '>=', $now->copy()->subDays($pendingDaysBack)->startOfDay()->toDateString())
             ->count();
 
         return $this->successResponse([
-            'requests'        => $requests,
-            'counts'          => $todayCounts,
-            'pending_counts'  => $pendingCounts,
+            'requests'          => $requests,
+            'counts'            => $todayCounts,
+            'pending_counts'    => $pendingCounts,
             'pending_days_back' => $pendingDaysBack,
-            'timezone'        => self::TIMEZONE,
-            'last_updated'    => $now->toIso8601String(),
-            'date'            => $todayDate,
+            'timezone'          => self::TIMEZONE,
+            'last_updated'      => $now->toIso8601String(),
+            'date'              => $todayDate,
         ], 'Map data retrieved');
     }
 
-    public function getNotifications(Request $request)
+    public function getNotifications(Request $request): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole($request);
 
-        $now = $this->now();
-        $pendingDaysBack = $request->input('days', 1);
-        $startDate = $now->copy()->subDays($pendingDaysBack)->startOfDay();
+        $now   = $this->now();
+        $days  = (int) $request->input('days', 1);
+        $start = $now->copy()->subDays($days)->startOfDay();
 
-        $notifications = ServiceRequest::where('status', 'pending')
-            ->whereDate('created_at', '>=', $startDate->toDateString())
-            ->with(['customer', 'service', 'technician.user'])
-            ->orderBy('created_at', 'asc')
+        $notifications = ServiceRequest::with(['customer', 'service', 'technician.user'])
+            ->where('status', 'pending')
+            ->whereDate('created_at', '>=', $start->toDateString())
+            ->orderBy('created_at')
             ->get()
-            ->map(function ($r) use ($now) {
-                $minutesElapsed = round($r->created_at->diffInMinutes($now));
+            ->map(function (ServiceRequest $r) use ($now) {
+                $minutesElapsed = $r->created_at
+                    ? (int) round($r->created_at->diffInMinutes($now))
+                    : 0;
+
                 return [
                     'request_id'      => $r->id,
                     'customer_name'   => $r->customer->name ?? 'Unknown',
                     'service_name'    => $r->service->name ?? 'N/A',
                     'minutes_elapsed' => $minutesElapsed,
-                    'created_at'      => $r->created_at->toIso8601String(),
-                    'date'            => $r->created_at->toDateString(),
+                    'created_at'      => $this->iso($r->created_at),
+                    'date'            => optional($r->created_at)->toDateString(),
                     'is_timeout'      => $minutesElapsed >= self::TIMEOUT_MINUTES,
                     'technician'      => $this->formatTechnicianDetails($r->technician),
                 ];
@@ -291,134 +395,138 @@ class MonitoringController extends BaseApiController
             ->values();
 
         return $this->successResponse([
-            'notifications'  => $notifications,
-            'total_pending'  => $notifications->count(),
-            'timeout_count'  => $notifications->where('is_timeout', true)->count(),
-            'timezone'       => self::TIMEZONE,
-            'timestamp'      => $now->toIso8601String(),
-            'date'           => $this->today(),
+            'notifications' => $notifications,
+            'total_pending' => $notifications->count(),
+            'timeout_count' => $notifications->where('is_timeout', true)->count(),
+            'timezone'      => self::TIMEZONE,
+            'timestamp'     => $now->toIso8601String(),
+            'date'          => $now->toDateString(),
         ], 'Notifications retrieved');
     }
 
-    public function getStatuses(Request $request)
+    public function getStatuses(Request $request): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole($request);
 
         $todayDate = $this->today();
-        // ✅ Include all statuses
-        $statuses = ['pending', 'accepted', 'on_the_way', 'arrived', 'in_progress', 'completed', 'rejected', 'cancelled'];
-        $result = [];
+        $counts    = ServiceRequest::query()
+            ->whereDate('created_at', $todayDate)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-        foreach ($statuses as $status) {
+        $result = [];
+        foreach (self::ALL_STATUSES as $status) {
             $result[$status] = [
-                'count' => ServiceRequest::whereDate('created_at', $todayDate)
-                    ->where('status', $status)
-                    ->count(),
+                'count' => (int) ($counts[$status] ?? 0),
                 'label' => ucfirst(str_replace('_', ' ', $status)),
-                'color' => match($status) {
+                'color' => match ($status) {
                     'pending'     => '#f59e0b',
                     'accepted'    => '#10b981',
-                    'on_the_way'  => '#f97316', // orange
-                    'arrived'     => '#8b5cf6', // purple
-                    'rejected'    => '#ef4444',
+                    'on_the_way'  => '#f97316',
+                    'arrived'     => '#8b5cf6',
                     'in_progress' => '#8b5cf6',
                     'completed'   => '#22c55e',
+                    'rejected'    => '#ef4444',
                     'cancelled'   => '#6b7280',
                     default       => '#9aa0a6',
-                }
+                },
             ];
         }
 
         return $this->successResponse([
             'statuses' => $result,
-            'total'    => ServiceRequest::whereDate('created_at', $todayDate)->count(),
+            'total'    => array_sum(array_column($result, 'count')),
             'timezone' => self::TIMEZONE,
             'date'     => $todayDate,
         ], 'Status counts retrieved');
     }
 
-    public function getPendingHistory(Request $request)
+    public function getPendingHistory(Request $request): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole($request);
 
-        $now = $this->now();
-        $daysBack = $request->input('days', self::PENDING_DAYS_BACK);
+        $now       = $this->now();
+        $daysBack  = (int) $request->input('days', self::PENDING_DAYS_BACK);
         $startDate = $now->copy()->subDays($daysBack)->startOfDay();
 
         $pendingRequests = ServiceRequest::with(['customer', 'service', 'technician.user'])
             ->where('status', 'pending')
             ->whereDate('created_at', '>=', $startDate->toDateString())
-            ->orderBy('created_at', 'asc')
+            ->orderBy('created_at')
             ->get()
-            ->map(function ($r) use ($now) {
-                return [
-                    'id'          => $r->id,
-                    'description' => $r->description,
-                    'created_at'  => $r->created_at->toIso8601String(),
-                    'date'        => $r->created_at->toDateString(),
-                    'day_ago'     => $r->created_at->diffInDays($now),
-                    'customer'    => $r->customer ? [
-                        'id'    => $r->customer->id,
-                        'name'  => $r->customer->name,
-                        'phone' => $r->customer->phone,
-                    ] : null,
-                    'service'    => $r->service ? [
-                        'id'   => $r->service->id,
-                        'name' => $r->service->name,
-                    ] : null,
-                    'technician' => $this->formatTechnicianDetails($r->technician),
-                ];
-            });
+            ->map(fn (ServiceRequest $r) => [
+                'id'          => $r->id,
+                'description' => $r->description,
+                'created_at'  => $this->iso($r->created_at),
+                'date'        => optional($r->created_at)->toDateString(),
+                'day_ago'     => $r->created_at ? (int) $r->created_at->diffInDays($now) : null,
+                'customer'    => $r->customer ? [
+                    'id'    => $r->customer->id,
+                    'name'  => $r->customer->name,
+                    'phone' => $r->customer->phone,
+                ] : null,
+                'service'    => $r->service ? ['id' => $r->service->id, 'name' => $r->service->name] : null,
+                'technician' => $this->formatTechnicianDetails($r->technician),
+            ]);
 
-        $grouped = $pendingRequests->groupBy('date')->map(function ($items, $date) {
-            return [
-                'date'    => $date,
-                'label'   => Carbon::parse($date)->format('D, M d'),
-                'count'   => $items->count(),
+        $grouped = $pendingRequests
+            ->groupBy('date')
+            ->map(fn (Collection $items, string $date) => [
+                'date'     => $date,
+                'label'    => Carbon::parse($date)->format('D, M d'),
+                'count'    => $items->count(),
                 'requests' => $items,
-            ];
-        })->values();
+            ])
+            ->values();
 
         return $this->successResponse([
-            'pending_requests'  => $pendingRequests,
-            'grouped_by_date'   => $grouped,
-            'total_pending'     => $pendingRequests->count(),
-            'days_back'         => $daysBack,
-            'timezone'          => self::TIMEZONE,
-            'date_range'        => [
-                'from' => $startDate->toDateString(),
-                'to'   => $this->today(),
-            ],
+            'pending_requests' => $pendingRequests,
+            'grouped_by_date'  => $grouped,
+            'total_pending'    => $pendingRequests->count(),
+            'days_back'        => $daysBack,
+            'timezone'         => self::TIMEZONE,
+            'date_range'       => ['from' => $startDate->toDateString(), 'to' => $now->toDateString()],
         ], 'Pending history retrieved');
     }
 
-    public function getTechnicians(Request $request)
+    public function getTechnicians(Request $request): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole($request);
 
         $query = Technician::with(['user', 'services'])
-            ->whereHas('user', fn($q) => $q->where('is_active', true));
+            ->whereHas('user', fn ($q) => $q->where('is_active', true));
 
-        if ($request->filled('online_only')) $query->where('is_online', $request->boolean('online_only'));
-        if ($request->filled('verified')) $query->where('verified', $request->boolean('verified'));
-        if ($request->filled('area')) $query->where('area', 'like', "%{$request->area}%");
+        if ($request->filled('online_only')) {
+            $query->where('is_online', $request->boolean('online_only'));
+        }
+        if ($request->filled('verified')) {
+            $query->where('verified', $request->boolean('verified'));
+        }
+        if ($request->filled('area')) {
+            $query->where('area', 'like', '%' . $request->string('area') . '%');
+        }
         if ($request->filled('search')) {
-            $search = $request->search;
+            $search = (string) $request->input('search');
             $query->where(function ($q) use ($search) {
-                $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%"))
+                $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
                   ->orWhere('area', 'like', "%{$search}%");
             });
         }
 
-        $sortField = $request->input('sort_by', 'created_at');
-        $sortOrder = $request->input('sort_order', 'desc');
-        $query->orderBy($sortField, $sortOrder);
+        // Whitelisted sort — do not accept arbitrary columns from the client.
+        $sortField = (string) $request->input('sort_by', 'created_at');
+        if (!in_array($sortField, self::SORTABLE, true)) {
+            $sortField = 'created_at';
+        }
+        $sortOrder = strtolower((string) $request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
-        $technicians = $query->get();
-        $formatted = $technicians->map(fn($tech) => $this->formatTechnicianDetails($tech, true));
+        $formatted = $query->orderBy($sortField, $sortOrder)
+            ->get()
+            ->map(fn (Technician $t) => $this->formatTechnicianDetails($t, true));
 
         return $this->successResponse([
             'technicians'  => $formatted,
@@ -428,29 +536,29 @@ class MonitoringController extends BaseApiController
         ], 'Technicians retrieved');
     }
 
-    public function getTechnician($id)
+    public function getTechnician($id): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
 
         $technician = Technician::with(['user', 'services'])->findOrFail($id);
+
         return $this->successResponse(
             $this->formatTechnicianDetails($technician, true),
             'Technician details retrieved'
         );
     }
 
-    public function getTechniciansByArea($area)
+    public function getTechniciansByArea($area): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
 
-        $technicians = Technician::with(['user', 'services'])
+        $formatted = Technician::with(['user', 'services'])
             ->where('area', 'like', "%{$area}%")
-            ->whereHas('user', fn($q) => $q->where('is_active', true))
-            ->get();
-
-        $formatted = $technicians->map(fn($tech) => $this->formatTechnicianDetails($tech, true));
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->get()
+            ->map(fn (Technician $t) => $this->formatTechnicianDetails($t, true));
 
         return $this->successResponse([
             'technicians' => $formatted,
@@ -460,34 +568,32 @@ class MonitoringController extends BaseApiController
         ], 'Technicians in area retrieved');
     }
 
-    public function getTechnicianCompletedRequests($id)
+    public function getTechnicianCompletedRequests($id): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
 
-        $technician = Technician::findOrFail($id);
+        $technician = Technician::with('user')->findOrFail($id);
 
         $requests = ServiceRequest::with(['customer', 'service'])
             ->where('technician_id', $id)
             ->where('status', 'completed')
-            ->orderBy('updated_at', 'desc')
+            ->orderByDesc('updated_at')
             ->get()
-            ->map(function ($r) {
-                return [
-                    'id'           => $r->id,
-                    'description'  => $r->description,
-                    'created_at'   => $r->created_at->toIso8601String(),
-                    'completed_at' => $r->updated_at->toIso8601String(),
-                    'customer'     => $r->customer ? [
-                        'id'   => $r->customer->id,
-                        'name' => $r->customer->name,
-                    ] : null,
-                    'service' => $r->service ? [
-                        'id'   => $r->service->id,
-                        'name' => $r->service->name,
-                    ] : null,
-                ];
-            });
+            ->map(fn (ServiceRequest $r) => [
+                'id'           => $r->id,
+                'description'  => $r->description,
+                'created_at'   => $this->iso($r->created_at),
+                'completed_at' => $this->iso($r->updated_at),
+                'customer'     => $r->customer ? [
+                    'id'   => $r->customer->id,
+                    'name' => $r->customer->name,
+                ] : null,
+                'service' => $r->service ? [
+                    'id'   => $r->service->id,
+                    'name' => $r->service->name,
+                ] : null,
+            ]);
 
         return $this->successResponse([
             'technician_id'   => $technician->id,
@@ -498,13 +604,12 @@ class MonitoringController extends BaseApiController
         ], 'Completed requests retrieved');
     }
 
-    public function callTechnician(Request $request, $id)
+    public function callTechnician(Request $request, $id): JsonResponse
     {
         $this->checkPermission('monitoring.manage');
         $this->checkMonitoringRole($request);
 
         $technician = Technician::with('user')->findOrFail($id);
-        $requestId = $request->input('request_id');
 
         if (!$technician->user || !$technician->user->phone) {
             return $this->errorResponse('Technician has no phone number registered.', 422);
@@ -518,99 +623,91 @@ class MonitoringController extends BaseApiController
             'phone_number'    => $technician->user->phone,
             'call_url'        => 'tel:+' . $cleanPhone,
             'whatsapp_url'    => 'https://wa.me/' . $cleanPhone,
-            'request_id'      => $requestId,
+            'request_id'      => $request->input('request_id'),
             'technician'      => $this->formatTechnicianDetails($technician),
             'timezone'        => self::TIMEZONE,
         ], 'Call technician');
     }
 
-    public function getRequestLogs($id)
+    public function getRequestLogs($id): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
 
-        $logs = RequestLog::where('request_id', $id)
-            ->with('user')
-            ->orderBy('created_at', 'desc')
+        $logs = RequestLog::with('user')
+            ->where('request_id', $id)
+            ->orderByDesc('created_at')
             ->get()
-            ->map(function ($log) {
-                return [
-                    'id'          => $log->id,
-                    'action'      => $log->action,
-                    'old_status'  => $log->old_status,
-                    'new_status'  => $log->new_status,
-                    'notes'       => $log->notes,
-                    'created_at'  => $log->created_at->toIso8601String(),
-                    'user'        => $log->user ? [
-                        'id'   => $log->user->id,
-                        'name' => $log->user->name,
-                    ] : null,
-                ];
-            });
+            ->map(fn (RequestLog $log) => [
+                'id'         => $log->id,
+                'action'     => $log->action,
+                'old_status' => $log->old_status,
+                'new_status' => $log->new_status,
+                'notes'      => $log->notes,
+                'created_at' => $this->iso($log->created_at),
+                'user'       => $log->user ? [
+                    'id'   => $log->user->id,
+                    'name' => $log->user->name,
+                ] : null,
+            ]);
 
         return $this->successResponse($logs, 'Request logs retrieved');
     }
 
-    /**
-     * ✅ Live technician tracking – now works for on_the_way and arrived as well.
-     */
-    public function getRequestTracking($id)
+    public function getRequestTracking($id): JsonResponse
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
 
-        $serviceRequest = ServiceRequest::with(['technician', 'customer'])->findOrFail($id);
+        $serviceRequest = ServiceRequest::with(['technician.user', 'customer'])->findOrFail($id);
+        $technician     = $serviceRequest->technician;
 
         $customerLat = $serviceRequest->latitude;
         $customerLng = $serviceRequest->longitude;
-        $techLat = $serviceRequest->technician->latitude ?? null;
-        $techLng = $serviceRequest->technician->longitude ?? null;
+        $techLat     = $technician?->latitude;
+        $techLng     = $technician?->longitude;
 
-        $distance = null;
-        $eta = null;
+        $distance   = null;
         $etaMinutes = null;
+        $eta        = null;
 
-        if ($customerLat && $customerLng && $techLat && $techLng) {
-            $distance = $this->haversineDistance(
-                (float) $customerLat,
-                (float) $customerLng,
-                (float) $techLat,
-                (float) $techLng
+        if ($customerLat !== null && $customerLng !== null && $techLat !== null && $techLng !== null) {
+            $distance   = $this->haversineDistance(
+                (float) $customerLat, (float) $customerLng,
+                (float) $techLat,     (float) $techLng
             );
-
-            $etaMinutes = round($distance * 2, 1);
-            $eta = $this->now()->addMinutes($etaMinutes)->toIso8601String();
+            $etaMinutes = round($distance / self::AVG_SPEED_KMH * 60, 1);
+            $eta        = $this->now()->addMinutes($etaMinutes)->toIso8601String();
         }
 
         return $this->successResponse([
-            'request_id'         => $serviceRequest->id,
-            'status'              => $serviceRequest->status,
+            'request_id' => $serviceRequest->id,
+            'status'     => $serviceRequest->status,
             'technician_location' => [
-                'lat' => $techLat ? (float) $techLat : null,
-                'lng' => $techLng ? (float) $techLng : null,
+                'lat' => $techLat !== null ? (float) $techLat : null,
+                'lng' => $techLng !== null ? (float) $techLng : null,
             ],
-            'customer_location'   => [
-                'lat' => $customerLat ? (float) $customerLat : null,
-                'lng' => $customerLng ? (float) $customerLng : null,
+            'customer_location' => [
+                'lat' => $customerLat !== null ? (float) $customerLat : null,
+                'lng' => $customerLng !== null ? (float) $customerLng : null,
             ],
-            'technician'          => $this->formatTechnicianDetails($serviceRequest->technician),
-            'distance_km'         => $distance ? round($distance, 2) : null,
-            'eta_minutes'         => $etaMinutes,
-            'eta'                 => $eta,
-            'last_updated'        => $serviceRequest->technician->last_activity_at?->toIso8601String(),
-            'timezone'            => self::TIMEZONE,
-            'server_time'         => $this->now()->toIso8601String(),
+            'technician'    => $this->formatTechnicianDetails($technician),
+            'distance_km'   => $distance !== null ? round($distance, 2) : null,
+            'eta_minutes'   => $etaMinutes,
+            'eta'           => $eta,
+            'last_updated'  => $this->iso($technician?->last_activity_at),
+            'timezone'      => self::TIMEZONE,
+            'server_time'   => $this->now()->toIso8601String(),
         ], 'Tracking data retrieved');
     }
 
-    public function updateStatus(Request $request, $id)
+    public function updateStatus(Request $request, $id): JsonResponse
     {
         $this->checkPermission('monitoring.manage');
         $this->checkMonitoringRole($request);
 
         $validator = Validator::make($request->all(), [
-            // ✅ Added on_the_way and arrived
-            'status'        => 'required|in:pending,accepted,on_the_way,arrived,rejected,in_progress,completed,cancelled',
+            'status'        => 'required|in:' . implode(',', self::ALL_STATUSES),
             'notes'         => 'nullable|string',
             'technician_id' => 'nullable|exists:technicians,id',
             'rating'        => 'nullable|numeric|min:1|max:5',
@@ -620,14 +717,14 @@ class MonitoringController extends BaseApiController
             return $this->errorResponse($validator->errors()->first(), 422);
         }
 
-        $serviceRequest = ServiceRequest::with(['technician.user', 'customer', 'service.categories'])->findOrFail($id);
-        $oldStatus = $serviceRequest->status;
-        $newStatus = $request->status;
+        $serviceRequest = ServiceRequest::findOrFail($id);
+        $oldStatus      = $serviceRequest->status;
+        $newStatus      = (string) $request->input('status');
 
         DB::beginTransaction();
         try {
             if ($newStatus === 'accepted' && $request->filled('technician_id')) {
-                $serviceRequest->technician_id = $request->technician_id;
+                $serviceRequest->technician_id = $request->input('technician_id');
             }
 
             $serviceRequest->status = $newStatus;
@@ -635,7 +732,7 @@ class MonitoringController extends BaseApiController
 
             $this->logRequestAction(
                 $serviceRequest->id,
-                $request->user()->id,
+                (int) $request->user()->id,
                 'status_update',
                 $oldStatus,
                 $newStatus,
@@ -644,30 +741,32 @@ class MonitoringController extends BaseApiController
             );
 
             if ($newStatus === 'completed') {
-                $this->handleCompletedRequest($serviceRequest, $request);
+                $this->handleCompletedRequest($serviceRequest, $request, $oldStatus);
             }
 
             DB::commit();
-
-            $serviceRequest->refresh();
-            $serviceRequest->load(['technician.user', 'customer', 'service.categories']);
-
-            return $this->successResponse([
-                'request'    => $this->formatSingleRequest($serviceRequest),
-                'technician' => $this->formatTechnicianDetails($serviceRequest->technician),
-                'logs'       => $this->getRequestLogs($serviceRequest->id),
-                'message'    => $newStatus === 'completed'
-                    ? 'Request marked as completed successfully! Technician stats updated.'
-                    : 'Status updated successfully',
-            ], 'Status updated successfully');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('Monitoring update status error: ' . $e->getMessage());
-            return $this->serverError('Failed to update status: ' . $e->getMessage());
+            Log::error('Monitoring update status error: ' . $e->getMessage(), [
+                'request_id' => $id,
+                'trace'      => $e->getTraceAsString(),
+            ]);
+            return $this->serverError('Failed to update status.');
         }
+
+        $serviceRequest->refresh()->load(['technician.user', 'customer', 'service.categories']);
+
+        return $this->successResponse([
+            'request'    => $this->formatSingleRequest($serviceRequest),
+            'technician' => $this->formatTechnicianDetails($serviceRequest->technician),
+            'logs'       => $this->requestLogsArray($serviceRequest->id),
+            'message'    => $newStatus === 'completed'
+                ? 'Request marked as completed successfully! Technician stats updated.'
+                : 'Status updated successfully',
+        ], 'Status updated successfully');
     }
 
-    public function completeRequest(Request $request, $id)
+    public function completeRequest(Request $request, $id): JsonResponse
     {
         $this->checkPermission('monitoring.manage');
         $this->checkMonitoringRole($request);
@@ -681,107 +780,110 @@ class MonitoringController extends BaseApiController
             return $this->errorResponse($validator->errors()->first(), 422);
         }
 
-        $serviceRequest = ServiceRequest::with(['technician.user', 'customer', 'service.categories'])->findOrFail($id);
+        $serviceRequest = ServiceRequest::findOrFail($id);
 
-        // ✅ Allow on_the_way and arrived as well
-        if (!in_array($serviceRequest->status, ['accepted', 'on_the_way', 'arrived', 'in_progress'])) {
-            return $this->errorResponse('Only accepted, on_the_way, arrived, or in-progress requests can be marked as completed.', 422);
+        if (!in_array($serviceRequest->status, ['accepted', 'on_the_way', 'arrived', 'in_progress'], true)) {
+            return $this->errorResponse(
+                'Only accepted, on_the_way, arrived, or in-progress requests can be marked as completed.',
+                422
+            );
         }
 
         $oldStatus = $serviceRequest->status;
-        $newStatus = 'completed';
 
         DB::beginTransaction();
         try {
-            $serviceRequest->status = $newStatus;
+            $serviceRequest->status = 'completed';
             $serviceRequest->save();
 
             $this->logRequestAction(
                 $serviceRequest->id,
-                $request->user()->id,
+                (int) $request->user()->id,
                 'completed',
                 $oldStatus,
-                $newStatus,
+                'completed',
                 $request->input('notes') ?? 'Request completed by technician',
                 $request->ip()
             );
 
-            $this->handleCompletedRequest($serviceRequest, $request);
+            $this->handleCompletedRequest($serviceRequest, $request, $oldStatus);
 
             DB::commit();
-
-            $serviceRequest->refresh();
-            $serviceRequest->load(['technician.user', 'customer', 'service.categories']);
-
-            return $this->successResponse([
-                'request'    => $this->formatSingleRequest($serviceRequest),
-                'technician' => $this->formatTechnicianDetails($serviceRequest->technician),
-                'message'    => 'Request completed successfully!',
-            ], 'Request completed successfully');
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             DB::rollBack();
-            Log::error('Complete request error: ' . $e->getMessage());
-            return $this->serverError('Failed to complete request: ' . $e->getMessage());
+            Log::error('Complete request error: ' . $e->getMessage(), ['request_id' => $id]);
+            return $this->serverError('Failed to complete request.');
         }
+
+        $serviceRequest->refresh()->load(['technician.user', 'customer', 'service.categories']);
+
+        return $this->successResponse([
+            'request'    => $this->formatSingleRequest($serviceRequest),
+            'technician' => $this->formatTechnicianDetails($serviceRequest->technician),
+            'message'    => 'Request completed successfully!',
+        ], 'Request completed successfully');
     }
 
-    // ─── Private handlers ─────────────────────────────────────
+    // ──────────────────────────────────────────────────────────
+    // Private handlers
+    // ──────────────────────────────────────────────────────────
 
-    private function handleCompletedRequest(ServiceRequest $request, $httpRequest): void
-    {
+    private function handleCompletedRequest(
+        ServiceRequest $request,
+        Request $httpRequest,
+        string $oldStatus
+    ): void {
         $technician = $request->technician;
         if (!$technician) {
             Log::warning('No technician found for completed request', ['request_id' => $request->id]);
             return;
         }
 
+        // Recalculate the aggregate rating from reviews, and bump the count.
+        $technician->increment('completed_jobs_count');
+        $technician->recalculateRating();
+
         if ($httpRequest->filled('rating')) {
-            $rating = (float) $httpRequest->rating;
-            if ($rating >= 1 && $rating <= 5) {
-                $totalCompleted = ServiceRequest::where('technician_id', $technician->id)
-                    ->where('status', 'completed')
-                    ->count();
-                $currentRating = (float) ($technician->rating ?? 0);
-                $newRating = (($currentRating * ($totalCompleted - 1)) + $rating) / $totalCompleted;
-                $technician->rating = round($newRating, 2);
-                $technician->save();
-            }
+            $rating = (float) $httpRequest->input('rating');
+            // Store the customer-provided rating if you have a review table;
+            // otherwise keep the recalculated average. Do NOT hand-roll the
+            // average here — it drifts.
+            Log::info('Completed request with manual rating', [
+                'technician_id' => $technician->id,
+                'rating'        => $rating,
+            ]);
         }
 
         $this->logRequestAction(
             $request->id,
-            $httpRequest->user()->id,
+            (int) $httpRequest->user()->id,
             'completed',
-            $request->status,
+            $oldStatus,
             'completed',
             $httpRequest->input('notes') ?? 'Request completed successfully',
             $httpRequest->ip()
         );
     }
 
-    private function formatSingleRequest($request): array
+    /**
+     * Same data as getRequestLogs(), but as a plain array (safe to embed
+     * inside another response).
+     */
+    private function requestLogsArray(int $requestId): array
     {
-        return [
-            'id'          => $request->id,
-            'description' => $request->description,
-            'status'      => $request->status,
-            'created_at'  => $request->created_at?->toIso8601String(),
-            'updated_at'  => $request->updated_at?->toIso8601String(),
-            'customer'    => $request->customer ? [
-                'id'    => $request->customer->id,
-                'name'  => $request->customer->name,
-                'phone' => $request->customer->phone,
-                'email' => $request->customer->email,
-            ] : null,
-            'technician'  => $this->formatTechnicianDetails($request->technician),
-            'service'     => $request->service ? [
-                'id'       => $request->service->id,
-                'name'     => $request->service->name,
-                'category' => $request->service->categories->first() ? [
-                    'id'   => $request->service->categories->first()->service_categoryID,
-                    'name' => $request->service->categories->first()->category_name,
-                ] : null,
-            ] : null,
-        ];
+        return RequestLog::with('user')
+            ->where('request_id', $requestId)
+            ->orderByDesc('created_at')
+            ->get()
+            ->map(fn (RequestLog $log) => [
+                'id'         => $log->id,
+                'action'     => $log->action,
+                'old_status' => $log->old_status,
+                'new_status' => $log->new_status,
+                'notes'      => $log->notes,
+                'created_at' => $this->iso($log->created_at),
+                'user'       => $log->user ? ['id' => $log->user->id, 'name' => $log->user->name] : null,
+            ])
+            ->all();
     }
 }

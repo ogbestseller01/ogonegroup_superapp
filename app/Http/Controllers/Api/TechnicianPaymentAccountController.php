@@ -10,6 +10,7 @@ use App\Traits\Auditable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 /**
@@ -30,13 +31,17 @@ class TechnicianPaymentAccountController extends BaseApiController
     // ═══════════════════════════════════════════════════════
     // REGISTRATION (draft)
     // ═══════════════════════════════════════════════════════
+
     public function showDraft(Request $request): JsonResponse
     {
         $draft = $this->draftOrFail($request);
 
         $account = TechnicianPaymentAccount::where('registration_draft_id', $draft->id)->first();
 
-        return $this->successResponse(['payment_account' => $account], 'Payment account retrieved.');
+        return $this->successResponse(
+            ['payment_account' => $account],
+            'Payment account retrieved.'
+        );
     }
 
     /** Does not change registration_step: this step is optional. */
@@ -44,16 +49,37 @@ class TechnicianPaymentAccountController extends BaseApiController
     {
         $draft = $this->draftOrFail($request);
 
-        abort_if($draft->registration_step < 5, 422, 'Complete the emergency contact step first.');
+        abort_if(
+            $draft->registration_step < 5,
+            422,
+            'Complete the emergency contact step first.'
+        );
 
         $data = $this->validateAccount($request);
 
-        $account = TechnicianPaymentAccount::updateOrCreate(
-            ['registration_draft_id' => $draft->id],
-            $data
-        );
+        try {
+            $account = TechnicianPaymentAccount::updateOrCreate(
+                ['registration_draft_id' => $draft->id],
+                $data
+            );
+        } catch (\Throwable $e) {
+            Log::error('storeDraft payment account failed', [
+                'draft_id' => $draft->id,
+                'error'    => $e->getMessage(),
+                'at'       => $e->getFile() . ':' . $e->getLine(),
+            ]);
 
-        return $this->successResponse(['payment_account' => $account], 'Payment account saved.');
+            return $this->serverError(
+                config('app.debug')
+                    ? 'Could not save payment account: ' . $e->getMessage()
+                    : 'Could not save payment account. Please try again.'
+            );
+        }
+
+        return $this->successResponse(
+            ['payment_account' => $account],
+            'Payment account saved.'
+        );
     }
 
     public function destroyDraft(Request $request): JsonResponse
@@ -62,19 +88,26 @@ class TechnicianPaymentAccountController extends BaseApiController
 
         TechnicianPaymentAccount::where('registration_draft_id', $draft->id)->delete();
 
-        return $this->successResponse(['payment_account' => null], 'Payment account removed.');
+        return $this->successResponse(
+            ['payment_account' => null],
+            'Payment account removed.'
+        );
     }
 
     // ═══════════════════════════════════════════════════════
     // LOGGED-IN FUNDI
     // ═══════════════════════════════════════════════════════
+
     public function show(Request $request): JsonResponse
     {
         $technician = $this->technicianOrFail($request);
 
         $account = TechnicianPaymentAccount::where('technician_id', $technician->id)->first();
 
-        return $this->successResponse(['payment_account' => $account], 'Payment account retrieved.');
+        return $this->successResponse(
+            ['payment_account' => $account],
+            'Payment account retrieved.'
+        );
     }
 
     /** Create or replace. Needs the password because this is where money goes. */
@@ -88,10 +121,24 @@ class TechnicianPaymentAccountController extends BaseApiController
             return $this->errorResponse('Password is incorrect.', 422);
         }
 
-        $account = TechnicianPaymentAccount::updateOrCreate(
-            ['technician_id' => $technician->id],
-            $data
-        );
+        try {
+            $account = TechnicianPaymentAccount::updateOrCreate(
+                ['technician_id' => $technician->id],
+                $data
+            );
+        } catch (\Throwable $e) {
+            Log::error('update payment account failed', [
+                'technician_id' => $technician->id,
+                'error'         => $e->getMessage(),
+                'at'            => $e->getFile() . ':' . $e->getLine(),
+            ]);
+
+            return $this->serverError(
+                config('app.debug')
+                    ? 'Could not save payment account: ' . $e->getMessage()
+                    : 'Could not save payment account. Please try again.'
+            );
+        }
 
         $this->logAudit(
             'update_payment_account',
@@ -100,7 +147,10 @@ class TechnicianPaymentAccountController extends BaseApiController
             "Payment account saved (type={$account->account_type})"
         );
 
-        return $this->successResponse(['payment_account' => $account], 'Payment account saved.');
+        return $this->successResponse(
+            ['payment_account' => $account],
+            'Payment account saved.'
+        );
     }
 
     public function destroy(Request $request): JsonResponse
@@ -114,15 +164,24 @@ class TechnicianPaymentAccountController extends BaseApiController
         $deleted = TechnicianPaymentAccount::where('technician_id', $technician->id)->delete();
 
         if ($deleted) {
-            $this->logAudit('delete_payment_account', 'technician', $technician->id, 'Payment account removed');
+            $this->logAudit(
+                'delete_payment_account',
+                'technician',
+                $technician->id,
+                'Payment account removed'
+            );
         }
 
-        return $this->successResponse(['payment_account' => null], 'Payment account removed.');
+        return $this->successResponse(
+            ['payment_account' => null],
+            'Payment account removed.'
+        );
     }
 
     // ═══════════════════════════════════════════════════════
     // PRIVATE
     // ═══════════════════════════════════════════════════════
+
     private function validateAccount(Request $request): array
     {
         $type = (string) $request->input('account_type', '');
@@ -176,16 +235,33 @@ class TechnicianPaymentAccountController extends BaseApiController
     {
         $request->validate(['current_password' => 'required|string']);
 
-        return Hash::check((string) $request->input('current_password'), (string) $request->user()->password);
+        return Hash::check(
+            (string) $request->input('current_password'),
+            (string) $request->user()->password
+        );
     }
 
     private function draftOrFail(Request $request): RegistrationDraft
     {
         $subject = $request->user();
 
-        abort_unless($subject instanceof RegistrationDraft, 403, 'A registration session token is required.');
-        abort_if(!$subject->canProceed(), 422, 'Registration session expired or already submitted.');
-        abort_unless($subject->isOtpVerified(), 403, 'Verify your phone/email with OTP before continuing registration.');
+        abort_unless(
+            $subject instanceof RegistrationDraft,
+            403,
+            'A registration session token is required.'
+        );
+
+        abort_if(
+            !$subject->canProceed(),
+            422,
+            'Registration session expired or already submitted.'
+        );
+
+        abort_unless(
+            $subject->isOtpVerified(),
+            403,
+            'Verify your phone/email with OTP before continuing registration.'
+        );
 
         return $subject;
     }
@@ -196,11 +272,13 @@ class TechnicianPaymentAccountController extends BaseApiController
         $user = $request->user();
 
         abort_unless($user instanceof User, 403, 'A user session is required.');
+
         abort_if(
             $user->currentAccessToken()?->name === 'remember_token',
             401,
             'Saved login token cannot be used here. Please complete sign-in first.'
         );
+
         abort_unless($user->hasRole('FUNDI'), 403, 'Only technicians have a payment account.');
 
         $technician = $user->technician;
