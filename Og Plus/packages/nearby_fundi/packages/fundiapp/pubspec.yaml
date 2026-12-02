@@ -28,7 +28,7 @@ dependencies:
   record: ^7.1.1
   audioplayers: ^6.0.0
   emoji_picker_flutter: ^4.4.0
-  file_picker: ^12.3.0          # ← compatible with share_plus 13.x
+  file_picker: ^12.3.0
   open_file: ^4.0.0
   path_provider: ^2.1.4
   path: ^1.9.0
@@ -40,6 +40,8 @@ dependencies:
   share_plus: ^13.3.1
   video_player: ^2.10.1
 
+  # ── Biometric ───────────────────────────────────────────
+  local_auth: ^3.0.2
 
   # ── YouTube & Browser ───────────────────────────────────
   youtube_player_flutter: ^9.0.1
@@ -74,8 +76,7 @@ dependencies:
   qr_code_scanner_plus: ^2.0.10
   camera: ^0.11.0+2
 
-  # ── Biometric Auth (Face + Fingerprint) ─────────────────
-  biometric_security: ^0.1.0
+  # ── Security / Device ───────────────────────────────────
   flutter_secure_storage: ^10.0.0
   uuid: ^4.5.1
   device_info_plus: ^13.3.0

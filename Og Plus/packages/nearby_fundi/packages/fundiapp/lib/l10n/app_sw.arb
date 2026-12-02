@@ -41,6 +41,18 @@
   "regFaceAuto": "OTOMATIKI",
   "regFaceManual": "MWENYEWE",
 
+    "notifBlockedByOs": "Arifa zimezuiwa kwenye mipangilio ya simu yako. Ziruhusu kwa programu hii kisha jaribu tena.",
+
+    "regFingerprintReason": "Gusa kitambuzi cha alama za vidole kuthibitisha ni wewe",
+    "regFingerprintUnavailable": "Hakuna alama ya kidole iliyosajiliwa kwenye simu hii. Iongeze kwenye Mipangilio kisha ujaribu tena.",
+    "regFingerprintLocked": "Majaribio mengi mno. Subiri kidogo kisha ujaribu tena.",
+    "regFingerprintDuplicateTitle": "Tayari umesajiliwa",
+    "regFingerprintDuplicateBody": "Akaunti ya fundi tayari imesajiliwa kwenye simu hii. Tafadhali ingia badala yake.",
+    "regFingerprintGoLogin": "Nenda kuingia",
+    "loginFingerprintBtn": "Ingia kwa alama ya kidole",
+    "loginFingerprintReason": "Thibitisha ni wewe ili uingie",
+    "loginFingerprintFailed": "Alama ya kidole haijatambuliwa. Jaribu tena au tumia nenosiri.",
+
     "payTypeLabel": "Aina ya malipo",
     "payLipaNumberHint": "Tarakimu 4 hadi 12",
     "payBankNumberHint": "Tarakimu 6 hadi 20",

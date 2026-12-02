@@ -54,6 +54,15 @@ class AppLocalizationsSw extends AppLocalizations {
   String get becomeFundi => 'Kuwa Fundi';
 
   @override
+  String get notifBlockedByOs => 'Arifa zimezuiwa kwenye mipangilio ya simu yako. Ziruhusu kwa programu hii kisha jaribu tena.';
+
+  @override
+  String get languageEnglish => 'English 🇬🇧';
+
+  @override
+  String get languageSwahili => 'Kiswahili 🇹🇿';
+
+  @override
   String get profileSelectedService => 'Umechagua';
 
   @override
@@ -162,12 +171,6 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get passwordsDoNotMatch => 'Manenosiri hayafanani';
-
-  @override
-  String get languageEnglish => 'English 🇬🇧';
-
-  @override
-  String get languageSwahili => 'Kiswahili 🇹🇿';
 
   @override
   String get themeLight => 'Mwanga ☀️';

@@ -17,6 +17,10 @@
   "soon": "Hivi karibuni",
   "becomeFundi": "Kuwa Fundi",
 
+    "notifBlockedByOs": "Arifa zimezuiwa kwenye mipangilio ya simu yako. Ziruhusu kwa programu hii kisha jaribu tena.",
+    "languageEnglish": "Kiingereza",
+    "languageSwahili": "Kiswahili",
+
   "profileSelectedService": "Umechagua",
   "profileClearSelection": "Ondoa huduma uliyochagua",
   "profileTapToSelectService": "Gusa huduma kuichagua kwa ombi lako.",

@@ -1,20 +1,35 @@
 // lib/screens/auth/register_flow/register_step4_screen.dart
+//
+// Face check with a server-issued random challenge (left / right / blink).
+// There is deliberately NO manual capture and NO system-camera fallback:
+// both would let a printed photo or a screen through.
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/app_routes.dart';
-import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../services/biometric_api.dart';
 import '../../../widgets/register_shell.dart';
+
+// Tune on real phones.
+const double _turnAngle = 25; // degrees to count as a head turn
+const double _straightAngle = 10; // degrees to count as looking straight
+const int _holdFrames = 4;
+const Duration _stepTimeout = Duration(seconds: 8);
+
+// If "turn LEFT" only passes when you turn RIGHT on a platform, flip its flag.
+const bool _invertYawAndroid = false;
+const bool _invertYawIos = false;
+
+enum _Phase { idle, running, uploading }
 
 class RegisterStep4Screen extends StatefulWidget {
   final int draftId;
@@ -24,694 +39,416 @@ class RegisterStep4Screen extends StatefulWidget {
   State<RegisterStep4Screen> createState() => _RegisterStep4ScreenState();
 }
 
-enum _FacePhase { booting, previewing, capturing, review, submitting }
-
-/// Hints/errors are enums so they re-translate when the language changes.
-enum _Hint { opening, position, confirm, saving, unavailable }
-
-enum _Err {
-  noCamera,
-  openFailed,
-  captureFailed,
-  saveFailed,
-  submitFailed,
-  fallbackFailed,
-}
-
 class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     with WidgetsBindingObserver {
-  static const Duration _holdDuration = Duration(milliseconds: 650);
-
-  CameraController? _controller;
-
-  final FaceDetector _faceDetector = FaceDetector(
+  final FaceDetector _detector = FaceDetector(
     options: FaceDetectorOptions(
       performanceMode: FaceDetectorMode.fast,
-      enableLandmarks: false,
-      enableContours: false,
-      enableClassification: true,
+      enableClassification: true, // eye-open probability
+      enableTracking: true, // detect face swaps
       minFaceSize: 0.25,
     ),
   );
 
-  bool _booting = false;
-  bool _isStreaming = false;
-  bool _isDetectingFrame = false;
-  bool _autoCaptureEnabled = true;
-  bool _faceAligned = false;
-  DateTime? _alignedSince;
+  CameraController? _camera;
+  FaceChallenge? _challenge;
+  Timer? _timer;
 
-  _FacePhase _phase = _FacePhase.booting;
-  _Hint _hint = _Hint.opening;
-  _Err? _err;
-  String _errDetail = '';
-  String? _serverError;
+  _Phase _phase = _Phase.idle;
+  final List<Uint8List> _frames = [];
+  int _index = 0;
+  bool _needCentre = true;
+  bool _detecting = false;
+  bool _capturing = false;
+  bool _eyesClosed = false;
+  int _hold = 0;
+  int _missed = 0;
+  int? _trackId;
+  DateTime _deadline = DateTime.now();
+  DateTime _stepStarted = DateTime.now();
+  int _run = 0; // bumps on every start/abort so old async work is ignored
+  String? _error;
 
-  XFile? _capturedFile;
-  bool _cameraFailed = false;
+  String _t(String en, String sw) =>
+      Localizations.localeOf(context).languageCode == 'sw' ? sw : en;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _bootstrapCamera();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused) {
-      _releaseCamera();
-    } else if (state == AppLifecycleState.resumed &&
-        _capturedFile == null &&
-        _controller == null) {
-      _bootstrapCamera();
-    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _alignedSince = null;
-    final c = _controller;
-    _controller = null;
-    _stopImageStreamSafely(c).whenComplete(() => c?.dispose());
-    _faceDetector.close();
+    _run++;
+    _timer?.cancel();
+    _camera?.dispose();
+    _detector.close();
     super.dispose();
   }
 
-  // ── Text resolution ─────────────────────────────────────
-  String _hintText(AppLocalizations l) {
-    switch (_hint) {
-      case _Hint.opening:
-        return l.regFaceOpening;
-      case _Hint.position:
-        return l.regFacePosition;
-      case _Hint.confirm:
-        return l.regFaceConfirmPhoto;
-      case _Hint.saving:
-        return l.regFaceSaving;
-      case _Hint.unavailable:
-        return l.regFaceUnavailable;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive && _phase == _Phase.running) {
+      _abort(_t('Check interrupted. Start again.',
+          'Zoezi limekatizwa. Anza tena.'));
     }
   }
 
-  String? _errorText(AppLocalizations l) {
-    if (_serverError != null) return _serverError;
-    switch (_err) {
-      case null:
-        return null;
-      case _Err.noCamera:
-        return l.regFaceNoCamera;
-      case _Err.openFailed:
-        return l.regFaceOpenFailed(_errDetail);
-      case _Err.captureFailed:
-        return l.regFaceCaptureFailed(_errDetail);
-      case _Err.saveFailed:
-        return l.regFaceSaveFailed;
-      case _Err.submitFailed:
-        return l.regFaceSubmitFailed(_errDetail);
-      case _Err.fallbackFailed:
-        return l.regFaceFallbackFailed(_errDetail);
+  // ── Flow ────────────────────────────────────────────────
+  Future<void> _start() async {
+    if (_phase != _Phase.idle) return;
+    final auth = context.read<AuthProvider>();
+    if (!auth.hasRegistrationToken) {
+      Navigator.of(context).pushReplacementNamed(AppRoutes.registerStep1);
+      return;
     }
-  }
 
-  // ── Camera & face detection stream ──────────────────────
-  Future<void> _bootstrapCamera() async {
-    if (_booting || _capturedFile != null) return;
-    _booting = true;
-    _alignedSince = null;
-    _faceAligned = false;
+    final run = ++_run;
+    setState(() {
+      _phase = _Phase.running;
+      _challenge = null;
+      _error = null;
+      _frames.clear();
+      _index = 0;
+      _needCentre = true;
+      _capturing = false;
+      _hold = 0;
+      _missed = 0;
+      _trackId = null;
+    });
 
     try {
       final cameras = await availableCameras();
-      if (cameras.isEmpty) {
-        _fail(_Err.noCamera);
-        return;
-      }
-
       final front = cameras.firstWhere(
             (c) => c.lensDirection == CameraLensDirection.front,
-        orElse: () => cameras.first,
       );
-
-      final ctrl = CameraController(
+      final camera = CameraController(
         front,
-        ResolutionPreset.high,
+        ResolutionPreset.medium,
         enableAudio: false,
         imageFormatGroup: Platform.isAndroid
             ? ImageFormatGroup.nv21
             : ImageFormatGroup.bgra8888,
       );
+      await camera.initialize();
+      if (!mounted || run != _run) {
+        await camera.dispose();
+        return;
+      }
+      _camera = camera;
 
-      await ctrl.initialize();
-      if (!mounted) {
-        await ctrl.dispose();
+      final challenge = await auth.requestFaceChallenge();
+      if (!mounted || run != _run) return;
+      if (challenge == null) {
+        _abort(auth.errorMessage ??
+            _t('Could not start the check. Try again.',
+                'Imeshindwa kuanza. Jaribu tena.'));
         return;
       }
 
-      setState(() {
-        _controller = ctrl;
-        _cameraFailed = false;
-        _err = null;
-        _serverError = null;
-        _phase = _FacePhase.previewing;
-        _hint = _Hint.position;
+      setState(() => _challenge = challenge);
+      _deadline = DateTime.now().add(_stepTimeout);
+      _timer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        if (!_capturing && DateTime.now().isAfter(_deadline)) {
+          _abort(_t('Time ran out. Try again.', 'Muda umeisha. Jaribu tena.'));
+        }
       });
-
-      if (_autoCaptureEnabled) await _startImageStream(ctrl);
-    } catch (e) {
-      _fail(_Err.openFailed, '$e');
-    } finally {
-      _booting = false;
+      await _startStream(run);
+    } catch (_) {
+      if (mounted && run == _run) {
+        _abort(_t('Could not open the front camera.',
+            'Imeshindwa kufungua kamera ya mbele.'));
+      }
     }
   }
 
-  Future<void> _startImageStream(CameraController ctrl) async {
-    if (_isStreaming ||
-        !ctrl.value.isInitialized ||
-        ctrl.value.isStreamingImages) {
+  Future<void> _startStream(int run) async {
+    await _camera?.startImageStream((image) => _onFrame(image, run));
+  }
+
+  Future<void> _release() async {
+    _timer?.cancel();
+    _timer = null;
+    final c = _camera;
+    _camera = null;
+    if (c == null) return;
+    try {
+      if (c.value.isStreamingImages) await c.stopImageStream();
+    } catch (_) {}
+    await c.dispose();
+  }
+
+  void _abort(String message) {
+    _run++;
+    _release();
+    if (mounted) {
+      setState(() {
+        _phase = _Phase.idle;
+        _error = message;
+      });
+    }
+  }
+
+  // ── Detection ───────────────────────────────────────────
+  Future<void> _onFrame(CameraImage image, int run) async {
+    if (_detecting || _capturing || run != _run) return;
+    final camera = _camera;
+    if (camera == null) return;
+    _detecting = true;
+    try {
+      final input = _inputImage(image, camera.description);
+      if (input == null) return;
+      final faces = await _detector.processImage(input);
+      if (!mounted || run != _run || _capturing) return;
+      await _evaluate(faces, image, run);
+    } catch (_) {
+      // A bad frame is ignored; the step timer still applies.
+    } finally {
+      _detecting = false;
+    }
+  }
+
+  Future<void> _evaluate(List<Face> faces, CameraImage image, int run) async {
+    if (faces.length > 1) {
+      _abort(_t('Only one person must be visible.',
+          'Mtu mmoja tu aonekane kwenye kamera.'));
+      return;
+    }
+    if (faces.isEmpty) {
+      _hold = 0;
+      if (++_missed > 20 && _trackId != null) {
+        _abort(_t('Face left the camera. Try again.',
+            'Uso umetoka kwenye kamera. Jaribu tena.'));
+      }
+      return;
+    }
+    _missed = 0;
+
+    final face = faces.first;
+    final id = face.trackingId;
+    if (_trackId != null && id != null && id != _trackId) {
+      _abort(_t('The face changed. Try again.', 'Uso umebadilika. Jaribu tena.'));
+      return;
+    }
+    _trackId ??= id;
+
+    if (face.boundingBox.width / math.min(image.width, image.height) < 0.3) {
+      _hold = 0;
+      return; // too far
+    }
+
+    var yaw = face.headEulerAngleY ?? 0; // + means the user's left
+    if (Platform.isAndroid ? _invertYawAndroid : _invertYawIos) yaw = -yaw;
+
+    final left = face.leftEyeOpenProbability ?? 0.5;
+    final right = face.rightEyeOpenProbability ?? 0.5;
+    final straight = yaw.abs() < _straightAngle;
+    final eyesOpen = left > 0.7 && right > 0.7;
+    final steps = _challenge!.steps;
+
+    if (_needCentre) {
+      _hold = straight && eyesOpen ? _hold + 1 : 0;
+      if (_hold < _holdFrames) return;
+      _hold = 0;
+      if (_index == steps.length) {
+        await _finish(run);
+        return;
+      }
+      setState(() => _needCentre = false);
+      _eyesClosed = false;
+      _stepStarted = DateTime.now();
+      _deadline = _stepStarted.add(_stepTimeout);
       return;
     }
 
-    try {
-      _isStreaming = true;
-      await ctrl.startImageStream((CameraImage image) {
-        if (!_autoCaptureEnabled ||
-            _phase != _FacePhase.previewing ||
-            _isDetectingFrame ||
-            _capturedFile != null) {
-          return;
-        }
-        _processCameraFrame(ctrl, image);
-      });
-    } catch (_) {
-      _isStreaming = false;
-    }
-  }
+    final step = steps[_index];
+    var done = false;
 
-  Future<void> _stopImageStreamSafely([CameraController? target]) async {
-    final ctrl = target ?? _controller;
-    _isStreaming = false;
-    _isDetectingFrame = false;
-    _alignedSince = null;
-    if (ctrl == null) return;
-    try {
-      if (ctrl.value.isInitialized && ctrl.value.isStreamingImages) {
-        await ctrl.stopImageStream();
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _processCameraFrame(
-      CameraController ctrl,
-      CameraImage image,
-      ) async {
-    _isDetectingFrame = true;
-    try {
-      final inputImage = _buildInputImage(image, ctrl.description);
-      if (inputImage == null) return;
-
-      final faces = await _faceDetector.processImage(inputImage);
-      if (!mounted || _phase != _FacePhase.previewing || !_autoCaptureEnabled) {
+    if (step == 'blink') {
+      if (!straight) return;
+      if (left < 0.25 && right < 0.25) _eyesClosed = true;
+      done = _eyesClosed && eyesOpen;
+    } else {
+      final turned = step == 'left' ? yaw : -yaw;
+      final grace =
+          DateTime.now().difference(_stepStarted).inMilliseconds > 1200;
+      if (turned < -_turnAngle && grace) {
+        _abort(_t('Wrong direction. Try again.', 'Upande si sahihi. Jaribu tena.'));
         return;
       }
+      _hold = turned > _turnAngle ? _hold + 1 : 0;
+      done = _hold >= _holdFrames;
+    }
 
-      // Exactly one face of reasonable size with moderate head tilt.
-      Face? validFace;
-      if (faces.length == 1) {
-        final face = faces.first;
-        final box = face.boundingBox;
-        final imgW = image.width.toDouble();
-        final imgH = image.height.toDouble();
-        final relW = imgW > 0 ? box.width / imgW : 0.0;
-        final relH = imgH > 0 ? box.height / imgH : 0.0;
+    if (!done) return;
 
-        final yawOk = (face.headEulerAngleY ?? 0).abs() < 22;
-        final rollOk = (face.headEulerAngleZ ?? 0).abs() < 22;
-        final sizeOk =
-            relW >= 0.16 && relW <= 0.85 && relH >= 0.16 && relH <= 0.85;
+    final shot = await _takeShot(run, resume: true);
+    if (shot == null || run != _run) return;
+    _frames.add(shot);
+    setState(() {
+      _index++;
+      _needCentre = true;
+      _hold = 0;
+    });
+    _deadline = DateTime.now().add(_stepTimeout);
+  }
 
-        if (yawOk && rollOk && sizeOk) validFace = face;
-      }
-
-      if (validFace != null) {
-        final now = DateTime.now();
-        _alignedSince ??= now;
-
-        if (!_faceAligned && mounted) setState(() => _faceAligned = true);
-
-        if (now.difference(_alignedSince!) >= _holdDuration) {
-          _alignedSince = null;
-          await _captureAndReview();
-        }
-      } else {
-        _alignedSince = null;
-        if (_faceAligned && mounted) setState(() => _faceAligned = false);
-      }
+  Future<Uint8List?> _takeShot(int run, {required bool resume}) async {
+    final c = _camera;
+    if (c == null) return null;
+    _capturing = true;
+    try {
+      await c.stopImageStream();
+      final file = await c.takePicture();
+      final bytes = await File(file.path).readAsBytes();
+      try {
+        await File(file.path).delete();
+      } catch (_) {}
+      if (run != _run) return null;
+      _trackId = null; // tracking restarts with the stream
+      if (resume) await _startStream(run);
+      return bytes;
     } catch (_) {
-      // Transient frame conversion errors must not break the live preview.
+      if (run == _run && mounted) {
+        _abort(_t('Capture failed. Try again.', 'Imeshindikana. Jaribu tena.'));
+      }
+      return null;
     } finally {
-      _isDetectingFrame = false;
+      _capturing = false;
     }
   }
 
-  InputImage? _buildInputImage(CameraImage image, CameraDescription camera) {
+  Future<void> _finish(int run) async {
+    final selfie = await _takeShot(run, resume: false);
+    if (selfie == null || run != _run || !mounted) return;
+
+    final auth = context.read<AuthProvider>();
+    setState(() => _phase = _Phase.uploading);
+    await _release();
+
+    final ok = await auth.submitFaceEvidence(
+      challengeId: _challenge!.id,
+      frames: List.of(_frames),
+      selfie: selfie,
+    );
+    if (!mounted || run != _run) return;
+    if (ok) {
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.registerStep5,
+        arguments: {'draftId': widget.draftId},
+      );
+      return;
+    }
+    _abort(auth.errorMessage ??
+        _t('Could not save. Try again.', 'Imeshindwa kuhifadhi. Jaribu tena.'));
+  }
+
+  InputImage? _inputImage(CameraImage image, CameraDescription camera) {
     final rotation =
         InputImageRotationValue.fromRawValue(camera.sensorOrientation) ??
             InputImageRotation.rotation0deg;
-
     final format = InputImageFormatValue.fromRawValue(image.format.raw);
     if (format == null) return null;
 
-    final metadata = InputImageMetadata(
-      size: Size(image.width.toDouble(), image.height.toDouble()),
-      rotation: rotation,
-      format: format,
-      bytesPerRow: image.planes.first.bytesPerRow,
+    final buffer = WriteBuffer();
+    for (final plane in image.planes) {
+      buffer.putUint8List(plane.bytes);
+    }
+
+    return InputImage.fromBytes(
+      bytes: buffer.done().buffer.asUint8List(),
+      metadata: InputImageMetadata(
+        size: Size(image.width.toDouble(), image.height.toDouble()),
+        rotation: rotation,
+        format: format,
+        bytesPerRow: image.planes.first.bytesPerRow,
+      ),
     );
-
-    if (Platform.isAndroid && image.planes.length == 1) {
-      return InputImage.fromBytes(
-        bytes: image.planes.first.bytes,
-        metadata: metadata,
-      );
-    }
-
-    final allBytes = WriteBuffer();
-    for (final Plane plane in image.planes) {
-      allBytes.putUint8List(plane.bytes);
-    }
-    final Uint8List bytes = allBytes.done().buffer.asUint8List();
-
-    return InputImage.fromBytes(bytes: bytes, metadata: metadata);
-  }
-
-  Future<void> _releaseCamera() async {
-    final c = _controller;
-    _controller = null;
-    if (c == null) return;
-
-    await _stopImageStreamSafely(c);
-    try {
-      await c.dispose();
-    } catch (_) {}
-
-    if (mounted && _capturedFile == null) {
-      setState(() {
-        _faceAligned = false;
-        _phase = _FacePhase.booting;
-        _hint = _Hint.opening;
-      });
-    }
-  }
-
-  // ── Capture + submit ────────────────────────────────────
-  Future<void> _captureAndReview() async {
-    final ctrl = _controller;
-    if (ctrl == null || _phase == _FacePhase.capturing) return;
-
-    setState(() {
-      _phase = _FacePhase.capturing;
-      _faceAligned = false;
-    });
-
-    await _stopImageStreamSafely(ctrl);
-
-    try {
-      final file = await ctrl.takePicture();
-      if (!mounted) return;
-      setState(() {
-        _capturedFile = file;
-        _phase = _FacePhase.review;
-        _hint = _Hint.confirm;
-      });
-    } catch (e) {
-      _fail(_Err.captureFailed, '$e');
-    }
-  }
-
-  Future<void> _confirmAndSubmit() async {
-    final file = _capturedFile;
-    if (file == null) return;
-
-    setState(() {
-      _phase = _FacePhase.submitting;
-      _hint = _Hint.saving;
-      _err = null;
-      _serverError = null;
-    });
-
-    try {
-      final bytes = await File(file.path).readAsBytes();
-      final faceData = base64Encode(bytes);
-
-      if (!mounted) return;
-      final auth = context.read<AuthProvider>();
-      final ok = await auth.registerTechnicianStep4(faceData: faceData);
-
-      if (!mounted) return;
-
-      if (ok) {
-        Navigator.of(context).pushReplacementNamed(
-          AppRoutes.registerStep5,
-          arguments: {'draftId': widget.draftId},
-        );
-        return;
-      }
-
-      setState(() {
-        _phase = _FacePhase.review;
-        _hint = _Hint.confirm;
-        _serverError = auth.errorMessage;
-        _err = auth.errorMessage == null ? _Err.saveFailed : null;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _phase = _FacePhase.review;
-        _err = _Err.submitFailed;
-        _errDetail = '$e';
-      });
-    }
-  }
-
-  Future<void> _retake() async {
-    await _releaseCamera();
-    if (!mounted) return;
-    setState(() {
-      _capturedFile = null;
-      _err = null;
-      _serverError = null;
-      _faceAligned = false;
-      _phase = _FacePhase.booting;
-      _hint = _Hint.opening;
-    });
-    await _bootstrapCamera();
-  }
-
-  Future<void> _fallbackSystemCamera() async {
-    await _stopImageStreamSafely();
-    try {
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: 80,
-        maxWidth: 1280,
-      );
-      if (file == null || !mounted) return;
-      setState(() {
-        _capturedFile = file;
-        _phase = _FacePhase.review;
-        _hint = _Hint.confirm;
-        _err = null;
-        _serverError = null;
-      });
-    } catch (e) {
-      _fail(_Err.fallbackFailed, '$e');
-    }
-  }
-
-  void _fail(_Err e, [String detail = '']) {
-    if (!mounted) return;
-    setState(() {
-      _faceAligned = false;
-      _phase = _FacePhase.previewing;
-      _hint = _Hint.unavailable;
-      _err = e;
-      _errDetail = detail;
-      _cameraFailed = true;
-    });
-  }
-
-  Future<void> _toggleAutoCapture() async {
-    final next = !_autoCaptureEnabled;
-    setState(() {
-      _autoCaptureEnabled = next;
-      if (!next) {
-        _faceAligned = false;
-        _alignedSince = null;
-      }
-    });
-
-    final ctrl = _controller;
-    if (ctrl == null ||
-        !ctrl.value.isInitialized ||
-        _phase != _FacePhase.previewing) {
-      return;
-    }
-
-    if (next) {
-      await _startImageStream(ctrl);
-    } else {
-      await _stopImageStreamSafely(ctrl);
-    }
   }
 
   // ── UI ──────────────────────────────────────────────────
+  String _instruction() {
+    if (_phase == _Phase.uploading) {
+      return _t('Saving…', 'Inahifadhi…');
+    }
+    if (_phase == _Phase.idle) {
+      return _t(
+          'Use good light and remove hats or dark glasses. Follow each instruction.',
+          'Tumia mwanga mzuri, vua kofia au miwani ya giza. Fuata kila maelekezo.');
+    }
+    final c = _challenge;
+    if (c == null) return _t('Preparing…', 'Inaandaa…');
+    if (_needCentre) {
+      return _t('Look straight at the camera', 'Tazama moja kwa moja kwenye kamera');
+    }
+    final text = switch (c.steps[_index]) {
+      'left' => _t('Turn your head to YOUR LEFT', 'Geuza kichwa KUSHOTO kwako'),
+      'right' => _t('Turn your head to YOUR RIGHT', 'Geuza kichwa KULIA kwako'),
+      _ => _t('Blink your eyes', 'Pepesa macho'),
+    };
+    return '(${_index + 1}/${c.steps.length}) $text';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final p = RegPalette.of(context);
-    final submitting = _phase == _FacePhase.submitting;
-    final error = _errorText(l10n);
+    final c = _camera;
+    final size = c?.value.previewSize;
 
     return RegisterShell(
       step: 4,
       total: 7,
-      title: l10n.regFaceTitle,
-      subtitle: _hintText(l10n),
+      title: _t('Face check', 'Uhakiki wa uso'),
+      subtitle: _instruction(),
       showNext: false,
-      backEnabled: !submitting && _phase != _FacePhase.capturing,
-      bottom: _buildFooter(l10n, submitting),
+      backEnabled: _phase == _Phase.idle,
+      isLoading: _phase == _Phase.uploading,
+      bottom: FilledButton.icon(
+        onPressed: _phase == _Phase.idle ? _start : null,
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        icon: const Icon(Icons.face_retouching_natural),
+        label: Text(_error == null
+            ? _t('Start face check', 'Anza uhakiki')
+            : _t('Try again', 'Jaribu tena')),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: 400, child: _buildPreview(l10n, p)),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              error,
+          // The instruction sits above the preview so it is always in view.
+          Text(_instruction(),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPreview(AppLocalizations l10n, RegPalette p) {
-    if ((_phase == _FacePhase.review || _phase == _FacePhase.submitting) &&
-        _capturedFile != null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.file(File(_capturedFile!.path), fit: BoxFit.cover),
-            if (_phase == _FacePhase.submitting)
-              Container(
-                color: Colors.black54,
-                child: const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-
-    final ctrl = _controller;
-    if (ctrl == null || !ctrl.value.isInitialized) {
-      return Container(
-        decoration: BoxDecoration(
-          color: p.field,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.all(24),
-        child: _cameraFailed
-            ? Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.videocam_off_rounded, size: 40, color: p.muted),
-            const SizedBox(height: 10),
-            Text(
-              _hintText(l10n),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: p.muted),
-            ),
-          ],
-        )
-            : const CircularProgressIndicator(),
-      );
-    }
-
-    final size = ctrl.value.previewSize;
-    final statusMessage = _phase == _FacePhase.capturing
-        ? l10n.regFaceCapturing
-        : (_autoCaptureEnabled && _faceAligned
-        ? l10n.regFaceCapturing
-        : _hintText(l10n));
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (size != null)
-            FittedBox(
-              fit: BoxFit.cover,
-              child: SizedBox(
-                width: size.height, // preview is reported in landscape
-                height: size.width,
-                child: CameraPreview(ctrl),
-              ),
-            )
-          else
-            CameraPreview(ctrl),
-
-          _FaceGuideOverlay(faceDetected: _faceAligned),
-
-          Positioned(
-            top: 12,
-            right: 12,
-            child: Material(
-              color: Colors.black54,
+              style: TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w700, color: p.text)),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 380,
+            child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap:
-                _phase == _FacePhase.capturing ? null : _toggleAutoCapture,
-                child: Padding(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _autoCaptureEnabled
-                            ? Icons.face_retouching_natural
-                            : Icons.face_unlock_outlined,
-                        size: 16,
-                        color: _autoCaptureEnabled
-                            ? Colors.greenAccent
-                            : Colors.white70,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _autoCaptureEnabled
-                            ? l10n.regFaceAuto
-                            : l10n.regFaceManual,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
+              child: c != null && size != null
+                  ? FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(
+                  width: size.height,
+                  height: size.width,
+                  child: CameraPreview(c),
                 ),
+              )
+                  : Container(
+                color: p.field,
+                child: Icon(Icons.face_rounded, size: 80, color: p.muted),
               ),
             ),
           ),
-
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                statusMessage,
-                style: const TextStyle(color: Colors.white),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!,
                 textAlign: TextAlign.center,
-              ),
-            ),
-          ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
         ],
       ),
-    );
-  }
-
-  Widget _buildFooter(AppLocalizations l10n, bool submitting) {
-    if (_phase == _FacePhase.review || submitting) {
-      return Row(
-        children: [
-          Expanded(
-            child: OutlinedButton.icon(
-              onPressed: submitting ? null : _retake,
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52)),
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(l10n.regFaceRetake),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: submitting ? null : _confirmAndSubmit,
-              style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52)),
-              icon: const Icon(Icons.check_rounded),
-              label: Text(l10n.regFaceConfirm),
-            ),
-          ),
-        ],
-      );
-    }
-
-    if (_cameraFailed) {
-      return FilledButton.icon(
-        onPressed: _fallbackSystemCamera,
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        icon: const Icon(Icons.camera_alt_outlined),
-        label: Text(l10n.regFaceSystemCamera),
-      );
-    }
-
-    return FilledButton.icon(
-      onPressed: _phase != _FacePhase.capturing ? _captureAndReview : null,
-      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-      icon: const Icon(Icons.camera_rounded),
-      label: Text(
-        _phase == _FacePhase.capturing
-            ? l10n.regFaceCapturing
-            : l10n.regFaceCaptureNow,
-      ),
-    );
-  }
-}
-
-class _FaceGuideOverlay extends StatelessWidget {
-  final bool faceDetected;
-  const _FaceGuideOverlay({required this.faceDetected});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final boxSize = constraints.maxWidth * 0.66;
-        return Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: boxSize,
-            height: boxSize * 1.25,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(boxSize),
-              border: Border.all(
-                color: faceDetected ? Colors.greenAccent : Colors.white70,
-                width: faceDetected ? 3.5 : 3,
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

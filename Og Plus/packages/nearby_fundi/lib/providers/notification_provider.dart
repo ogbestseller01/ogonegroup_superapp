@@ -8,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../app_navigator.dart'; // must define navigatorKey
 import '../services/api_service.dart';
+import '../services/notification_prefs.dart';
 
 class NotificationProvider extends ChangeNotifier {
   NotificationProvider({ApiService? api}) : _api = api ?? ApiService() {
@@ -46,15 +47,22 @@ class NotificationProvider extends ChangeNotifier {
   int get localUnreadCount =>
       _notifications.where((n) => _isUnread(n['is_read'])).length;
 
+  /// The user's "allow notifications" switch (Settings).
+  bool get _allowed => NotificationPrefs.enabled;
+
   // ==================== INITIALIZATION ====================
   Future<void> _init() async {
     try {
+      await NotificationPrefs.load();
+
       const settings = InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(
-          requestAlertPermission: true,
-          requestBadgePermission: true,
-          requestSoundPermission: true,
+          // Permission is asked by FcmService, not here, so a user who
+          // switched notifications off is never re-prompted.
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
         ),
       );
 
@@ -66,10 +74,26 @@ class NotificationProvider extends ChangeNotifier {
       );
 
       await _createNotificationChannel();
+
+      // React instantly when the user flips the switch.
+      NotificationPrefs.notifier.addListener(_onPrefChanged);
+
       debugPrint('✅ NotificationProvider initialized');
     } catch (e, stackTrace) {
       debugPrint('❌ NotificationProvider initialization failed: $e');
       debugPrint('$stackTrace');
+    }
+  }
+
+  /// Called whenever the "allow notifications" switch changes.
+  void _onPrefChanged() {
+    if (_disposed) return;
+    if (!_allowed) {
+      // OFF: clear anything already in the tray and the launcher badge.
+      _localNotifications.cancelAll();
+      _clearAppBadge();
+    } else {
+      _updateAppBadge();
     }
   }
 
@@ -161,6 +185,9 @@ class NotificationProvider extends ChangeNotifier {
     required String body,
     String? payload,
   }) async {
+    // Respect the user's "allow notifications" switch.
+    if (!_allowed) return;
+
     // Suppress system tray banner for chat messages.
     if (payload == _chatType) return;
 
@@ -238,7 +265,29 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   // ==================== BADGE UPDATE ====================
+  Future<void> _clearAppBadge() async {
+    try {
+      if (Platform.isIOS) {
+        if (await FlutterAppBadger.isAppBadgeSupported()) {
+          await FlutterAppBadger.removeBadge();
+        }
+      } else if (Platform.isAndroid) {
+        await _badgeChannel.invokeMethod('removeBadge');
+      }
+    } on MissingPluginException {
+      // Native handler not registered in this host.
+    } catch (e) {
+      debugPrint('❌ Failed to clear app badge: $e');
+    }
+  }
+
   Future<void> _updateAppBadge() async {
+    // Notifications off -> no launcher badge at all.
+    if (!_allowed) {
+      await _clearAppBadge();
+      return;
+    }
+
     try {
       if (Platform.isIOS) {
         if (!await FlutterAppBadger.isAppBadgeSupported()) return;
@@ -414,6 +463,7 @@ class NotificationProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    NotificationPrefs.notifier.removeListener(_onPrefChanged);
     _pollTimer?.cancel();
     super.dispose();
   }

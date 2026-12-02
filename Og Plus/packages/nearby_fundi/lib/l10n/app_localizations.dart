@@ -185,6 +185,24 @@ abstract class AppLocalizations {
   /// **'Become a Fundi'**
   String get becomeFundi;
 
+  /// No description provided for @notifBlockedByOs.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked in your phone settings. Allow them for this app, then try again.'**
+  String get notifBlockedByOs;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English 🇬🇧'**
+  String get languageEnglish;
+
+  /// No description provided for @languageSwahili.
+  ///
+  /// In en, this message translates to:
+  /// **'Kiswahili 🇹🇿'**
+  String get languageSwahili;
+
   /// No description provided for @profileSelectedService.
   ///
   /// In en, this message translates to:
@@ -388,18 +406,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Passwords do not match'**
   String get passwordsDoNotMatch;
-
-  /// No description provided for @languageEnglish.
-  ///
-  /// In en, this message translates to:
-  /// **'English 🇬🇧'**
-  String get languageEnglish;
-
-  /// No description provided for @languageSwahili.
-  ///
-  /// In en, this message translates to:
-  /// **'Kiswahili 🇹🇿'**
-  String get languageSwahili;
 
   /// No description provided for @themeLight.
   ///

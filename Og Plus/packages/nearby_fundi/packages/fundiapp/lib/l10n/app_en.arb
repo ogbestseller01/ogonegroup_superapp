@@ -41,6 +41,18 @@
   "regFaceAuto": "AUTO",
   "regFaceManual": "MANUAL",
 
+    "notifBlockedByOs": "Notifications are blocked in your phone settings. Allow them for this app, then try again.",
+
+    "regFingerprintReason": "Touch the fingerprint sensor to verify it's you",
+    "regFingerprintUnavailable": "No fingerprint is set up on this phone. Add one in Settings, then try again.",
+    "regFingerprintLocked": "Too many attempts. Wait a moment, then try again.",
+    "regFingerprintDuplicateTitle": "You're already registered",
+    "regFingerprintDuplicateBody": "A technician account is already registered on this phone. Please sign in instead.",
+    "regFingerprintGoLogin": "Go to sign in",
+    "loginFingerprintBtn": "Sign in with fingerprint",
+    "loginFingerprintReason": "Verify it's you to sign in",
+    "loginFingerprintFailed": "Fingerprint not recognized. Try again or use your password.",
+
     "payTypeLabel": "Payment type",
     "payLipaNumberHint": "4 to 12 digits",
     "payBankNumberHint": "6 to 20 digits",

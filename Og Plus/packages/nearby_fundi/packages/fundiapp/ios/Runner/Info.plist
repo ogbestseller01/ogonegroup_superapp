@@ -27,18 +27,22 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
 
-    <!-- ── App Transport Security (Fixes HTTP/Unsecure Video Loading) ── -->
+    <!-- ── App Transport Security ── -->
     <key>NSAppTransportSecurity</key>
     <dict>
        <key>NSAllowsArbitraryLoads</key>
        <true/>
     </dict>
 
+    <!-- ── Face ID / Touch ID (REQUIRED) ── -->
+    <key>NSFaceIDUsageDescription</key>
+    <string>FundiApp uses Face ID / Touch ID to verify your identity during registration and sign-in.</string>
+
     <!-- ── Barometer / Motion permission ── -->
     <key>NSMotionUsageDescription</key>
     <string>FundiApp uses barometer data as an additional login verification factor. No motion data is stored or shared.</string>
 
-    <!-- ── App Transport / Scene config ── -->
+    <!-- ── Scene config ── -->
     <key>UIApplicationSceneManifest</key>
     <dict>
        <key>UIApplicationSupportsMultipleScenes</key>

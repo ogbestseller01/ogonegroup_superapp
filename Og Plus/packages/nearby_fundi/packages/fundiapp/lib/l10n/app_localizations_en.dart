@@ -122,6 +122,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regFaceManual => 'MANUAL';
 
   @override
+  String get notifBlockedByOs => 'Notifications are blocked in your phone settings. Allow them for this app, then try again.';
+
+  @override
+  String get regFingerprintReason => 'Touch the fingerprint sensor to verify it\'s you';
+
+  @override
+  String get regFingerprintUnavailable => 'No fingerprint is set up on this phone. Add one in Settings, then try again.';
+
+  @override
+  String get regFingerprintLocked => 'Too many attempts. Wait a moment, then try again.';
+
+  @override
+  String get regFingerprintDuplicateTitle => 'You\'re already registered';
+
+  @override
+  String get regFingerprintDuplicateBody => 'A technician account is already registered on this phone. Please sign in instead.';
+
+  @override
+  String get regFingerprintGoLogin => 'Go to sign in';
+
+  @override
+  String get loginFingerprintBtn => 'Sign in with fingerprint';
+
+  @override
+  String get loginFingerprintReason => 'Verify it\'s you to sign in';
+
+  @override
+  String get loginFingerprintFailed => 'Fingerprint not recognized. Try again or use your password.';
+
+  @override
   String get payTypeLabel => 'Payment type';
 
   @override

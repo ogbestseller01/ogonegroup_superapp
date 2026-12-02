@@ -317,6 +317,66 @@ abstract class AppLocalizations {
   /// **'MANUAL'**
   String get regFaceManual;
 
+  /// No description provided for @notifBlockedByOs.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are blocked in your phone settings. Allow them for this app, then try again.'**
+  String get notifBlockedByOs;
+
+  /// No description provided for @regFingerprintReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch the fingerprint sensor to verify it\'s you'**
+  String get regFingerprintReason;
+
+  /// No description provided for @regFingerprintUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No fingerprint is set up on this phone. Add one in Settings, then try again.'**
+  String get regFingerprintUnavailable;
+
+  /// No description provided for @regFingerprintLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a moment, then try again.'**
+  String get regFingerprintLocked;
+
+  /// No description provided for @regFingerprintDuplicateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re already registered'**
+  String get regFingerprintDuplicateTitle;
+
+  /// No description provided for @regFingerprintDuplicateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A technician account is already registered on this phone. Please sign in instead.'**
+  String get regFingerprintDuplicateBody;
+
+  /// No description provided for @regFingerprintGoLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to sign in'**
+  String get regFingerprintGoLogin;
+
+  /// No description provided for @loginFingerprintBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with fingerprint'**
+  String get loginFingerprintBtn;
+
+  /// No description provided for @loginFingerprintReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify it\'s you to sign in'**
+  String get loginFingerprintReason;
+
+  /// No description provided for @loginFingerprintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint not recognized. Try again or use your password.'**
+  String get loginFingerprintFailed;
+
   /// No description provided for @payTypeLabel.
   ///
   /// In en, this message translates to:

@@ -28,8 +28,9 @@ Color _cardBorder(bool isDark) => isDark
 Color _ink(bool isDark) => isDark ? Colors.white : AppTheme.primary;
 Color _muted(bool isDark) =>
     isDark ? AppTheme.darkTextSecondary : AppTheme.greyText;
-double _hPad(BuildContext context) =>
-    MediaQuery.sizeOf(context).width < 360 ? 12.0 : 16.0;
+
+bool _isCompact(BuildContext context) => MediaQuery.sizeOf(context).width < 360;
+double _hPad(BuildContext context) => _isCompact(context) ? 12.0 : 16.0;
 
 List<BoxShadow> _shadow(bool isDark) => [
   BoxShadow(
@@ -38,6 +39,16 @@ List<BoxShadow> _shadow(bool isDark) => [
     offset: const Offset(0, 6),
   ),
 ];
+
+/// Small yellow bar used before section titles.
+Widget _accentBar({required double height}) => Container(
+  width: 4,
+  height: height,
+  decoration: BoxDecoration(
+    color: AppTheme.secondary,
+    borderRadius: BorderRadius.circular(4),
+  ),
+);
 
 /// Package name of this SDK, so assets resolve inside the host super-app.
 const String _kAssetPackage = 'fundiapp_sdk';
@@ -54,6 +65,9 @@ class FundiProfileScreen extends StatefulWidget {
 }
 
 class _FundiProfileScreenState extends State<FundiProfileScreen> {
+  /// Blocks double taps on the notification switch while it is applying.
+  bool _notifBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -64,16 +78,21 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     });
   }
 
+  // ───────────── ACTIONS ─────────────
+
   Future<void> _refreshAll() => Future.wait([
     context.read<TechnicianProvider>().fetchMyProfile(),
     context.read<ServiceProvider>().fetchServices(forceRefresh: true),
     context.read<AuthProvider>().refreshUser(),
   ]);
 
+  void _reloadProfile() {
+    if (mounted) context.read<TechnicianProvider>().fetchMyProfile();
+  }
+
   Future<void> _goToEditProfile() async {
     await Navigator.pushNamed(context, AppRoutes.editProfile);
-    if (!mounted) return;
-    context.read<TechnicianProvider>().fetchMyProfile();
+    _reloadProfile();
   }
 
   /// Opens the manage-services flow (admin-approved changes).
@@ -82,7 +101,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       context,
       MaterialPageRoute(builder: (_) => const ManageServicesScreen()),
     );
-    if (mounted) context.read<TechnicianProvider>().fetchMyProfile();
+    _reloadProfile();
   }
 
   /// Location changes need a reason and admin approval.
@@ -91,7 +110,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       context,
       MaterialPageRoute(builder: (_) => const ChangeLocationScreen()),
     );
-    if (mounted) context.read<TechnicianProvider>().fetchMyProfile();
+    _reloadProfile();
   }
 
   Future<void> _logout() async {
@@ -99,15 +118,46 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     final confirm = await showConfirmationDialog(
         context, l10n.logout, l10n.logoutConfirmation);
     if (confirm != true || !mounted) return;
-    final auth = context.read<AuthProvider>();
-    await auth.logout();
+    await context.read<AuthProvider>().logout();
     if (!mounted) return;
     Navigator.pushNamedAndRemoveUntil(context, AppRoutes.login, (_) => false);
   }
 
+  /// Push notifications switch. The provider talks to FcmService, which
+  /// saves the choice, deletes/restores the FCM token and tells the server.
+  Future<void> _onNotificationsChanged(
+      bool value, SettingsProvider settings) async {
+    if (_notifBusy) return;
+
+    // Read these BEFORE the await (no BuildContext use across async gaps).
+    final messenger = ScaffoldMessenger.of(context);
+    final blockedText = AppLocalizations.of(context)!.notifBlockedByOs;
+
+    setState(() => _notifBusy = true);
+    final applied = await settings.updateNotificationStatus(value);
+    if (!mounted) return;
+    setState(() => _notifBusy = false);
+
+    // Turning ON failed: the phone's OS settings block this app.
+    if (!applied && value) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(blockedText),
+          ),
+        );
+    }
+  }
+
+  // ───────────── SMALL HELPERS ─────────────
+
   String _maskNida(String nida) {
     if (nida.length <= 8) return nida;
-    return '${nida.substring(0, 4)}${'*' * (nida.length - 8)}${nida.substring(nida.length - 4)}';
+    return '${nida.substring(0, 4)}'
+        '${'*' * (nida.length - 8)}'
+        '${nida.substring(nida.length - 4)}';
   }
 
   String? _categoryLabel(List<Service> catalog, Service service) {
@@ -234,7 +284,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     );
   }
 
-  // ───────────── SECTIONS ─────────────
+  // ───────────── PROFILE SECTIONS ─────────────
 
   Widget _titleRow(AppLocalizations l10n, bool isDark) {
     final h = _hPad(context);
@@ -242,14 +292,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       padding: EdgeInsets.fromLTRB(h + 2, 16, h, 4),
       child: Row(
         children: [
-          Container(
-            width: 4,
-            height: 24,
-            decoration: BoxDecoration(
-              color: AppTheme.secondary,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
+          _accentBar(height: 24),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -308,9 +351,33 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     ),
   );
 
+  /// Rounded status badge (verified / pending).
+  Widget _pill({
+    required String text,
+    required Color background,
+    required Color foreground,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: foreground,
+          fontWeight: FontWeight.w800,
+          fontSize: 11,
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
+  }
+
   Widget _header(
       bool isDark, AppLocalizations l10n, AuthProvider auth, Technician? t) {
-    final compact = MediaQuery.sizeOf(context).width < 360;
+    final compact = _isCompact(context);
     final user = auth.user;
     final name = user?.name ?? '';
     final email = user?.email ?? '';
@@ -435,27 +502,15 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
                       _infoLine(Icons.phone_outlined, phone),
                     if (t != null) ...[
                       const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: verified
-                              ? AppTheme.success
-                              : AppTheme.secondary,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          verified
-                              ? l10n.verifiedLabel
-                              : (t.verificationStatus ?? l10n.pending)
-                              .toUpperCase(),
-                          style: TextStyle(
-                            color: verified ? Colors.white : AppTheme.primary,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 11,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
+                      _pill(
+                        text: verified
+                            ? l10n.verifiedLabel
+                            : (t.verificationStatus ?? l10n.pending)
+                            .toUpperCase(),
+                        background:
+                        verified ? AppTheme.success : AppTheme.secondary,
+                        foreground:
+                        verified ? Colors.white : AppTheme.primary,
                       ),
                     ],
                   ],
@@ -614,8 +669,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
       ));
     }
 
-    final compact = MediaQuery.sizeOf(context).width < 360;
-    final labelW = compact ? 86.0 : 108.0;
+    final labelW = _isCompact(context) ? 86.0 : 108.0;
 
     return Container(
       width: double.infinity,
@@ -631,14 +685,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
         children: [
           Row(
             children: [
-              Container(
-                width: 4,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: AppTheme.secondary,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
+              _accentBar(height: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -692,7 +739,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     );
   }
 
-  // ───────────── SETTINGS MENUS ─────────────
+  // ───────────── MENU BUILDING BLOCKS ─────────────
 
   Widget _iconBadge(bool isDark, IconData icon, {Color? color}) {
     final c = color ?? _accent(isDark);
@@ -812,6 +859,8 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     );
   }
 
+  // ───────────── SETTINGS MENUS ─────────────
+
   Widget _settingsMenus(bool isDark, AppLocalizations l10n) {
     final settings = context.watch<SettingsProvider>();
     final auth = context.read<AuthProvider>();
@@ -829,7 +878,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
             title: l10n.pushNotifications,
             subtitle: l10n.receiveAlerts,
             value: settings.notificationsEnabled,
-            onChanged: settings.updateNotificationStatus,
+            onChanged: (val) => _onNotificationsChanged(val, settings),
           ),
           _menuTile(
             isDark,
@@ -932,6 +981,8 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     );
   }
 
+  // ───────────── BUILD ─────────────
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -942,6 +993,9 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final t = tech.technician;
     final h = _hPad(context);
+
+    // Spinner only on the first load; later refreshes keep the page.
+    final firstLoad = tech.isLoading && t == null;
 
     return MediaQuery.withClampedTextScaling(
       minScaleFactor: 0.85,
@@ -954,7 +1008,7 @@ class _FundiProfileScreenState extends State<FundiProfileScreen> {
             children: [
               _titleRow(l10n, isDark),
               Expanded(
-                child: tech.isLoading
+                child: firstLoad
                     ? const Center(child: CircularProgressIndicator())
                     : RefreshIndicator(
                   onRefresh: _refreshAll,

@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import '../config/app_routes.dart';
 import '../models/payment_account.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../services/biometric_api.dart';
 import '../services/fcm_service.dart';
 import '../services/fundi_remember_store.dart';
 import '../services/storage_service.dart';
@@ -31,6 +33,10 @@ enum AuthIssue {
   stepsIncomplete,
   submitFailed,
 }
+
+/// Outcome of the fingerprint step during registration.
+/// Kept in case other files import it.
+enum FingerprintSubmit { saved, alreadyRegistered, failed }
 
 class AuthProvider extends ChangeNotifier {
   final ApiService _api = ApiService();
@@ -658,36 +664,73 @@ class AuthProvider extends ChangeNotifier {
     return false;
   }
 
-  Future<bool> registerTechnicianStep3({
-    required String fingerprintData,
+  /// Step 3: thumb photo.
+  Future<bool> submitThumb({
+    required String hand,
+    required Uint8List jpg,
   }) async {
     if (!_ensureDraftToken()) return false;
     _setLoading(true);
-    final res = await _api.registerTechnicianStep3(
-      registrationToken: _registrationToken!,
-      fingerprintData: fingerprintData,
-    );
-    _setLoading(false);
-    if (res.success == true) return true;
-    _fail(res);
-    notifyListeners();
-    return false;
+    try {
+      await BiometricApi(_registrationToken!).submitThumb(
+        hand: hand,
+        deviceId: await StorageService.getOrCreateDeviceId(),
+        jpg: jpg,
+      );
+      return true;
+    } catch (e) {
+      _failBiometric(e);
+      return false;
+    } finally {
+      _setLoading(false);
+    }
   }
 
-  Future<bool> registerTechnicianStep4({
-    required String faceData,
+  /// Step 4a: random face challenge from the server. Null on failure.
+  Future<FaceChallenge?> requestFaceChallenge() async {
+    if (!_ensureDraftToken()) return null;
+    clearError();
+    try {
+      return await BiometricApi(_registrationToken!).faceChallenge();
+    } catch (e) {
+      _failBiometric(e);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// Step 4b: frames in challenge order, plus a straight selfie.
+  Future<bool> submitFaceEvidence({
+    required String challengeId,
+    required List<Uint8List> frames,
+    required Uint8List selfie,
   }) async {
     if (!_ensureDraftToken()) return false;
     _setLoading(true);
-    final res = await _api.registerTechnicianStep4(
-      registrationToken: _registrationToken!,
-      faceData: faceData,
-    );
-    _setLoading(false);
-    if (res.success == true) return true;
-    _fail(res);
-    notifyListeners();
-    return false;
+    try {
+      await BiometricApi(_registrationToken!).submitFace(
+        challengeId: challengeId,
+        frames: frames,
+        selfie: selfie,
+      );
+      return true;
+    } catch (e) {
+      _failBiometric(e);
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  void _failBiometric(Object e) {
+    if (e is BiometricException) {
+      _error = e.message;
+      _issue = e.statusCode == null ? AuthIssue.network : null;
+    } else {
+      debugPrint('biometric error: $e');
+      _error = null;
+      _issue = AuthIssue.submitFailed;
+    }
   }
 
   Future<bool> registerTechnicianStep5({
@@ -826,7 +869,8 @@ class AuthProvider extends ChangeNotifier {
     }
 
     _error = res.message;
-    _issue = res.statusCode == null ? AuthIssue.network : _issueForSubmit(res.message);
+    _issue =
+    res.statusCode == null ? AuthIssue.network : _issueForSubmit(res.message);
     _setLoading(false);
     return false;
   }

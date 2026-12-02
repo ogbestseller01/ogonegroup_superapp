@@ -17,6 +17,10 @@
   "soon": "Soon",
   "becomeFundi": "Become a Fundi",
 
+    "notifBlockedByOs": "Notifications are blocked in your phone settings. Allow them for this app, then try again.",
+    "languageEnglish": "English",
+    "languageSwahili": "Kiswahili",
+
   "profileSelectedService": "Selected",
   "profileClearSelection": "Remove selected service",
   "profileTapToSelectService": "Tap a service to select it for your request.",

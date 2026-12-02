@@ -54,6 +54,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get becomeFundi => 'Become a Fundi';
 
   @override
+  String get notifBlockedByOs => 'Notifications are blocked in your phone settings. Allow them for this app, then try again.';
+
+  @override
+  String get languageEnglish => 'English 🇬🇧';
+
+  @override
+  String get languageSwahili => 'Kiswahili 🇹🇿';
+
+  @override
   String get profileSelectedService => 'Selected';
 
   @override
@@ -162,12 +171,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get passwordsDoNotMatch => 'Passwords do not match';
-
-  @override
-  String get languageEnglish => 'English 🇬🇧';
-
-  @override
-  String get languageSwahili => 'Kiswahili 🇹🇿';
 
   @override
   String get themeLight => 'Light ☀️';

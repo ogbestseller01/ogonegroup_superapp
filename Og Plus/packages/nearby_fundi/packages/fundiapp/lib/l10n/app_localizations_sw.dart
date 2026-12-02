@@ -122,6 +122,36 @@ class AppLocalizationsSw extends AppLocalizations {
   String get regFaceManual => 'MWENYEWE';
 
   @override
+  String get notifBlockedByOs => 'Arifa zimezuiwa kwenye mipangilio ya simu yako. Ziruhusu kwa programu hii kisha jaribu tena.';
+
+  @override
+  String get regFingerprintReason => 'Gusa kitambuzi cha alama za vidole kuthibitisha ni wewe';
+
+  @override
+  String get regFingerprintUnavailable => 'Hakuna alama ya kidole iliyosajiliwa kwenye simu hii. Iongeze kwenye Mipangilio kisha ujaribu tena.';
+
+  @override
+  String get regFingerprintLocked => 'Majaribio mengi mno. Subiri kidogo kisha ujaribu tena.';
+
+  @override
+  String get regFingerprintDuplicateTitle => 'Tayari umesajiliwa';
+
+  @override
+  String get regFingerprintDuplicateBody => 'Akaunti ya fundi tayari imesajiliwa kwenye simu hii. Tafadhali ingia badala yake.';
+
+  @override
+  String get regFingerprintGoLogin => 'Nenda kuingia';
+
+  @override
+  String get loginFingerprintBtn => 'Ingia kwa alama ya kidole';
+
+  @override
+  String get loginFingerprintReason => 'Thibitisha ni wewe ili uingie';
+
+  @override
+  String get loginFingerprintFailed => 'Alama ya kidole haijatambuliwa. Jaribu tena au tumia nenosiri.';
+
+  @override
   String get payTypeLabel => 'Aina ya malipo';
 
   @override

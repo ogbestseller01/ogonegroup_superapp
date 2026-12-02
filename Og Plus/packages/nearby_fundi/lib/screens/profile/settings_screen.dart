@@ -17,6 +17,32 @@ import '../../l10n/app_localizations.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  /// Push notifications switch. The provider talks to FcmService, which
+  /// saves the choice and deletes/restores the FCM token.
+  Future<void> _onNotificationsChanged(
+      BuildContext context,
+      SettingsProvider settings,
+      bool value,
+      ) async {
+    // Read these BEFORE the await (no BuildContext use across async gaps).
+    final messenger = ScaffoldMessenger.of(context);
+    final blockedText = AppLocalizations.of(context)!.notifBlockedByOs;
+
+    final applied = await settings.updateNotificationStatus(value);
+
+    // Turning ON failed: the phone's OS settings block this app.
+    if (!applied && value) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(blockedText),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
@@ -90,7 +116,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   value: settings.notificationsEnabled,
                   activeColor: AppTheme.primary,
-                  onChanged: settings.updateNotificationStatus,
+                  onChanged: (value) =>
+                      _onNotificationsChanged(context, settings, value),
                 ),
 
                 const _CardDivider(),
@@ -111,8 +138,8 @@ class SettingsScreen extends StatelessWidget {
                   ),
                   subtitle: Text(
                     settings.locale == 'sw'
-                        ? 'Kiswahili'
-                        : 'English',
+                        ? l10n.languageSwahili
+                        : l10n.languageEnglish,
                     style: TextStyle(
                       fontSize: 12,
                       color: theme.hintColor,
@@ -125,18 +152,18 @@ class SettingsScreen extends StatelessWidget {
                       icon: const Icon(
                         Icons.keyboard_arrow_down_rounded,
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'en',
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              FlagIcon(
+                              const FlagIcon(
                                 emoji: '🇬🇧',
                                 height: 16,
                               ),
-                              SizedBox(width: 7),
-                              Text('English'),
+                              const SizedBox(width: 7),
+                              Text(l10n.languageEnglish),
                             ],
                           ),
                         ),
@@ -145,12 +172,12 @@ class SettingsScreen extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              FlagIcon(
+                              const FlagIcon(
                                 emoji: '🇹🇿',
                                 height: 16,
                               ),
-                              SizedBox(width: 7),
-                              Text('Kiswahili'),
+                              const SizedBox(width: 7),
+                              Text(l10n.languageSwahili),
                             ],
                           ),
                         ),
