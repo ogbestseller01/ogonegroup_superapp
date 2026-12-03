@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Notification;
-use App\Models\Subscription;
 use App\Models\User;
 use App\Notifications\FundiAccountApproved;
 use Illuminate\Support\Facades\Log;
@@ -18,10 +17,6 @@ use Throwable;
  * Call it AFTER the approval transaction has committed. Every channel is
  * wrapped in its own try/catch, so one failing channel never blocks the
  * others and never undoes the approval.
- *
- * NOTE: Subscription is now OPTIONAL. Approval no longer requires a trial
- * / subscription row to exist. Pass null (or omit) and the service will
- * simply notify without any trial wording.
  */
 class ApprovalNotificationService
 {
@@ -30,38 +25,29 @@ class ApprovalNotificationService
     }
 
     /**
-     * @param string|null $context 'approved' (approve endpoint) or 'verified' (verify endpoint).
-     * @param Subscription|null $subscription Optional. When null, no trial wording is sent.
+     * @param string $context 'approved' (approve endpoint) or 'verified' (verify endpoint).
      *
      * @return array{in_app: bool, sms: bool, email: bool}
      */
     public function notifyApproved(
         User $user,
-        ?Subscription $subscription = null,
         ?int $technicianId = null,
         string $context = 'approved'
     ): array {
-        $trialDays = $this->trialDays($subscription);   // 0 when null
-        $verified  = $context === 'verified';
+        $verified = $context === 'verified';
 
         $title = $verified ? 'Account Verified 🎉' : 'Account Approved 🎉';
         $type  = $verified ? 'technician_verified' : 'technician_approved';
 
-        // Only mention a trial when one actually exists.
         $verb = $verified ? 'verified' : 'approved';
-        $body = $trialDays > 0
-            ? "Your fundi account has been {$verb}! You now have a {$trialDays}-day free trial."
-            : "Your fundi account has been {$verb}! Open the app to start getting jobs.";
+        $body = "Your fundi account has been {$verb}! Open the app to start getting jobs.";
 
         $data = ['technician_id' => $technicianId];
-        if ($subscription && $subscription->expiry_date) {
-            $data['trial_expires'] = $subscription->expiry_date->toIso8601String();
-        }
 
         $result = [
             'in_app' => $this->sendInApp($user, $title, $body, $type, $data),
-            'sms'    => $this->sendSms($user, $trialDays),
-            'email'  => $this->sendEmail($user, $trialDays, $subscription),
+            'sms'    => $this->sendSms($user),
+            'email'  => $this->sendEmail($user),
         ];
 
         Log::info('Approval notifications dispatched', ['user_id' => $user->id] + $result);
@@ -104,10 +90,10 @@ class ApprovalNotificationService
         }
     }
 
-    protected function sendSms(User $user, int $trialDays): bool
+    protected function sendSms(User $user): bool
     {
         try {
-            $result = $this->sms->notifyFundiApproved($user, $trialDays);
+            $result = $this->sms->notifyFundiApproved($user);
             $ok     = (bool) ($result['success'] ?? false);
 
             if (!$ok) {
@@ -122,36 +108,18 @@ class ApprovalNotificationService
     }
 
     /** Email is optional at registration, so skip quietly when there is none. */
-    protected function sendEmail(User $user, int $trialDays, ?Subscription $subscription): bool
+    protected function sendEmail(User $user): bool
     {
         if (empty($user->email)) {
             return false;
         }
 
         try {
-            $user->notify(new FundiAccountApproved($trialDays, $subscription?->expiry_date));
+            $user->notify(new FundiAccountApproved());
             return true;
         } catch (Throwable $e) {
             Log::error('Approval email failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
             return false;
         }
-    }
-
-    // ──────────────────────────────────────────────
-    // HELPERS
-    // ──────────────────────────────────────────────
-
-    /** Trial length in whole days; 0 when no subscription / expiry exists. */
-    protected function trialDays(?Subscription $subscription): int
-    {
-        if (!$subscription || !$subscription->expiry_date) {
-            return 0;
-        }
-
-        $days = (int) now()->startOfDay()->diffInDays(
-            $subscription->expiry_date->copy()->startOfDay()
-        );
-
-        return max(0, $days);
     }
 }
