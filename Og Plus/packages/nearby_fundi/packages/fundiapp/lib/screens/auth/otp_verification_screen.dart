@@ -13,6 +13,10 @@ import '../../widgets/loading_overlay.dart';
 import '../../l10n/app_localizations.dart';
 import '../../services/storage_service.dart';
 
+/// Package name of this SDK (must match `name:` in pubspec.yaml).
+/// Needed so assets resolve when this code runs inside the super app.
+const String _kAssetPackage = 'fundiapp_sdk';
+
 class OtpVerificationScreen extends StatefulWidget {
   final String identifier;
   final String? email;
@@ -196,12 +200,85 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
+  // ─── UI Builders ───────────────────────────────────────────────────────────
+
+  Widget _buildLogo(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 88,
+      height: 88,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: theme.primaryColor.withOpacity(0.12),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+        border: Border.all(
+          color: theme.dividerColor.withOpacity(0.4),
+        ),
+      ),
+      child: Image.asset(
+        'assets/images/nearbyfundi-logov2.png',
+        package: _kAssetPackage, // <-- THE FIX
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => Icon(
+          Icons.handyman_rounded,
+          size: 48,
+          color: theme.colorScheme.primary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOtpFields(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: List.generate(
+        6,
+            (i) => SizedBox(
+          width: 46,
+          child: TextFormField(
+            controller: _otpControllers[i],
+            focusNode: _focusNodes[i],
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.number,
+            maxLength: 1,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+            decoration: InputDecoration(
+              counterText: '',
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              filled: true,
+              fillColor: theme.colorScheme.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onChanged: (val) {
+              if (val.isNotEmpty && i < 5) {
+                _focusNodes[i + 1].requestFocus();
+              } else if (val.isEmpty && i > 0) {
+                _focusNodes[i - 1].requestFocus();
+              }
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildResendSection(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    // Extract the resend button text to avoid Object type inference in nested ternary
     final String resendButtonText;
     if (_isResending) {
       resendButtonText = l10n.sending as String;
@@ -210,6 +287,39 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     } else {
       resendButtonText = l10n.resend;
     }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          _resendCountdown > 0
+              ? l10n.resendAvailableIn(_resendCountdown)
+              : l10n.didntReceiveCode,
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: _resendCountdown > 0 || _isResending ? null : _resendOtp,
+          child: Text(
+            resendButtonText,
+            style: TextStyle(
+              color: (_resendCountdown > 0 || _isResending)
+                  ? theme.hintColor
+                  : theme.colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─── Main Build ────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return Scaffold(
       body: Consumer<AuthProvider>(
@@ -221,29 +331,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               child: Column(
                 children: [
                   const SizedBox(height: 24),
-                  Container(
-                    width: 88,
-                    height: 88,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: [
-                        BoxShadow(
-                          color: theme.primaryColor.withOpacity(0.12),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                      border: Border.all(
-                        color: theme.dividerColor.withOpacity(0.4),
-                      ),
-                    ),
-                    child: Image.asset(
-                      'assets/images/nearbyfundi-logov2.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
+                  _buildLogo(context),
                   const SizedBox(height: 24),
                   Text(
                     l10n.verificationCode,
@@ -261,70 +349,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                     ),
                   ),
                   const SizedBox(height: 36),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: List.generate(
-                      6,
-                          (i) => SizedBox(
-                        width: 46,
-                        child: TextFormField(
-                          controller: _otpControllers[i],
-                          focusNode: _focusNodes[i],
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          maxLength: 1,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          decoration: InputDecoration(
-                            counterText: '',
-                            contentPadding:
-                            const EdgeInsets.symmetric(vertical: 14),
-                            filled: true,
-                            fillColor: theme.colorScheme.surface,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onChanged: (val) {
-                            if (val.isNotEmpty && i < 5) {
-                              _focusNodes[i + 1].requestFocus();
-                            } else if (val.isEmpty && i > 0) {
-                              _focusNodes[i - 1].requestFocus();
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
+                  _buildOtpFields(context),
                   const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _resendCountdown > 0
-                            ? l10n.resendAvailableIn(_resendCountdown)
-                            : l10n.didntReceiveCode,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: _resendCountdown > 0 || _isResending
-                            ? null
-                            : _resendOtp,
-                        child: Text(
-                          resendButtonText, // Use the extracted string variable
-                          style: TextStyle(
-                            color: (_resendCountdown > 0 || _isResending)
-                                ? theme.hintColor
-                                : theme.colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  _buildResendSection(context),
                   const SizedBox(height: 32),
                   CustomButton(
                     text: l10n.verifyOtp,
