@@ -1,17 +1,8 @@
 // lib/widgets/register_shell.dart
 //
 // Shared, theme-aware shell for the fundi registration flow.
-// Same visual language as LoginScreen: hero gradient, rounded card,
-// language + theme buttons, light/dark aware.
-//
-// Layout (fixed header, scrollable body, pinned footer):
-//   ┌─────────────────────────────┐
-//   │  Hero gradient (scrolls)    │
-//   │  Card content (scrolls)     │
-//   ├─────────────────────────────┤
-//   │  [ Continue ]  (PINNED)     │
-//   └─────────────────────────────┘
-
+// Hero gradient + green circle stepper + card + pinned footer.
+// No hardcoded text: everything comes from AppLocalizations.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,6 +17,7 @@ import 'loading_overlay.dart';
 
 const String _kAssetPackage = 'fundiapp_sdk';
 const Color _kFieldTint = Color(0xFFF1F5FB);
+const Color kRegGreen = Color(0xFF22C55E);
 
 // ============================================================
 //  PALETTE
@@ -117,8 +109,7 @@ InputDecoration regInputDecoration(
 
   OutlineInputBorder border(Color? c, [double w = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(14),
-    borderSide:
-    c == null ? BorderSide.none : BorderSide(color: c, width: w),
+    borderSide: c == null ? BorderSide.none : BorderSide(color: c, width: w),
   );
 
   return InputDecoration(
@@ -139,6 +130,148 @@ InputDecoration regInputDecoration(
 }
 
 // ============================================================
+//  GREEN CIRCLE STEPPER
+//  done = green circle + white tick, current = white ring + number,
+//  next = faint circle. Lines turn green as steps complete.
+// ============================================================
+class RegStepper extends StatelessWidget {
+  final int step; // 1-based current step
+  final int total;
+  const RegStepper({super.key, required this.step, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final names = [
+      l10n.stepperAccount,
+      l10n.stepperId,
+      l10n.stepperThumb,
+      l10n.stepperFace,
+      l10n.stepperKin,
+      l10n.stepperPayout,
+      l10n.stepperReview,
+    ];
+
+    return LayoutBuilder(builder: (context, c) {
+      final showLabels = total == names.length && c.maxWidth >= 340;
+      final colW = showLabels ? 46.0 : 30.0;
+      final items = <Widget>[];
+
+      for (var i = 0; i < total; i++) {
+        final n = i + 1;
+        items.add(_node(l10n, n, showLabels ? names[i] : null, colW));
+        if (i < total - 1) {
+          items.add(Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 13.5, left: 2, right: 2),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 350),
+                height: 3,
+                decoration: BoxDecoration(
+                  color: n < step ? kRegGreen : Colors.white.withOpacity(0.25),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ));
+        }
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: items);
+    });
+  }
+
+  Widget _node(AppLocalizations l10n, int n, String? label, double colW) {
+    final done = n < step;
+    final current = n == step;
+
+    return Semantics(
+      label: done
+          ? l10n.stepperDone(n)
+          : current
+          ? l10n.stepperCurrent(n)
+          : l10n.stepperUpcoming(n),
+      child: SizedBox(
+        width: colW,
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done
+                    ? kRegGreen
+                    : current
+                    ? Colors.white
+                    : Colors.white.withOpacity(0.14),
+                border: Border.all(
+                  color: done
+                      ? Colors.white
+                      : Colors.white.withOpacity(current ? 1 : 0.35),
+                  width: done ? 2 : 1.5,
+                ),
+                boxShadow: done
+                    ? [
+                  BoxShadow(
+                    color: kRegGreen.withOpacity(0.45),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  )
+                ]
+                    : current
+                    ? [
+                  BoxShadow(
+                    color: Colors.white.withOpacity(0.35),
+                    blurRadius: 10,
+                  )
+                ]
+                    : null,
+              ),
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  transitionBuilder: (w, a) =>
+                      ScaleTransition(scale: a, child: w),
+                  child: done
+                      ? const Icon(Icons.check_rounded,
+                      key: ValueKey('tick'), size: 18, color: Colors.white)
+                      : Text(
+                    '$n',
+                    key: ValueKey('n$n'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: current
+                          ? AppTheme.primary
+                          : Colors.white.withOpacity(0.7),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (label != null) ...[
+              const SizedBox(height: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                  color: Colors.white.withOpacity(current || done ? 1 : 0.65),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 //  SHELL
 // ============================================================
 class RegisterShell extends StatelessWidget {
@@ -153,12 +286,15 @@ class RegisterShell extends StatelessWidget {
   final String? nextLabel;
   final bool showNext;
 
-  /// Custom widget rendered under the primary button (used instead of / with next).
+  /// Custom widget rendered under the primary button.
   final Widget? bottom;
 
   final VoidCallback? onBack;
   final bool backEnabled;
   final bool isLoading;
+
+  /// Small chip next to "Step x of y", e.g. "2/3" for sub-screens.
+  final String? badge;
 
   const RegisterShell({
     super.key,
@@ -174,6 +310,7 @@ class RegisterShell extends StatelessWidget {
     this.onBack,
     this.backEnabled = true,
     this.isLoading = false,
+    this.badge,
   });
 
   @override
@@ -193,9 +330,6 @@ class RegisterShell extends StatelessWidget {
         isLoading: isLoading,
         child: Column(
           children: [
-            // ═══════════════════════════════════════════
-            //  SCROLLABLE REGION (hero + card content)
-            // ═══════════════════════════════════════════
             Expanded(
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
@@ -257,30 +391,43 @@ class RegisterShell extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 18),
-                              Text(
-                                l10n.regStepOf(step, total),
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.3,
-                                  color: Colors.white.withOpacity(0.8),
-                                ),
+                              const SizedBox(height: 16),
+                              Row(
+                                children: [
+                                  Text(
+                                    l10n.regStepOf(step, total),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.3,
+                                      color: Colors.white.withOpacity(0.85),
+                                    ),
+                                  ),
+                                  if (badge != null) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withOpacity(0.18),
+                                        borderRadius:
+                                        BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        badge!,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: (step / total).clamp(0.0, 1.0),
-                                  minHeight: 6,
-                                  backgroundColor:
-                                  Colors.white.withOpacity(0.2),
-                                  valueColor:
-                                  const AlwaysStoppedAnimation<Color>(
-                                      AppTheme.secondary),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
+                              const SizedBox(height: 12),
+                              RegStepper(step: step, total: total),
+                              const SizedBox(height: 20),
                               Text(
                                 title,
                                 style: TextStyle(
@@ -306,7 +453,7 @@ class RegisterShell extends StatelessWidget {
                       ),
                     ),
 
-                    // ── Card (content only — no button inside) ──
+                    // ── Card ──
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         isSmall ? 16 : 20,
@@ -346,9 +493,7 @@ class RegisterShell extends StatelessWidget {
               ),
             ),
 
-            // ═══════════════════════════════════════════
-            //  PINNED FOOTER (always visible)
-            // ═══════════════════════════════════════════
+            // ── Pinned footer ──
             if (showFooter)
               _PinnedFooter(
                 palette: p,
@@ -367,9 +512,6 @@ class RegisterShell extends StatelessWidget {
   }
 }
 
-// ============================================================
-//  PINNED FOOTER (private)
-// ============================================================
 class _PinnedFooter extends StatelessWidget {
   final RegPalette palette;
   final bool isSmall;
@@ -536,9 +678,8 @@ class _CountrySheetState extends State<_CountrySheet> {
                       style: TextStyle(
                         fontWeight:
                         sel ? FontWeight.w700 : FontWeight.w500,
-                        color: sel
-                            ? p.link
-                            : theme.colorScheme.onSurface,
+                        color:
+                        sel ? p.link : theme.colorScheme.onSurface,
                       ),
                     ),
                     trailing: Row(

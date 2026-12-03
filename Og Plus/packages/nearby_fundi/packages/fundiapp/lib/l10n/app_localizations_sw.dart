@@ -269,7 +269,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get payPasswordHint => 'Nenosiri';
 
   @override
-  String get locTitle => 'Badili eneo';
+  String get locTitle => 'Weka eneo lako';
 
   @override
   String get locCurrent => 'Eneo la sasa';
@@ -478,6 +478,129 @@ class AppLocalizationsSw extends AppLocalizations {
   String regOtpSentEmail(Object recipient) {
     return 'Tumetuma msimbo wa tarakimu 6 kwenye barua pepe yako $recipient';
   }
+
+  @override
+  String get stepperAccount => 'Akaunti';
+
+  @override
+  String get stepperId => 'ID';
+
+  @override
+  String get stepperThumb => 'Gumba';
+
+  @override
+  String get stepperFace => 'Uso';
+
+  @override
+  String get stepperKin => 'Ndugu';
+
+  @override
+  String get stepperPayout => 'Malipo';
+
+  @override
+  String get stepperReview => 'Kagua';
+
+  @override
+  String stepperDone(int n) {
+    return 'Hatua $n imekamilika';
+  }
+
+  @override
+  String stepperCurrent(int n) {
+    return 'Hatua $n ya sasa';
+  }
+
+  @override
+  String stepperUpcoming(int n) {
+    return 'Hatua $n';
+  }
+
+  @override
+  String get svcTitle => 'Huduma zangu';
+
+  @override
+  String get svcSubtitle => 'Utatoa huduma gani kama fundi?';
+
+  @override
+  String get svcYourAccount => 'Akaunti yako';
+
+  @override
+  String svcContinueCount(int count) {
+    return 'Endelea · $count';
+  }
+
+  @override
+  String get locSubtitle => 'Tunatumia hili kukuunganisha na wateja walio karibu. Chaguo-msingi ni ulipo sasa.';
+
+  @override
+  String get locRequired => 'Tafadhali weka eneo lako kwanza.';
+
+  @override
+  String get locPhoneMissing => 'Namba ya simu haipo. Tafadhali rudi hatua ya 1.';
+
+  @override
+  String get locSelectService => 'Chagua angalau huduma moja.';
+
+  @override
+  String locServicesSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Huduma $count zimechaguliwa',
+      one: 'Huduma 1 imechaguliwa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get thumbTitle => 'Picha ya dole gumba';
+
+  @override
+  String thumbSubtitle(String side) {
+    return 'Weka dole gumba la $side ndani ya duara, takribani sm 10 kutoka kwenye kamera.';
+  }
+
+  @override
+  String get thumbSideLeft => 'KUSHOTO';
+
+  @override
+  String get thumbSideRight => 'KULIA';
+
+  @override
+  String get thumbLeft => 'Gumba la kushoto';
+
+  @override
+  String get thumbRight => 'Gumba la kulia';
+
+  @override
+  String get thumbCapture => 'Piga picha';
+
+  @override
+  String get thumbRetake => 'Rudia';
+
+  @override
+  String get thumbConfirm => 'Thibitisha';
+
+  @override
+  String get thumbTooDark => 'Giza sana. Ongeza mwanga.';
+
+  @override
+  String get thumbTooBright => 'Mwanga mkali sana. Zima taa.';
+
+  @override
+  String get thumbBlurry => 'Picha haiko wazi. Tulia kisha jaribu tena.';
+
+  @override
+  String get thumbUnreadable => 'Imeshindwa kusoma picha.';
+
+  @override
+  String get thumbCameraFailed => 'Imeshindwa kufungua kamera. Ruhusu kamera kisha jaribu tena.';
+
+  @override
+  String get thumbCaptureFailed => 'Imeshindikana. Jaribu tena.';
+
+  @override
+  String get thumbSaveFailed => 'Imeshindwa kuhifadhi. Jaribu tena.';
 
   @override
   String get welcomeBack => 'Karibu Tena';
@@ -1493,9 +1616,6 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get homeNotificationFallback => 'Arifa';
-
-  @override
-  String get svcTitle => 'Huduma zangu';
 
   @override
   String get svcSearchHint => 'Tafuta huduma au aina';

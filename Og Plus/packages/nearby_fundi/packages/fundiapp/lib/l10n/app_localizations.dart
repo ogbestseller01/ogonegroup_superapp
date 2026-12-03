@@ -614,7 +614,7 @@ abstract class AppLocalizations {
   /// No description provided for @locTitle.
   ///
   /// In en, this message translates to:
-  /// **'Change location'**
+  /// **'Set your location'**
   String get locTitle;
 
   /// No description provided for @locCurrent.
@@ -1012,6 +1012,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'We sent a 6-digit verification code to your email {recipient}'**
   String regOtpSentEmail(Object recipient);
+
+  /// No description provided for @stepperAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get stepperAccount;
+
+  /// No description provided for @stepperId.
+  ///
+  /// In en, this message translates to:
+  /// **'ID'**
+  String get stepperId;
+
+  /// No description provided for @stepperThumb.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumb'**
+  String get stepperThumb;
+
+  /// No description provided for @stepperFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Face'**
+  String get stepperFace;
+
+  /// No description provided for @stepperKin.
+  ///
+  /// In en, this message translates to:
+  /// **'Kin'**
+  String get stepperKin;
+
+  /// No description provided for @stepperPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout'**
+  String get stepperPayout;
+
+  /// No description provided for @stepperReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get stepperReview;
+
+  /// No description provided for @stepperDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n} done'**
+  String stepperDone(int n);
+
+  /// No description provided for @stepperCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n} current'**
+  String stepperCurrent(int n);
+
+  /// No description provided for @stepperUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {n}'**
+  String stepperUpcoming(int n);
+
+  /// No description provided for @svcTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My services'**
+  String get svcTitle;
+
+  /// No description provided for @svcSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which services will you offer as a fundi?'**
+  String get svcSubtitle;
+
+  /// No description provided for @svcYourAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account'**
+  String get svcYourAccount;
+
+  /// No description provided for @svcContinueCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue · {count}'**
+  String svcContinueCount(int count);
+
+  /// No description provided for @locSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We use this to match you with nearby customers. Defaults to where you are now.'**
+  String get locSubtitle;
+
+  /// No description provided for @locRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please set your location first.'**
+  String get locRequired;
+
+  /// No description provided for @locPhoneMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone number is missing. Please go back to step 1.'**
+  String get locPhoneMissing;
+
+  /// No description provided for @locSelectService.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one service.'**
+  String get locSelectService;
+
+  /// No description provided for @locServicesSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 service selected} other{{count} services selected}}'**
+  String locServicesSelected(int count);
+
+  /// No description provided for @thumbTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumb capture'**
+  String get thumbTitle;
+
+  /// No description provided for @thumbSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Place your {side} thumb pad inside the oval, about 10 cm from the camera.'**
+  String thumbSubtitle(String side);
+
+  /// No description provided for @thumbSideLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'LEFT'**
+  String get thumbSideLeft;
+
+  /// No description provided for @thumbSideRight.
+  ///
+  /// In en, this message translates to:
+  /// **'RIGHT'**
+  String get thumbSideRight;
+
+  /// No description provided for @thumbLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left thumb'**
+  String get thumbLeft;
+
+  /// No description provided for @thumbRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right thumb'**
+  String get thumbRight;
+
+  /// No description provided for @thumbCapture.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture thumb'**
+  String get thumbCapture;
+
+  /// No description provided for @thumbRetake.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get thumbRetake;
+
+  /// No description provided for @thumbConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get thumbConfirm;
+
+  /// No description provided for @thumbTooDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Too dark. Add light.'**
+  String get thumbTooDark;
+
+  /// No description provided for @thumbTooBright.
+  ///
+  /// In en, this message translates to:
+  /// **'Too bright. Turn off the light.'**
+  String get thumbTooBright;
+
+  /// No description provided for @thumbBlurry.
+  ///
+  /// In en, this message translates to:
+  /// **'Blurry. Hold still and try again.'**
+  String get thumbBlurry;
+
+  /// No description provided for @thumbUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the photo.'**
+  String get thumbUnreadable;
+
+  /// No description provided for @thumbCameraFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the camera. Allow camera access and try again.'**
+  String get thumbCameraFailed;
+
+  /// No description provided for @thumbCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture failed. Try again.'**
+  String get thumbCaptureFailed;
+
+  /// No description provided for @thumbSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get thumbSaveFailed;
 
   /// No description provided for @welcomeBack.
   ///
@@ -2974,12 +3184,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notification'**
   String get homeNotificationFallback;
-
-  /// No description provided for @svcTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'My services'**
-  String get svcTitle;
 
   /// No description provided for @svcSearchHint.
   ///

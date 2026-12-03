@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/app_routes.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/service_provider.dart';
 import '../../../widgets/register_shell.dart';
 import '../../../widgets/service_selector.dart';
 
 class RegisterServicesScreen extends StatefulWidget {
-  /// Account data forwarded from step 1 (name / phone / email / photo / etc).
+  /// Account data forwarded from step 1.
   final Map<String, dynamic> args;
 
   const RegisterServicesScreen({super.key, required this.args});
@@ -23,23 +24,15 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
   @override
   void initState() {
     super.initState();
-    _restoreFromArgs();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
-  }
-
-  void _restoreFromArgs() {
     final ids = widget.args['service_ids'];
-    if (ids is List) {
-      _selected.addAll(ids.whereType<int>());
-    }
+    if (ids is List) _selected.addAll(ids.whereType<int>());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
   }
 
   Future<void> _loadServices() async {
     if (!mounted) return;
     final sp = context.read<ServiceProvider>();
-    if (sp.services.isEmpty) {
-      await sp.fetchServices();
-    }
+    if (sp.services.isEmpty) await sp.fetchServices();
   }
 
   bool get _isValid => _selected.isNotEmpty;
@@ -66,19 +59,22 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final sp = context.watch<ServiceProvider>();
     final p = RegPalette.of(context);
 
-    // Badge label: "Continue · 3" when services are selected
     final nextLabel = _selected.isEmpty
-        ? 'Continue'
-        : 'Continue · ${_selected.length}';
+        ? l10n.regContinue
+        : l10n.svcContinueCount(_selected.length);
+
+    final email = widget.args['email']?.toString() ?? '';
 
     return RegisterShell(
-      step: 2,
-      total: 8,
-      title: 'Choose your services',
-      subtitle: 'Which services will you offer as a fundi?',
+      step: 1,
+      total: 7,
+      badge: '2/3',
+      title: l10n.svcTitle,
+      subtitle: l10n.svcSubtitle,
       isLoading: sp.isLoading && sp.services.isEmpty,
       onNext: _isValid ? _next : null,
       nextLabel: nextLabel,
@@ -86,7 +82,6 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Account summary card
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -105,16 +100,16 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.args['name']?.toString() ?? 'Your account',
+                        widget.args['name']?.toString() ?? l10n.svcYourAccount,
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 14.5,
                           color: p.text,
                         ),
                       ),
-                      if ((widget.args['email']?.toString() ?? '').isNotEmpty)
+                      if (email.isNotEmpty)
                         Text(
-                          widget.args['email'].toString(),
+                          email,
                           style: TextStyle(fontSize: 12, color: p.muted),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -122,16 +117,12 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
                     ],
                   ),
                 ),
-                Icon(
-                  Icons.check_circle_rounded,
-                  size: 20,
-                  color: Colors.green.shade600,
-                ),
+                const Icon(Icons.check_circle_rounded,
+                    size: 20, color: kRegGreen),
               ],
             ),
           ),
           const SizedBox(height: 22),
-
           ServiceSelector(
             services: sp.services,
             selectedIds: _selected,
@@ -146,8 +137,6 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
             },
             onRetry: _loadServices,
           ),
-
-          // Bottom padding so the last chip isn't glued to the footer
           const SizedBox(height: 8),
         ],
       ),

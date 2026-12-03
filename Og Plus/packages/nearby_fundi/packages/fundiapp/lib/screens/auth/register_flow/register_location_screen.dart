@@ -26,13 +26,11 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
   String? _areaName;
   double? _latitude;
   double? _longitude;
-
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    // Restore previously selected location if the user is coming back here.
     _areaName = widget.args['area']?.toString();
     final lat = widget.args['latitude'];
     final lng = widget.args['longitude'];
@@ -47,8 +45,10 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
           _longitude != null;
 
   Future<void> _next() async {
+    final l10n = AppLocalizations.of(context)!;
+
     if (!_isValid) {
-      setState(() => _error = 'Please set your location first.');
+      setState(() => _error = l10n.locRequired);
       return;
     }
 
@@ -58,16 +58,15 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
         (args['phone_full'] ?? args['phone'])?.toString() ?? '';
 
     if (fullPhone.isEmpty) {
-      setState(() => _error = 'Phone number is missing. Please go back to step 1.');
+      setState(() => _error = l10n.locPhoneMissing);
       return;
     }
 
     final serviceIds =
-        (args['service_ids'] as List?)?.whereType<int>().toList() ??
-            <int>[];
+        (args['service_ids'] as List?)?.whereType<int>().toList() ?? <int>[];
 
     if (serviceIds.isEmpty) {
-      setState(() => _error = 'Select at least one service.');
+      setState(() => _error = l10n.locSelectService);
       return;
     }
 
@@ -78,13 +77,11 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
     auth.clearError();
     setState(() => _error = null);
 
-    // FCM token (non-blocking — API still works if this fails)
     String? fcmToken;
     try {
       fcmToken = await FcmService.getToken();
-      debugPrint('🔔 Step 1 FCM: ${fcmToken != null ? "acquired" : "null"}');
     } catch (e) {
-      debugPrint('⚠️ FCM unavailable: $e');
+      debugPrint('FCM unavailable: $e');
     }
     if (!mounted) return;
 
@@ -109,9 +106,7 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
     if (!mounted) return;
 
     if (id == null) {
-      final msg = auth.errorMessage ??
-          AppLocalizations.of(context)!.regSubmitFailed;
-      setState(() => _error = msg);
+      setState(() => _error = auth.errorMessage ?? l10n.regSubmitFailed);
       return;
     }
 
@@ -119,7 +114,7 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
       context,
       AppRoutes.otp,
       arguments: {
-        'identifier': fullPhone, // draft OTP is stored against the phone
+        'identifier': fullPhone,
         'email': email,
         'phone': fullPhone,
         'technicianId': id,
@@ -143,25 +138,45 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final auth = context.watch<AuthProvider>();
     final p = RegPalette.of(context);
     final busy = auth.isLoading;
+    final serviceCount = (widget.args['service_ids'] as List?)?.length ?? 0;
+
+    Widget summaryRow(IconData icon, String text, {bool bold = false}) => Row(
+      children: [
+        Icon(icon, size: 18, color: p.link),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+              fontSize: bold ? 14 : 13,
+              color: p.text,
+            ),
+          ),
+        ),
+        const Icon(Icons.check_circle_rounded,
+            size: 18, color: kRegGreen),
+      ],
+    );
 
     return RegisterShell(
-      step: 3,
-      total: 8,
-      title: 'Set your location',
-      subtitle:
-      'We use this to match you with nearby customers. Defaults to where you are now.',
+      step: 1,
+      total: 7,
+      badge: '3/3',
+      title: l10n.locTitle,
+      subtitle: l10n.locSubtitle,
       isLoading: busy,
       onNext: (_isValid && !busy) ? _next : null,
-      nextLabel: 'Continue',
+      nextLabel: l10n.regContinue,
       onBack: busy ? null : _back,
       backEnabled: !busy,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Summary card
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -171,47 +186,21 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
                   color: Theme.of(context).dividerColor.withOpacity(0.3)),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.person_outline_rounded,
-                        size: 18, color: p.link),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        widget.args['name']?.toString() ?? 'Account',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            color: p.text),
-                      ),
-                    ),
-                    Icon(Icons.check_circle_rounded,
-                        size: 18, color: Colors.green.shade600),
-                  ],
+                summaryRow(
+                  Icons.person_outline_rounded,
+                  widget.args['name']?.toString() ?? l10n.svcYourAccount,
+                  bold: true,
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Icon(Icons.work_outline_rounded,
-                        size: 18, color: p.link),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${(widget.args['service_ids'] as List?)?.length ?? 0} service(s) selected',
-                        style: TextStyle(fontSize: 13, color: p.text),
-                      ),
-                    ),
-                    Icon(Icons.check_circle_rounded,
-                        size: 18, color: Colors.green.shade600),
-                  ],
+                summaryRow(
+                  Icons.work_outline_rounded,
+                  l10n.locServicesSelected(serviceCount),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 22),
-
           LocationPickerField(
             areaName: _areaName,
             latitude: _latitude,
@@ -227,14 +216,12 @@ class _RegisterLocationScreenState extends State<RegisterLocationScreen> {
               });
             },
           ),
-
           if (_error != null) ...[
             const SizedBox(height: 12),
             Text(
               _error!,
               style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                  fontSize: 13),
+                  color: Theme.of(context).colorScheme.error, fontSize: 13),
             ),
           ],
         ],

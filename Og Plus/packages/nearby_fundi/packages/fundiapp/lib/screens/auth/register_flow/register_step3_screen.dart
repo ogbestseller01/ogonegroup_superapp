@@ -12,6 +12,7 @@ import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 
 import '../../../config/app_routes.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../widgets/register_shell.dart';
 
@@ -20,16 +21,18 @@ const double _minSharpness = 60;
 const double _minLight = 60;
 const double _maxLight = 215;
 
+enum _ThumbProblem { dark, bright, blurry, unreadable }
+
 class _Processed {
   final Uint8List? jpg;
-  final String? problem; // 'dark' | 'bright' | 'blurry' | 'unreadable'
+  final _ThumbProblem? problem;
   const _Processed({this.jpg, this.problem});
 }
 
 /// Runs in a background isolate: crop the guide area and check quality.
 _Processed _processThumb(Uint8List bytes) {
   final decoded = img.decodeImage(bytes);
-  if (decoded == null) return const _Processed(problem: 'unreadable');
+  if (decoded == null) return const _Processed(problem: _ThumbProblem.unreadable);
   final full = img.bakeOrientation(decoded);
 
   final w = (full.width * 0.6).round();
@@ -49,8 +52,8 @@ _Processed _processThumb(Uint8List bytes) {
     }
   }
   light /= g.length;
-  if (light < _minLight) return const _Processed(problem: 'dark');
-  if (light > _maxLight) return const _Processed(problem: 'bright');
+  if (light < _minLight) return const _Processed(problem: _ThumbProblem.dark);
+  if (light > _maxLight) return const _Processed(problem: _ThumbProblem.bright);
 
   var sum = 0.0, sq = 0.0, n = 0;
   for (var y = 1; y < gh - 1; y++) {
@@ -64,7 +67,7 @@ _Processed _processThumb(Uint8List bytes) {
   }
   final mean = sum / n;
   if (sq / n - mean * mean < _minSharpness) {
-    return const _Processed(problem: 'blurry');
+    return const _Processed(problem: _ThumbProblem.blurry);
   }
 
   return _Processed(jpg: img.encodeJpg(out, quality: 90));
@@ -88,8 +91,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
   Uint8List? _photo;
   String? _error;
 
-  String _t(String en, String sw) =>
-      Localizations.localeOf(context).languageCode == 'sw' ? sw : en;
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   @override
   void initState() {
@@ -139,11 +141,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
       }
       setState(() => _camera = c);
     } catch (e) {
-      if (mounted) {
-        setState(() => _error = _t(
-            'Could not open the camera. Allow camera access and try again.',
-            'Imeshindwa kufungua kamera. Ruhusu kamera kisha jaribu tena.'));
-      }
+      if (mounted) setState(() => _error = _l10n.thumbCameraFailed);
     } finally {
       _opening = false;
     }
@@ -156,13 +154,11 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
     } catch (_) {}
   }
 
-  String _problemText(String problem) => switch (problem) {
-    'dark' => _t('Too dark. Add light.', 'Giza sana. Ongeza mwanga.'),
-    'bright' => _t('Too bright. Turn off the light.',
-        'Mwanga mkali sana. Zima taa.'),
-    'blurry' => _t('Blurry. Hold still and try again.',
-        'Picha haiko wazi. Tulia kisha jaribu tena.'),
-    _ => _t('Could not read the photo.', 'Imeshindwa kusoma picha.'),
+  String _problemText(_ThumbProblem problem) => switch (problem) {
+    _ThumbProblem.dark => _l10n.thumbTooDark,
+    _ThumbProblem.bright => _l10n.thumbTooBright,
+    _ThumbProblem.blurry => _l10n.thumbBlurry,
+    _ThumbProblem.unreadable => _l10n.thumbUnreadable,
   };
 
   Future<void> _capture() async {
@@ -185,10 +181,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
         if (result.problem != null) _error = _problemText(result.problem!);
       });
     } catch (_) {
-      if (mounted) {
-        setState(() => _error =
-            _t('Capture failed. Try again.', 'Imeshindikana. Jaribu tena.'));
-      }
+      if (mounted) setState(() => _error = _l10n.thumbCaptureFailed);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -217,38 +210,33 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
     }
     setState(() {
       _busy = false;
-      _error = auth.errorMessage ??
-          _t('Could not save. Try again.', 'Imeshindwa kuhifadhi. Jaribu tena.');
+      _error = auth.errorMessage ?? _l10n.thumbSaveFailed;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = _l10n;
     final p = RegPalette.of(context);
-    final side = _hand == 'left' ? _t('LEFT', 'KUSHOTO') : _t('RIGHT', 'KULIA');
+    final side =
+    _hand == 'left' ? l10n.thumbSideLeft : l10n.thumbSideRight;
 
     return RegisterShell(
       step: 3,
       total: 7,
-      title: _t('Thumb capture', 'Picha ya dole gumba'),
-      subtitle: _t(
-          'Place your $side thumb pad inside the oval, about 10 cm from the camera.',
-          'Weka dole gumba la $side ndani ya duara, takribani sm 10 kutoka kwenye kamera.'),
+      title: l10n.thumbTitle,
+      subtitle: l10n.thumbSubtitle(side),
       showNext: false,
       backEnabled: !_busy,
       isLoading: _busy,
-      bottom: _footer(),
+      bottom: _footer(l10n),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SegmentedButton<String>(
             segments: [
-              ButtonSegment(
-                  value: 'left',
-                  label: Text(_t('Left thumb', 'Gumba la kushoto'))),
-              ButtonSegment(
-                  value: 'right',
-                  label: Text(_t('Right thumb', 'Gumba la kulia'))),
+              ButtonSegment(value: 'left', label: Text(l10n.thumbLeft)),
+              ButtonSegment(value: 'right', label: Text(l10n.thumbRight)),
             ],
             selected: {_hand},
             onSelectionChanged: _busy
@@ -320,7 +308,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
     );
   }
 
-  Widget _footer() {
+  Widget _footer(AppLocalizations l10n) {
     if (_photo == null) {
       return FilledButton.icon(
         onPressed: _busy || _camera == null
@@ -328,7 +316,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
             : _capture,
         style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
         icon: const Icon(Icons.camera_alt_rounded),
-        label: Text(_t('Capture thumb', 'Piga picha')),
+        label: Text(l10n.thumbCapture),
       );
     }
     return Row(
@@ -336,9 +324,9 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
         Expanded(
           child: OutlinedButton(
             onPressed: _busy ? null : () => setState(() => _photo = null),
-            style:
-            OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: Text(_t('Retake', 'Rudia')),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52)),
+            child: Text(l10n.thumbRetake),
           ),
         ),
         const SizedBox(width: 12),
@@ -347,7 +335,7 @@ class _RegisterStep3ScreenState extends State<RegisterStep3Screen>
             onPressed: _busy ? null : _submit,
             style:
             FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: Text(_t('Confirm', 'Thibitisha')),
+            child: Text(l10n.thumbConfirm),
           ),
         ),
       ],

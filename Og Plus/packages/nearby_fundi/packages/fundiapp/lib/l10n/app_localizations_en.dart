@@ -269,7 +269,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payPasswordHint => 'Password';
 
   @override
-  String get locTitle => 'Change location';
+  String get locTitle => 'Set your location';
 
   @override
   String get locCurrent => 'Current location';
@@ -478,6 +478,129 @@ class AppLocalizationsEn extends AppLocalizations {
   String regOtpSentEmail(Object recipient) {
     return 'We sent a 6-digit verification code to your email $recipient';
   }
+
+  @override
+  String get stepperAccount => 'Account';
+
+  @override
+  String get stepperId => 'ID';
+
+  @override
+  String get stepperThumb => 'Thumb';
+
+  @override
+  String get stepperFace => 'Face';
+
+  @override
+  String get stepperKin => 'Kin';
+
+  @override
+  String get stepperPayout => 'Payout';
+
+  @override
+  String get stepperReview => 'Review';
+
+  @override
+  String stepperDone(int n) {
+    return 'Step $n done';
+  }
+
+  @override
+  String stepperCurrent(int n) {
+    return 'Step $n current';
+  }
+
+  @override
+  String stepperUpcoming(int n) {
+    return 'Step $n';
+  }
+
+  @override
+  String get svcTitle => 'My services';
+
+  @override
+  String get svcSubtitle => 'Which services will you offer as a fundi?';
+
+  @override
+  String get svcYourAccount => 'Your account';
+
+  @override
+  String svcContinueCount(int count) {
+    return 'Continue · $count';
+  }
+
+  @override
+  String get locSubtitle => 'We use this to match you with nearby customers. Defaults to where you are now.';
+
+  @override
+  String get locRequired => 'Please set your location first.';
+
+  @override
+  String get locPhoneMissing => 'Phone number is missing. Please go back to step 1.';
+
+  @override
+  String get locSelectService => 'Select at least one service.';
+
+  @override
+  String locServicesSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count services selected',
+      one: '1 service selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get thumbTitle => 'Thumb capture';
+
+  @override
+  String thumbSubtitle(String side) {
+    return 'Place your $side thumb pad inside the oval, about 10 cm from the camera.';
+  }
+
+  @override
+  String get thumbSideLeft => 'LEFT';
+
+  @override
+  String get thumbSideRight => 'RIGHT';
+
+  @override
+  String get thumbLeft => 'Left thumb';
+
+  @override
+  String get thumbRight => 'Right thumb';
+
+  @override
+  String get thumbCapture => 'Capture thumb';
+
+  @override
+  String get thumbRetake => 'Retake';
+
+  @override
+  String get thumbConfirm => 'Confirm';
+
+  @override
+  String get thumbTooDark => 'Too dark. Add light.';
+
+  @override
+  String get thumbTooBright => 'Too bright. Turn off the light.';
+
+  @override
+  String get thumbBlurry => 'Blurry. Hold still and try again.';
+
+  @override
+  String get thumbUnreadable => 'Could not read the photo.';
+
+  @override
+  String get thumbCameraFailed => 'Could not open the camera. Allow camera access and try again.';
+
+  @override
+  String get thumbCaptureFailed => 'Capture failed. Try again.';
+
+  @override
+  String get thumbSaveFailed => 'Could not save. Try again.';
 
   @override
   String get welcomeBack => 'Welcome Back';
@@ -1493,9 +1616,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeNotificationFallback => 'Notification';
-
-  @override
-  String get svcTitle => 'My services';
 
   @override
   String get svcSearchHint => 'Search services or categories';
