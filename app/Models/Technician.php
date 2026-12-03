@@ -44,6 +44,7 @@ class Technician extends Model
         // Registration
         'registration_step',
         'registration_completed',
+        'registration_email_sent_at',
 
         // Biometrics
         'fingerprint_enrolled',
@@ -109,6 +110,8 @@ class Technician extends Model
             'location_updated_at'     => 'datetime',
             'fingerprint_captured_at' => 'datetime',
             'face_captured_at'        => 'datetime',
+
+            'registration_email_sent_at' => 'datetime', 
         ];
     }
 

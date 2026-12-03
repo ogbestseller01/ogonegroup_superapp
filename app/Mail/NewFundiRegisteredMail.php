@@ -31,6 +31,11 @@ class NewFundiRegisteredMail extends Mailable
         $fundiName = $user->name ?? 'Unknown';
         $area      = $this->technician->area ?: 'Not specified';
 
+        // Format the registration timestamp in East Africa Time
+        $registeredAt = $this->technician->created_at
+            ? $this->technician->created_at->copy()->timezone('Africa/Dar_es_Salaam')
+            : now()->timezone('Africa/Dar_es_Salaam');
+
         return $this->subject("New fundi registered: {$fundiName} ({$area})")
                     ->view('emails.new_fundi_registered')
                     ->with([
@@ -39,7 +44,7 @@ class NewFundiRegisteredMail extends Mailable
                         'fundiEmail'   => $user->email ?? null,
                         'area'         => $area,
                         'services'     => $services,
-                        'registeredAt' => $this->technician->created_at ?? now(),
+                        'registeredAt' => $registeredAt,
                     ]);
     }
 }

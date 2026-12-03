@@ -76,7 +76,7 @@
                             @endif
                             <tr>
                                 <td style="padding:16px 18px;">
-                                    <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px;">Registered</div>
+                                    <div style="font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.4px;">Registered (EAT)</div>
                                     <div style="font-size:15px;margin-top:2px;">{{ $registeredAt->format('d M Y, H:i') }}</div>
                                 </td>
                             </tr>
