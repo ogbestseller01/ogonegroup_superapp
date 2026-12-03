@@ -17,18 +17,9 @@ class SocialAuthController extends BaseApiController
 {
     use Auditable;
 
-    // ════════════════════════════════════════════════════════════════
-    //  PUBLIC ENDPOINTS
-    // ════════════════════════════════════════════════════════════════
-
     /**
-     * POST /api/v1/auth/google
+     * POST /v1/auth/google
      * Body: { id_token: string, fcm_token?: string }
-     *
-     * Rate limiting lives on the route (`->middleware('throttle:20,1')`).
-     * We do NOT touch RateLimiter directly here — a manual call outside the
-     * try/catch would surface a cache-backend hiccup as a 500 before we
-     * could return the expected 401 for an invalid token.
      */
     public function google(Request $request, SocialTokenVerifier $verifier): JsonResponse
     {
@@ -40,11 +31,8 @@ class SocialAuthController extends BaseApiController
         try {
             $info = $verifier->google($request->id_token);
         } catch (\Throwable $e) {
-            // safeLog() never throws — a broken log channel must not
-            // convert this legitimate 401 into an uncaught 500.
             $this->safeLog('warning', 'Google token rejected', [
                 'error' => $e->getMessage(),
-                'class' => get_class($e),
                 'ip'    => $request->ip(),
             ]);
             return $this->unauthorized('Invalid Google token.');
@@ -52,21 +40,18 @@ class SocialAuthController extends BaseApiController
 
         return $this->loginOrRegister(
             $request,
-            'google_id',
-            $info['sub'],
-            $info['email'],
-            $info['email_verified'],
-            $info['name'] ?? 'Google User',
-            'google'
+            providerColumn: 'google_id',
+            providerId:     $info['sub'],
+            email:          $info['email'] ?? null,
+            emailVerified:  (bool) ($info['email_verified'] ?? false),
+            name:           $info['name'] ?? 'Google User',
+            provider:       'google'
         );
     }
 
     /**
-     * POST /api/v1/auth/apple
+     * POST /v1/auth/apple
      * Body: { identity_token: string, nonce?: string, name?: string, fcm_token?: string }
-     *
-     * Apple only returns name + email on the FIRST authorization, so the app
-     * forwards `name`; email is read from the verified token.
      */
     public function apple(Request $request, SocialTokenVerifier $verifier): JsonResponse
     {
@@ -82,30 +67,31 @@ class SocialAuthController extends BaseApiController
         } catch (\Throwable $e) {
             $this->safeLog('warning', 'Apple token rejected', [
                 'error' => $e->getMessage(),
-                'class' => get_class($e),
                 'ip'    => $request->ip(),
             ]);
             return $this->unauthorized('Invalid Apple token.');
         }
 
+        $name = trim((string) $request->input('name'));
+        if ($name === '') {
+            $name = $info['name'] ?? 'Apple User';
+        }
+
         return $this->loginOrRegister(
             $request,
-            'apple_id',
-            $info['sub'],
-            $info['email'],
-            $info['email_verified'],
-            trim((string) $request->input('name')) ?: 'Apple User',
-            'apple'
+            providerColumn: 'apple_id',
+            providerId:     $info['sub'],
+            email:          $info['email'] ?? null,
+            emailVerified:  (bool) ($info['email_verified'] ?? false),
+            name:           $name,
+            provider:       'apple'
         );
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  PRIVATE HELPERS
-    // ════════════════════════════════════════════════════════════════
+    // ─────────────────────────────────────────────────────────────
+    // Shared pipeline
+    // ─────────────────────────────────────────────────────────────
 
-    /**
-     * Shared login / registration pipeline for both providers.
-     */
     private function loginOrRegister(
         Request $request,
         string $providerColumn,
@@ -118,10 +104,12 @@ class SocialAuthController extends BaseApiController
         try {
             DB::beginTransaction();
 
-            // 1) Provider ID is the stable identity (Apple email can change / be hidden)
+            $isNew = false;
+
+            // 1) Prefer stable provider ID
             $user = User::where($providerColumn, $providerId)->first();
 
-            // 2) Link to an existing account by email, only when the provider verified it
+            // 2) Link existing account by verified email
             if (!$user && $email && $emailVerified) {
                 $user = User::where('email', $email)->first();
                 if ($user) {
@@ -129,21 +117,24 @@ class SocialAuthController extends BaseApiController
                 }
             }
 
-            // 3) Brand-new customer
+            // 3) Create new customer
             if (!$user) {
+                $isNew = true;
+
                 $user = new User();
                 $user->forceFill([
                     'name'              => $name,
                     'email'             => $email,
                     $providerColumn     => $providerId,
                     'password'          => Hash::make(Str::random(40)),
-                    'email_verified_at' => $email && $emailVerified ? now() : null,
+                    'email_verified_at' => ($email && $emailVerified) ? now() : null,
                     'status'            => 'active',
                     'is_active'         => true,
                     'locale'            => 'en',
                 ])->save();
 
                 $user->assignRole('CUSTOMER');
+
                 $this->logAudit(
                     "register_{$provider}",
                     'auth',
@@ -152,56 +143,60 @@ class SocialAuthController extends BaseApiController
                 );
             }
 
-            // Technicians must pass admin approval — never auto-activate them here
+            // Fundi must stay pending until admin approval
             if ($user->hasRole('FUNDI')) {
                 DB::commit();
                 if (!$user->is_active || $user->status !== 'active') {
                     return $this->forbidden('Your technician account requires admin approval.');
                 }
             } else {
+                // Block suspended accounts
+                if (in_array($user->status, ['suspended', 'deactivated', 'banned'], true)) {
+                    DB::commit();
+                    return $this->forbidden('Account is not active.');
+                }
+
+                // Activate pending customers
                 if (!$user->is_active || $user->status !== 'active') {
-                    // suspended / deactivated by admin must stay blocked
-                    if (in_array($user->status, ['suspended', 'deactivated', 'banned'], true)) {
-                        DB::commit();
-                        return $this->forbidden('Account is not active.');
-                    }
                     $user->forceFill(['status' => 'active', 'is_active' => true])->save();
                 }
+
                 if (!$user->email_verified_at && $email && $emailVerified) {
                     $user->forceFill(['email_verified_at' => now()])->save();
                 }
+
                 DB::commit();
             }
 
-            $token = $user->createToken('auth_token')->plainTextToken;
+            // Issue token + session
+            $token = $user->createToken('auth_token', ['*'], now()->addDays(30))->plainTextToken;
             $this->createSession($user, $request, $token);
 
             $user->forceFill([
                 'last_login_at' => now(),
                 'last_login_ip' => $request->ip(),
             ]);
+
             if ($request->filled('fcm_token')) {
                 $user->fcm_device_token = $request->fcm_token;
             }
+
             $user->save();
 
             $this->logAudit("login_{$provider}", 'auth', $user->id, "Logged in via {$provider}");
 
             return $this->successResponse([
-                'user'  => $user->only(['id', 'name', 'email', 'phone', 'locale', 'fcm_device_token']),
-                'roles' => $user->getRoleNames(),
-                'token' => $token,
+                'user'        => $user->only(['id', 'name', 'email', 'phone', 'locale', 'fcm_device_token']),
+                'roles'       => $user->getRoleNames(),
+                'token'       => $token,
+                'is_new_user' => $isNew,
             ], ucfirst($provider) . ' login successful.');
 
         } catch (\Throwable $e) {
             DB::rollBack();
 
-            // safeLog() is CRITICAL here — the original called Log::error()
-            // inside the catch block, so a broken log channel would itself
-            // throw and escape as an uncaught 500 with no response body.
             $this->safeLog('error', "{$provider} login failed", [
                 'error' => $e->getMessage(),
-                'class' => get_class($e),
                 'ip'    => $request->ip(),
             ]);
 
@@ -209,9 +204,6 @@ class SocialAuthController extends BaseApiController
         }
     }
 
-    /**
-     * Persist a UserSession row for the given Sanctum plain-text token.
-     */
     private function createSession(User $user, Request $request, string $token): void
     {
         $tokenId = explode('|', $token)[0] ?? null;
@@ -233,20 +225,12 @@ class SocialAuthController extends BaseApiController
         ]);
     }
 
-    /**
-     * Log without ever throwing.
-     *
-     * A broken log channel (full disk, bad permissions, misconfigured driver)
-     * must never turn a legitimate auth failure into an uncaught 500. This is
-     * the single most common reason a "fake token" test produces 500 instead
-     * of the expected 401.
-     */
     protected function safeLog(string $level, string $message, array $context = []): void
     {
         try {
             Log::{$level}($message, $context);
         } catch (\Throwable $ignored) {
-            // swallow — logging must not break the response
+            // never let logging break the response
         }
     }
 }
