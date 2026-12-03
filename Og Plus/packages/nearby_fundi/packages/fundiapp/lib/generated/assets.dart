@@ -55,6 +55,9 @@ class $AssetsImagesGen {
   final AssetGenImage nearbyfundiLogov1 = const AssetGenImage(
     'assets/images/nearbyfundi-logov1.png',
   );
+  final AssetGenImage nearbyfundiLogov2 = const AssetGenImage(
+    'assets/images/nearbyfundi-logov2.png',
+  );
   final AssetGenImage tzflug = const AssetGenImage('assets/images/tzflug.png');
 }
 
