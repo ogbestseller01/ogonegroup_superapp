@@ -21,14 +21,8 @@ enum GoogleLoginOutcome { success, cancelled, failed }
 class RegisterResult {
   final bool success;
   final String message;
-
-  /// true when the backend managed to deliver the OTP (SMS or email).
   final bool otpSent;
-
-  /// 'sms' | 'email' | 'none'
   final String? channel;
-
-  /// The phone / email the code was sent to.
   final String? sentTo;
 
   const RegisterResult({
@@ -44,8 +38,6 @@ class AuthProvider extends ChangeNotifier {
   final ApiService _api = ApiService();
   final GlobalKey<NavigatorState>? _navigatorKey;
 
-  /// SharedPreferences key prefixes that belong to ONE user and must be
-  /// wiped on logout / account switch. Add new per-user keys here.
   static const List<String> _userScopedPrefPrefixes = [
     'location_search_history',
     'picker_history__',
@@ -59,12 +51,8 @@ class AuthProvider extends ChangeNotifier {
   String? _error;
   bool _lastGoogleWasNew = false;
 
-  /// Saved account for the one-tap "Continue as [User]" button.
   RememberedAccount? _remembered;
   bool _rememberedLoaded = false;
-
-  /// Bumps on every logout / expiry / user switch. Per-user providers and
-  /// async work compare against it to avoid cross-session leaks.
   int _sessionEpoch = 0;
 
   User? get user => _user;
@@ -74,22 +62,15 @@ class AuthProvider extends ChangeNotifier {
   String? get errorMessage => _error;
   bool get lastGoogleWasNew => _lastGoogleWasNew;
   int get sessionEpoch => _sessionEpoch;
-
-  /// Non-null when a one-tap login is available.
   RememberedAccount? get remembered => _remembered;
   bool get rememberedLoaded => _rememberedLoaded;
 
   AuthProvider({GlobalKey<NavigatorState>? navigatorKey})
       : _navigatorKey = navigatorKey {
-    // Any ApiService (not just ours) reports an expired LIVE session here.
     ApiService.onGlobalSessionExpired = () => _endSession(redirect: true);
     _api.onSessionExpired = () => _endSession(redirect: true);
     _loadStoredSession();
     unawaited(_loadRemembered());
-  }
-
-  void _googleDbg(String msg) {
-    debugPrint('[GOOGLE_DBG][AuthProvider] $msg');
   }
 
   void clearError() {
@@ -98,8 +79,6 @@ class AuthProvider extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// FCM token that can NEVER hang or throw. A stuck push-token request must
-  /// not freeze registration / OTP verification / login.
   Future<String?> _fcmTokenSafe() async {
     try {
       return await FcmService.getToken().timeout(const Duration(seconds: 3));
@@ -108,7 +87,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ─── Register (customer) ─────────────────────────────────────
+  // ─── Register ────────────────────────────────────────────────
   Future<RegisterResult> register(
       String name,
       String email,
@@ -164,14 +143,12 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ─── Password login ──────────────────────────────────────────
-  /// [rememberMe] = true asks the server for a long-lived remember token
-  /// (30 days) that is stored securely for one-tap login.
   Future<bool> login(String identifier, String password,
       {bool rememberMe = false}) async {
     _setLoading(true);
     try {
-      final res =
-      await _api.login(identifier.trim(), password, rememberMe: rememberMe);
+      final res = await _api.login(identifier.trim(), password,
+          rememberMe: rememberMe);
       if (res.success && res.data != null) {
         final map = Map<String, dynamic>.from(res.data as Map);
         await _saveSession(map);
@@ -195,9 +172,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ─── One-tap login ("Continue as [User]") ────────────────────
-  /// Exchanges the saved remember token for a fresh session token. The server
-  /// rotates the remember token, and the new one is stored here.
+  // ─── One-tap login ───────────────────────────────────────────
   Future<bool> quickLogin() async {
     if (_remembered == null) return false;
 
@@ -226,8 +201,6 @@ class AuthProvider extends ChangeNotifier {
         return true;
       }
 
-      // 401 = token expired / revoked / password changed -> forget it.
-      // Other errors (locked, inactive, offline) keep the saved account.
       if (res.statusCode == 401) {
         await _clearRemembered();
       }
@@ -242,7 +215,6 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// "Use another account": removes the saved login (server + device).
   Future<void> forgetRemembered() async {
     final token = await StorageService.getRememberToken();
     await _clearRemembered();
@@ -251,131 +223,44 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ─── Google login (with detailed logs) ───────────────────────
+  // ─── Google login ────────────────────────────────────────────
   Future<GoogleLoginOutcome> signInWithGoogle() async {
-    final totalWatch = Stopwatch()..start();
     _setLoading(true);
-    _googleDbg(
-      'signInWithGoogle() start | hadExistingToken=${_token != null} '
-          '| sessionEpoch=$_sessionEpoch',
-    );
     try {
-      debugPrint('[GOOGLE] ===== Starting Google Sign-In =====');
-
-      // 1) Get a Google ID token from the device.
       final String idToken;
-      final tokenWatch = Stopwatch()..start();
       try {
-        _googleDbg('step 1/3: calling GoogleAuthService.getIdToken()');
         idToken = await GoogleAuthService.getIdToken();
-        tokenWatch.stop();
-        _googleDbg(
-          'step 1/3 OK in ${tokenWatch.elapsedMilliseconds}ms '
-              '| idTokenLength=${idToken.length}',
-        );
-        debugPrint('[GOOGLE] Successfully got ID Token (length: ${idToken.length})');
       } on GoogleSignInCancelled catch (c) {
-        tokenWatch.stop();
-        _googleDbg(
-          'step 1/3 GoogleSignInCancelled in ${tokenWatch.elapsedMilliseconds}ms '
-              '| looksLikeConfigError=${c.looksLikeConfigError} '
-              '| details=${c.details}',
-        );
-        debugPrint('[GOOGLE] Cancelled. looksLikeConfigError=${c.looksLikeConfigError}');
         if (c.looksLikeConfigError) {
-          _error = 'Google sign-in closed immediately. '
-              'Check the Android OAuth client (package name and SHA-1).';
-          _googleDbg('returning GoogleLoginOutcome.failed (configHint=true)');
+          _error =
+          'Google sign-in closed immediately. Check Android OAuth client.';
           return GoogleLoginOutcome.failed;
         }
-        _googleDbg('returning GoogleLoginOutcome.cancelled (user/sheet cancel)');
         return GoogleLoginOutcome.cancelled;
       } on GoogleSignInException catch (e) {
-        tokenWatch.stop();
-        _googleDbg(
-          'step 1/3 GoogleSignInException in ${tokenWatch.elapsedMilliseconds}ms '
-              '| code=${e.code} (${e.code.name}) '
-              '| description=${e.description} '
-              '| details=${e.details}',
-        );
-        debugPrint('[GOOGLE] GoogleSignInException');
-        debugPrint('  code    : ${e.code}');
-        debugPrint('  details : ${e.details}');
-        debugPrint('  message : ${e.toString()}');
         _error = _googleErrorFor(e.code);
-        _googleDbg('returning GoogleLoginOutcome.failed | uiError=$_error');
         return GoogleLoginOutcome.failed;
-      } catch (e, st) {
-        tokenWatch.stop();
-        _googleDbg(
-          'step 1/3 unexpected error in ${tokenWatch.elapsedMilliseconds}ms: '
-              '$e (${e.runtimeType})',
-        );
-        debugPrint('[GOOGLE] Unexpected error while getting token:');
-        debugPrint('  $e');
-        debugPrint('  $st');
+      } catch (e) {
         _error = 'Google sign-in failed. Please try again.';
         return GoogleLoginOutcome.failed;
       }
 
-      // 2) Optional push token (never blocks sign-in).
-      final fcmWatch = Stopwatch()..start();
-      _googleDbg('step 2/3: fetching FCM token (timeout 3s)');
-      final String? fcmToken = await _fcmTokenSafe();
-      fcmWatch.stop();
-      _googleDbg(
-        'step 2/3 done in ${fcmWatch.elapsedMilliseconds}ms '
-            '| hasFcmToken=${fcmToken != null}',
-      );
-      debugPrint('[GOOGLE] FCM token: ${fcmToken != null ? "received" : "null"}');
-
-      // 3) Exchange the ID token with the server.
-      final apiWatch = Stopwatch()..start();
-      _googleDbg('step 3/3: POST /v1/auth/google start');
-      debugPrint('[GOOGLE] Sending ID token to backend...');
+      final fcmToken = await _fcmTokenSafe();
       final res = await _api.loginWithGoogle(idToken, fcmToken: fcmToken);
-      apiWatch.stop();
-
-      _googleDbg(
-        'step 3/3 response in ${apiWatch.elapsedMilliseconds}ms '
-            '| success=${res.success} '
-            '| statusCode=${res.statusCode} '
-            '| sessionExpired=${res.sessionExpired} '
-            '| hasData=${res.data != null} '
-            '| message=${res.message}',
-      );
-      debugPrint('[GOOGLE] Backend response → success=${res.success}, message=${res.message}');
 
       if (!res.success || res.data == null) {
         _error = res.message.isNotEmpty
             ? res.message
             : 'Google sign-in failed. Please try again.';
-        _googleDbg('backend rejected login | uiError=$_error');
         return GoogleLoginOutcome.failed;
       }
 
       final map = Map<String, dynamic>.from(res.data as Map);
       _lastGoogleWasNew = map['is_new_user'] == true;
-      _googleDbg(
-        'saving session | is_new_user=$_lastGoogleWasNew '
-            '| hasToken=${map['token'] != null}',
-      );
       await _saveSession(map);
       _error = null;
-      totalWatch.stop();
-
-      _googleDbg('signInWithGoogle() SUCCESS in ${totalWatch.elapsedMilliseconds}ms');
-      debugPrint('[GOOGLE] Login successful. is_new_user=$_lastGoogleWasNew');
       return GoogleLoginOutcome.success;
-    } catch (e, st) {
-      totalWatch.stop();
-      _googleDbg(
-        'top-level error after ${totalWatch.elapsedMilliseconds}ms: '
-            '$e (${e.runtimeType})',
-      );
-      debugPrint('[GOOGLE] Unexpected top-level error:');
-      debugPrint('  $e');
-      debugPrint('  $st');
+    } catch (e) {
       _error = 'Google sign-in failed. Please try again.';
       return GoogleLoginOutcome.failed;
     } finally {
@@ -384,7 +269,6 @@ class AuthProvider extends ChangeNotifier {
   }
 
   String _googleErrorFor(GoogleSignInExceptionCode? code) {
-    _googleDbg('mapping GoogleSignInExceptionCode: $code (${code?.name})');
     switch (code) {
       case GoogleSignInExceptionCode.canceled:
         return 'Google sign-in was cancelled.';
@@ -416,11 +300,13 @@ class AuthProvider extends ChangeNotifier {
         name: name,
         fcmToken: fcmToken,
       );
+
       if (res.success && res.data != null) {
         await _saveSession(Map<String, dynamic>.from(res.data as Map));
         _error = null;
         return true;
       }
+
       _error = res.message;
       return false;
     } catch (e) {
@@ -433,8 +319,6 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ─── OTP / password flows ────────────────────────────────────
-  /// Verifies the registration OTP. On success the backend returns a token,
-  /// which is saved here, so the user is logged in afterwards.
   Future<bool> verifyOtp(String email, String otp) async {
     _setLoading(true);
     try {
@@ -504,7 +388,6 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> updateLocale(String locale) async {
     _setLoading(true);
     try {
-      // Guests have no server profile; only persist locally.
       if (_user == null) {
         await StorageService.saveLocale(locale);
         return true;
@@ -530,7 +413,6 @@ class AuthProvider extends ChangeNotifier {
       final token = _token;
       final res = await _api.deleteAccount();
       if (res.success) {
-        // The account no longer exists: its saved one-tap login must go too.
         await _clearRemembered();
         await _endSession(redirect: true);
         if (token != null) unawaited(_revokeRemote(token, null));
@@ -573,10 +455,6 @@ class AuthProvider extends ChangeNotifier {
   }
 
   // ─── Logout ──────────────────────────────────────────────────
-  /// Local logout is immediate and complete. Server revocation (Sanctum token
-  /// + FCM token) runs afterwards with an explicit token, with a retry.
-  /// The remembered account is KEPT so the login screen can offer
-  /// "Continue as [User]".
   Future<void> logout() async {
     final token = _token;
     String? fcm;
@@ -585,7 +463,6 @@ class AuthProvider extends ChangeNotifier {
     } catch (_) {}
 
     await _endSession(redirect: true);
-
     if (token != null) unawaited(_revokeRemote(token, fcm));
   }
 
@@ -595,17 +472,11 @@ class AuthProvider extends ChangeNotifier {
         final res = await _api
             .logoutWithToken(token, fcmToken: fcmToken)
             .timeout(const Duration(seconds: 8));
-        // sessionExpired == token already invalid server-side: also done.
         if (res.success || res.sessionExpired) return;
       } catch (_) {}
       await Future<void>.delayed(const Duration(seconds: 2));
     }
-    debugPrint('Remote logout failed; token will expire server-side.');
   }
-
-  // ==============================================================
-  // PRIVATE
-  // ==============================================================
 
   // ─── Remember-me helpers ─────────────────────────────────────
   Future<void> _loadRemembered() async {
@@ -642,7 +513,6 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Keeps the saved name / photo fresh (e.g. the Google photo that /me returns).
   Future<void> _syncRememberedProfile(User u) async {
     final r = _remembered;
     if (r == null || r.id != u.id) return;
@@ -666,7 +536,6 @@ class AuthProvider extends ChangeNotifier {
     _safeNotify();
   }
 
-  /// Single place where a session ends (logout, expiry, user switch).
   Future<void> _endSession({required bool redirect}) async {
     if (_ending) return;
     _ending = true;
@@ -676,12 +545,12 @@ class AuthProvider extends ChangeNotifier {
       _isLoading = false;
       _error = null;
       _lastGoogleWasNew = false;
-      _sessionEpoch++; // <- every per-session provider is rebuilt
-      BookingPrefill.clear(); // static: would otherwise reach the next user
+      _sessionEpoch++;
+      BookingPrefill.clear();
       _safeNotify();
 
       try {
-        await StorageService.clearAll(); // does NOT touch the remembered account
+        await StorageService.clearAll();
       } catch (e) {
         debugPrint('clearAll failed: $e');
       }
@@ -709,14 +578,11 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  /// Runs AFTER the frame in which providers were rebuilt, so the new
-  /// HomeScreen/LoginScreen reads the fresh providers.
   void _redirectToLogin() {
     final nav = _navigatorKey;
     if (nav == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      nav.currentState
-          ?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+      nav.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
     });
   }
 
@@ -749,7 +615,6 @@ class AuthProvider extends ChangeNotifier {
       if (res.success && res.data != null) {
         final userData = res.data['user'] ?? res.data;
         final fresh = User.fromJson(userData, _token!);
-        // Stored user doesn't match the token's owner -> corrupted/stale.
         if (_user != null && fresh.id != _user!.id) {
           await _endSession(redirect: true);
           return;
@@ -788,7 +653,6 @@ class AuthProvider extends ChangeNotifier {
 
     final parsed = User.fromJson(userData, token);
 
-    // Logging in as someone else while a session exists: fully isolate.
     if (_user != null && _user!.id != parsed.id) {
       final oldToken = _token;
       _sessionEpoch++;

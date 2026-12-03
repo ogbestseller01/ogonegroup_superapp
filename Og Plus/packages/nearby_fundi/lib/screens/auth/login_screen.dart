@@ -1,7 +1,4 @@
 // packages/nearby_fundi/lib/screens/auth/login_screen.dart
-//
-// NearbyFundi (customer) login screen.
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/service_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/apple_auth_service.dart';
 import '../../widgets/continue_as_card.dart';
 import '../../widgets/flag_icon.dart';
 
@@ -28,7 +26,6 @@ const Color _kFieldTint = Color(0xFFF4F7F6);
 final RegExp _emailPattern = RegExp(r'^[\w\-\.]+@([\w\-]+\.)+[\w\-]{2,}$');
 final RegExp _nonDigits = RegExp(r'[^0-9]');
 
-/// Strips everything except digits and a single leading zero.
 String _digitsOnly(String value) {
   final digits = value.trim().replaceAll(_nonDigits, '');
   return digits.startsWith('0') ? digits.substring(1) : digits;
@@ -91,8 +88,6 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _termsAccepted = false;
   bool _isLoading = false;
   bool _isEmailMode = true;
-
-  // Remember me / one-tap login
   bool _rememberMe = true;
   bool _quickLoading = false;
 
@@ -112,10 +107,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  // ----------------------------------------------------------
-  // Helpers
-  // ----------------------------------------------------------
-
   void _snack(String message, {bool error = true}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -125,9 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
           content: Text(message),
           backgroundColor: error ? AppTheme.error : AppTheme.warning,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -147,8 +136,6 @@ class _LoginScreenState extends State<LoginScreen> {
   void _openHome() =>
       Navigator.pushReplacementNamed(context, AppRoutes.home);
 
-  /// Back goes to the previous NearbyFundi screen; if there is none,
-  /// it leaves NearbyFundi and returns to the host app.
   Future<void> _goBack() async {
     final local = Navigator.of(context);
     if (local.canPop()) {
@@ -161,7 +148,6 @@ class _LoginScreenState extends State<LoginScreen> {
   // ----------------------------------------------------------
   // Email / phone login
   // ----------------------------------------------------------
-
   Future<void> _handleLogin() async {
     if (_isLoading) return;
     if (!_formKey.currentState!.validate() || !_requireTerms()) return;
@@ -195,9 +181,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ----------------------------------------------------------
-  // One-tap login ("Continue as [User]")
+  // One-tap login
   // ----------------------------------------------------------
-
   Future<void> _handleQuickLogin() async {
     if (_isLoading) return;
 
@@ -233,7 +218,6 @@ class _LoginScreenState extends State<LoginScreen> {
   // ----------------------------------------------------------
   // Google sign-in
   // ----------------------------------------------------------
-
   Future<void> _handleGoogleSignIn() async {
     if (_isLoading || !_requireTerms()) return;
 
@@ -251,9 +235,7 @@ class _LoginScreenState extends State<LoginScreen> {
         case GoogleLoginOutcome.cancelled:
           break;
         case GoogleLoginOutcome.failed:
-          _snack(
-            auth.errorMessage ?? 'Google sign-in failed. Please try again.',
-          );
+          _snack(auth.errorMessage ?? 'Google sign-in failed. Please try again.');
       }
     } catch (e) {
       debugPrint('Google sign-in failed: $e');
@@ -265,9 +247,43 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ----------------------------------------------------------
+  // Apple sign-in
+  // ----------------------------------------------------------
+  Future<void> _handleAppleSignIn() async {
+    if (_isLoading || !_requireTerms()) return;
+
+    setState(() => _isLoading = true);
+    final auth = context.read<AuthProvider>()..clearError();
+
+    try {
+      final data = await AppleAuthService.getIdentityToken();
+      final success = await auth.loginWithApple(
+        identityToken: data['identityToken']!,
+        nonce: data['nonce'],
+        name: data['name'],
+      );
+
+      if (!mounted) return;
+
+      if (success) {
+        _openHome();
+        return;
+      }
+      _snack(auth.errorMessage ?? 'Apple sign-in failed. Please try again.');
+    } on AppleSignInCancelled {
+      // user cancelled
+    } catch (e) {
+      debugPrint('Apple sign-in failed: $e');
+      if (!mounted) return;
+      _snack('Apple sign-in failed. Please try again.');
+    }
+
+    if (mounted) setState(() => _isLoading = false);
+  }
+
+  // ----------------------------------------------------------
   // Country / language / theme
   // ----------------------------------------------------------
-
   Future<void> _openCountrySheet() async {
     final p = _Palette.of(context);
     final l10n = AppLocalizations.of(context)!;
@@ -402,7 +418,6 @@ class _LoginScreenState extends State<LoginScreen> {
   // ----------------------------------------------------------
   // Build
   // ----------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final p = _Palette.of(context);
@@ -460,7 +475,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _topBar(AppLocalizations l10n) {
     final themeMode = context.watch<ThemeProvider>().themeMode;
-    context.watch<SettingsProvider>(); // rebuild on locale change
+    context.watch<SettingsProvider>();
 
     final canGoBack = Navigator.of(context).canPop() ||
         Navigator.of(context, rootNavigator: true).canPop();
@@ -542,9 +557,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 22),
 
-            // ── One-tap "Continue as [User]" ──
-            // Only a cancel (X) icon. On cancel → forget remembered account
-            // so the normal credential form is shown again.
+            // One-tap "Continue as [User]"
             Consumer<AuthProvider>(
               builder: (_, auth, __) {
                 final acc = auth.remembered;
@@ -555,10 +568,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     account: acc,
                     loading: _quickLoading,
                     onContinue: _isLoading ? null : _handleQuickLogin,
-                    // Cancel / switch → just forget the saved account
-                    onSwitch: _isLoading
-                        ? null
-                        : () => auth.forgetRemembered(),
+                    onSwitch: _isLoading ? null : () => auth.forgetRemembered(),
                   ),
                 );
               },
@@ -581,7 +591,7 @@ class _LoginScreenState extends State<LoginScreen> {
             _passwordField(p, l10n),
             const SizedBox(height: 8),
 
-            // ── Remember me (left) + Forgot password (right) ──
+            // Remember me + Forgot password
             Row(
               children: [
                 Expanded(
@@ -602,8 +612,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               value: _rememberMe,
                               onChanged: _isLoading
                                   ? null
-                                  : (v) =>
-                                  setState(() => _rememberMe = v ?? false),
+                                  : (v) => setState(() => _rememberMe = v ?? false),
                               activeColor: AppTheme.primary,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(5),
@@ -662,6 +671,8 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 20),
             _OrDivider(label: l10n.orContinueWith, color: p.muted),
             const SizedBox(height: 16),
+
+            // Google button
             _SocialButton(
               label: l10n.continueWithGoogle,
               assetPath: _kGoogleIconAsset,
@@ -669,6 +680,17 @@ class _LoginScreenState extends State<LoginScreen> {
               enabled: !_isLoading,
               onPressed: _handleGoogleSignIn,
             ),
+            const SizedBox(height: 12),
+
+            // Apple button (visible on both Android & iOS)
+            _SocialButton(
+              label: 'Continue with Apple',
+              assetPath: '',
+              fallbackIcon: Icons.apple,
+              enabled: !_isLoading,
+              onPressed: _handleAppleSignIn,
+            ),
+
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -682,8 +704,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextButton(
                   onPressed: _isLoading
                       ? null
-                      : () =>
-                      Navigator.pushNamed(context, AppRoutes.register),
+                      : () => Navigator.pushNamed(context, AppRoutes.register),
                   child: Text(
                     l10n.signUp,
                     style: TextStyle(
@@ -1057,7 +1078,8 @@ class _SocialButton extends StatelessWidget {
           children: [
             Opacity(
               opacity: enabled ? 1 : 0.5,
-              child: Image.asset(
+              child: assetPath.isNotEmpty
+                  ? Image.asset(
                 assetPath,
                 package: _kAssetPackage,
                 width: 22,
@@ -1065,7 +1087,8 @@ class _SocialButton extends StatelessWidget {
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) =>
                     Icon(fallbackIcon, size: 24, color: foreground),
-              ),
+              )
+                  : Icon(fallbackIcon, size: 24, color: foreground),
             ),
             const SizedBox(width: 10),
             Flexible(
@@ -1300,8 +1323,7 @@ class _CountrySheetState extends State<_CountrySheet> {
     final p = _Palette.of(context);
 
     return Padding(
-      padding:
-      EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SizedBox(
         height: MediaQuery.of(context).size.height * 0.85,
         child: Column(
@@ -1345,18 +1367,16 @@ class _CountrySheetState extends State<_CountrySheet> {
                 itemCount: _filtered.length,
                 itemBuilder: (context, index) {
                   final country = _filtered[index];
-                  final isSelected =
-                      country.name == widget.selected.name &&
-                          country.dialCode == widget.selected.dialCode;
+                  final isSelected = country.name == widget.selected.name &&
+                      country.dialCode == widget.selected.dialCode;
 
                   return ListTile(
                     leading: FlagIcon(emoji: country.flag, height: 24),
                     title: Text(
                       country.name,
                       style: TextStyle(
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
+                        fontWeight:
+                        isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected ? p.link : p.text,
                       ),
                     ),
