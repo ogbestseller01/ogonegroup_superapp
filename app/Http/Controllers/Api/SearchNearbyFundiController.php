@@ -12,15 +12,12 @@ use Illuminate\Support\Facades\DB;
 /**
  * Nearby-fundi search: strict radius + weighted ranking.
  *
- * CORE ranking (always used, same idea as before):
- *   rating, completed jobs (jobs.status = 'completed'), proximity.
- *
- * OPTIONAL bonus (only ADDS points when the fundi has them):
- *   accepted requests, reviews, post likes, post comments.
- *   A fundi with none of these is never penalised and never excluded,
- *   they simply do not get the bonus.
+ * CORE ranking: rating, completed jobs (jobs.status = 'completed'), proximity.
+ * OPTIONAL bonus (adds only, never penalises): accepted requests, reviews,
+ * post likes, post comments.
  *
  * Radius is hard-capped at 100 km. Far-away fundis are never returned.
+ * The app does not paginate, so the default page holds up to 50 fundis.
  */
 class SearchNearbyFundiController extends BaseApiController
 {
@@ -35,16 +32,18 @@ class SearchNearbyFundiController extends BaseApiController
     private const HARD_MAX_RADIUS = 100;
     private const EXPAND_STEPS    = [15, 25, 50, 75, 100];
 
-    private const DEFAULT_PER_PAGE = 30;
+    private const DEFAULT_PER_PAGE = 50;
+    private const MAX_PER_PAGE     = 100;
     private const MAX_CANDIDATES   = 400;   // safety cap, nearest kept first
     private const CACHE_TTL        = 45;
+    private const CACHE_VERSION    = 'v7';
 
     // CORE weights (max 85)
     private const W_RATING    = 35;
     private const W_JOBS      = 25;
     private const W_PROXIMITY = 25;
 
-    // OPTIONAL bonus weights (max 15). Never subtract.
+    // OPTIONAL bonus weights (max 15)
     private const B_REQUESTS = 6;
     private const B_REVIEWS  = 3;
     private const B_LIKES    = 3;
@@ -106,24 +105,23 @@ class SearchNearbyFundiController extends BaseApiController
         return $this->search($data, (float) $coords['lat'], (float) $coords['lng'], $data['place']);
     }
 
-    // Core
+    // ── Core ──────────────────────────────────────────────
     private function search(array $data, float $lat, float $lng, ?string $place)
     {
         $radius     = min((int) ($data['radius'] ?? self::DEFAULT_RADIUS), self::HARD_MAX_RADIUS);
         $perPage    = (int) ($data['per_page'] ?? self::DEFAULT_PER_PAGE);
-        $page       = max(1, (int) request()->input('page', 1));
+        $page       = max(1, (int) ($data['page'] ?? 1));
         $autoExpand = filter_var($data['auto_expand'] ?? true, FILTER_VALIDATE_BOOLEAN);
-        // Optional bonus signals. On by default, can be switched off with extras=0
         $extras     = filter_var($data['extras'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
         $filters = [
             'service_id'  => $data['service_id'] ?? null,
             'category_id' => $data['category_id'] ?? null,
-            'search'      => $data['search'] ?? null,
+            'search'      => isset($data['search']) ? trim($data['search']) : null,
         ];
         $hasFilters = !empty(array_filter($filters));
 
-        $cacheKey = 'nearby:v6:' . md5(json_encode([
+        $cacheKey = 'nearby:' . self::CACHE_VERSION . ':' . md5(json_encode([
             round($lat, 4), round($lng, 4), $radius, $perPage, $page,
             $autoExpand, $extras, $filters,
         ]));
@@ -148,18 +146,15 @@ class SearchNearbyFundiController extends BaseApiController
                 }
             }
 
-            $total    = $ranked->count();
-            $lastPage = max(1, (int) ceil($total / $perPage));
-            $offset   = ($page - 1) * $perPage;
-
-            $items = $ranked->slice($offset, $perPage)->values()
-                ->map(fn ($row, $i) => $this->format($row, $offset + $i + 1))
-                ->all();
+            $total  = $ranked->count();
+            $offset = ($page - 1) * $perPage;
 
             return [
-                'items'        => $items,
+                'items'        => $ranked->slice($offset, $perPage)->values()
+                    ->map(fn ($row, $i) => $this->format($row, $offset + $i + 1))
+                    ->all(),
                 'current_page' => $page,
-                'last_page'    => $lastPage,
+                'last_page'    => max(1, (int) ceil($total / $perPage)),
                 'per_page'     => $perPage,
                 'total'        => $total,
                 'radius_used'  => $used,
@@ -195,39 +190,27 @@ class SearchNearbyFundiController extends BaseApiController
     }
 
     // candidates -> stats -> score -> sort
-    private function rankedCandidates(
-        float $lat,
-        float $lng,
-        int $radius,
-        array $filters,
-        bool $extras
-    ): Collection {
+    private function rankedCandidates(float $lat, float $lng, int $radius, array $filters, bool $extras): Collection
+    {
         $candidates = $this->candidates($lat, $lng, $radius, $filters);
         if ($candidates->isEmpty()) {
             return collect();
         }
 
-        $ids   = $candidates->pluck('id')->all();
-        $stats = $this->loadStats($ids, $extras);
+        $stats = $this->loadStats($candidates->pluck('id')->all(), $extras);
 
         return $candidates
             ->map(function (Technician $t) use ($stats, $radius, $extras) {
-                // CORE
                 $t->jobs_completed = (int) ($stats['jobs'][$t->id] ?? 0);
-
-                // OPTIONAL (0 when missing, never an error)
                 $t->requests_count = (int) ($stats['requests'][$t->id] ?? 0);
                 $t->reviews_count  = (int) ($stats['reviews'][$t->id] ?? 0);
                 $t->post_likes     = (int) ($stats['likes'][$t->id] ?? 0);
                 $t->post_comments  = (int) ($stats['comments'][$t->id] ?? 0);
-
-                $t->rank_score = $this->score($t, $radius, $extras);
+                $t->rank_score     = $this->score($t, $radius, $extras);
                 return $t;
             })
-            ->sort(function ($a, $b) {
-                // higher score first; closer wins ties
-                return [$b->rank_score, $a->distance] <=> [$a->rank_score, $b->distance];
-            })
+            // higher score first; closer wins ties
+            ->sort(fn ($a, $b) => [$b->rank_score, $a->distance] <=> [$a->rank_score, $b->distance])
             ->values();
     }
 
@@ -255,9 +238,9 @@ class SearchNearbyFundiController extends BaseApiController
             ->where('technicians.verified', true)
             ->whereNotNull('technicians.latitude')
             ->whereNotNull('technicians.longitude')
-            ->whereBetween('technicians.latitude',  [$lat - $padLat, $lat + $padLat])
+            ->whereBetween('technicians.latitude', [$lat - $padLat, $lat + $padLat])
             ->whereBetween('technicians.longitude', [$lng - $padLng, $lng + $padLng])
-            ->whereRaw(self::DISTANCE_SQL . ' <= ?', [$lat, $lng, $lat, $radius]) // HARD distance ceiling
+            ->whereRaw(self::DISTANCE_SQL . ' <= ?', [$lat, $lng, $lat, $radius])
             ->whereHas('user', fn ($q) => $q->where('is_active', true));
 
         if (!empty($filters['service_id'])) {
@@ -269,20 +252,18 @@ class SearchNearbyFundiController extends BaseApiController
             );
         }
         if (!empty($filters['search'])) {
-            $term = $filters['search'];
-            $query->where(function ($w) use ($term) {
-                $w->whereHas('services', function ($q) use ($term) {
-                        $q->where('name', 'LIKE', "%{$term}%")
-                          ->orWhere('swahili_name', 'LIKE', "%{$term}%");
-                    })
-                  ->orWhereHas('user', fn ($q) => $q->where('name', 'LIKE', "%{$term}%"))
-                  ->orWhere('technicians.area', 'LIKE', "%{$term}%");
+            $like = $this->like($filters['search']);
+            $query->where(function ($w) use ($like) {
+                $w->whereHas('services', fn ($q) =>
+                        $q->where('name', 'LIKE', $like)->orWhere('swahili_name', 'LIKE', $like))
+                  ->orWhereHas('user', fn ($q) => $q->where('name', 'LIKE', $like))
+                  ->orWhere('technicians.area', 'LIKE', $like);
             });
         }
 
         return $query
             ->with(['user:id,name', 'services:id,name'])
-            ->orderBy('distance')            // cap keeps the NEAREST ones
+            ->orderBy('distance')            // the cap keeps the NEAREST ones
             ->limit(self::MAX_CANDIDATES)
             ->get();
     }
@@ -290,62 +271,38 @@ class SearchNearbyFundiController extends BaseApiController
     // Stats only for the candidate ids
     private function loadStats(array $ids, bool $extras): array
     {
-        // CORE: completed jobs (jobs.status = 'completed' only)
-        $jobs = DB::table('jobs')
-            ->whereIn('technician_id', $ids)
-            ->where('status', 'completed')
-            ->selectRaw('technician_id AS tid, COUNT(*) AS c')
-            ->groupBy('technician_id')
-            ->pluck('c', 'tid');
+        $count = fn ($query, string $key) => $query
+            ->selectRaw("{$key} AS tid, COUNT(*) AS c")
+            ->groupBy($key)
+            ->pluck('c', 'tid')
+            ->all();
 
         $out = [
-            'jobs'     => $jobs->all(),
+            'jobs'     => $count(DB::table('jobs')->whereIn('technician_id', $ids)->where('status', 'completed'), 'technician_id'),
             'requests' => [],
             'reviews'  => [],
             'likes'    => [],
             'comments' => [],
         ];
 
-        // OPTIONAL signals: skipped completely when extras are off
         if (!$extras) {
             return $out;
         }
 
-        $out['requests'] = DB::table('requests')
-            ->whereIn('technician_id', $ids)
-            ->where('status', 'accepted')
-            ->whereNull('deleted_at')
-            ->selectRaw('technician_id AS tid, COUNT(*) AS c')
-            ->groupBy('technician_id')
-            ->pluck('c', 'tid')
-            ->all();
+        $out['requests'] = $count(
+            DB::table('requests')->whereIn('technician_id', $ids)->where('status', 'accepted')->whereNull('deleted_at'),
+            'technician_id'
+        );
+        $out['reviews'] = $count(DB::table('reviews')->whereIn('technician_id', $ids), 'technician_id');
 
-        $out['reviews'] = DB::table('reviews')
-            ->whereIn('technician_id', $ids)
-            ->selectRaw('technician_id AS tid, COUNT(*) AS c')
-            ->groupBy('technician_id')
-            ->pluck('c', 'tid')
-            ->all();
-
-        // FIXED: join using technician_id instead of user_id
-        $out['likes'] = DB::table('likes AS l')
-            ->join('posts AS p', 'p.id', '=', 'l.post_id')
-            ->join('technicians AS t', 't.id', '=', 'p.technician_id')
-            ->whereIn('t.id', $ids)
-            ->selectRaw('t.id AS tid, COUNT(l.id) AS c')
-            ->groupBy('t.id')
-            ->pluck('c', 'tid')
-            ->all();
-
-        // FIXED: join using technician_id instead of user_id
-        $out['comments'] = DB::table('comments AS c')
-            ->join('posts AS p', 'p.id', '=', 'c.post_id')
-            ->join('technicians AS t', 't.id', '=', 'p.technician_id')
-            ->whereIn('t.id', $ids)
-            ->selectRaw('t.id AS tid, COUNT(c.id) AS c')
-            ->groupBy('t.id')
-            ->pluck('c', 'tid')
-            ->all();
+        $out['likes'] = $count(
+            DB::table('likes AS l')->join('posts AS p', 'p.id', '=', 'l.post_id')->whereIn('p.technician_id', $ids),
+            'p.technician_id'
+        );
+        $out['comments'] = $count(
+            DB::table('comments AS c')->join('posts AS p', 'p.id', '=', 'c.post_id')->whereIn('p.technician_id', $ids),
+            'p.technician_id'
+        );
 
         return $out;
     }
@@ -353,32 +310,25 @@ class SearchNearbyFundiController extends BaseApiController
     // Score (0..100) = CORE (max 85) + OPTIONAL bonus (max 15)
     private function score(Technician $t, int $radius, bool $extras): float
     {
-        $norm = fn (int $v, int $cap) => $v <= 0
-            ? 0.0
-            : min(1.0, log(1 + $v) / log(1 + $cap));
+        $norm = fn (int $v, int $cap) => $v <= 0 ? 0.0 : min(1.0, log(1 + $v) / log(1 + $cap));
 
-        // CORE: uses the stored rating as-is (no dependence on review count)
         $ratingN   = max(0.0, min(1.0, ((float) $t->rating) / 5.0));
         $proximity = 1.0 - min(1.0, ((float) $t->distance) / max($radius, 1));
 
-        $score =
-              self::W_RATING    * $ratingN
-            + self::W_JOBS      * $norm($t->jobs_completed, self::CAP_JOBS)
-            + self::W_PROXIMITY * $proximity;
+        $score = self::W_RATING * $ratingN
+               + self::W_JOBS * $norm($t->jobs_completed, self::CAP_JOBS)
+               + self::W_PROXIMITY * $proximity;
 
-        // OPTIONAL: adds only, zero values add nothing
         if ($extras) {
-            $score +=
-                  self::B_REQUESTS * $norm($t->requests_count, self::CAP_REQUESTS)
-                + self::B_REVIEWS  * $norm($t->reviews_count,  self::CAP_REVIEWS)
-                + self::B_LIKES    * $norm($t->post_likes,     self::CAP_LIKES)
-                + self::B_COMMENTS * $norm($t->post_comments,  self::CAP_COMMENTS);
+            $score += self::B_REQUESTS * $norm($t->requests_count, self::CAP_REQUESTS)
+                    + self::B_REVIEWS * $norm($t->reviews_count, self::CAP_REVIEWS)
+                    + self::B_LIKES * $norm($t->post_likes, self::CAP_LIKES)
+                    + self::B_COMMENTS * $norm($t->post_comments, self::CAP_COMMENTS);
         }
 
         return round($score, 2);
     }
 
-    // Formatter (no is_online)
     private function format(Technician $t, int $position): array
     {
         return [
@@ -394,10 +344,7 @@ class SearchNearbyFundiController extends BaseApiController
             'rating'               => (float) $t->rating,
             'verified'             => (bool) $t->verified,
 
-            // CORE
             'completed_jobs_count' => $t->jobs_completed,
-
-            // OPTIONAL (0 when the fundi has none)
             'requests_count'       => $t->requests_count,
             'reviews_count'        => $t->reviews_count,
             'post_likes'           => $t->post_likes,
@@ -418,10 +365,17 @@ class SearchNearbyFundiController extends BaseApiController
             'service_id'  => 'nullable|exists:services,id',
             'category_id' => 'nullable|exists:service_categories,service_categoryID',
             'search'      => 'nullable|string|max:100',
-            'per_page'    => 'nullable|integer|min:5|max:50',
+            'per_page'    => 'nullable|integer|min:5|max:' . self::MAX_PER_PAGE,
+            'page'        => 'nullable|integer|min:1|max:1000',
             'auto_expand' => 'nullable|boolean',
             'extras'      => 'nullable|boolean',
         ];
+    }
+
+    /** LIKE pattern with the user's own % and _ escaped. */
+    private function like(string $term): string
+    {
+        return '%' . addcslashes($term, '%_\\') . '%';
     }
 
     private function insideTanzania(float $lat, float $lng): bool

@@ -48,7 +48,7 @@ class Technician extends Model
 
         // Biometrics
         'fingerprint_enrolled',
-        'face_enrolled',
+         'face_enrolled',
         'fingerprint_data',
         'face_data',
         'fingerprint_template',
