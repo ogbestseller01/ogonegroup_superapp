@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'nearby_fundi_mini.dart';
 import 'services/app_security_middleware.dart';
 import 'services/fcm_service.dart';
+import 'services/google_auth_service.dart';
 import 'services/security_service.dart';
 
 // Keeps `import 'main.dart' show generateNearbyFundiRoute` working.
@@ -93,6 +94,19 @@ Future<void> main() async {
   }
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  // Warm the Google client so the first tap on "Continue with Google"
+  // doesn't have to wait for initialize() and doesn't fail with
+  // clientConfigurationError on a cold start.
+  //
+  // Runs AFTER Firebase so that startup order stays the same as before,
+  // and is intentionally non-blocking: any failure is logged and the lazy
+  // init inside GoogleAuthService.getIdToken() retries on the first tap.
+  try {
+    await GoogleAuthService.init();
+  } catch (error, stack) {
+    _logError('Google Auth init', error, stack);
+  }
 
   // Screen-capture protection: skipped while security is postponed
   // (and in review builds).

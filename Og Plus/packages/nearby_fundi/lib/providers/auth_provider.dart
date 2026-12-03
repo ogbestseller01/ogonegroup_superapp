@@ -88,6 +88,10 @@ class AuthProvider extends ChangeNotifier {
     unawaited(_loadRemembered());
   }
 
+  void _googleDbg(String msg) {
+    debugPrint('[GOOGLE_DBG][AuthProvider] $msg');
+  }
+
   void clearError() {
     if (_error == null) return;
     _error = null;
@@ -249,31 +253,64 @@ class AuthProvider extends ChangeNotifier {
 
   // ─── Google login (with detailed logs) ───────────────────────
   Future<GoogleLoginOutcome> signInWithGoogle() async {
+    final totalWatch = Stopwatch()..start();
     _setLoading(true);
+    _googleDbg(
+      'signInWithGoogle() start | hadExistingToken=${_token != null} '
+          '| sessionEpoch=$_sessionEpoch',
+    );
     try {
       debugPrint('[GOOGLE] ===== Starting Google Sign-In =====');
 
       // 1) Get a Google ID token from the device.
       final String idToken;
+      final tokenWatch = Stopwatch()..start();
       try {
+        _googleDbg('step 1/3: calling GoogleAuthService.getIdToken()');
         idToken = await GoogleAuthService.getIdToken();
+        tokenWatch.stop();
+        _googleDbg(
+          'step 1/3 OK in ${tokenWatch.elapsedMilliseconds}ms '
+              '| idTokenLength=${idToken.length}',
+        );
         debugPrint('[GOOGLE] Successfully got ID Token (length: ${idToken.length})');
       } on GoogleSignInCancelled catch (c) {
+        tokenWatch.stop();
+        _googleDbg(
+          'step 1/3 GoogleSignInCancelled in ${tokenWatch.elapsedMilliseconds}ms '
+              '| looksLikeConfigError=${c.looksLikeConfigError} '
+              '| details=${c.details}',
+        );
         debugPrint('[GOOGLE] Cancelled. looksLikeConfigError=${c.looksLikeConfigError}');
         if (c.looksLikeConfigError) {
           _error = 'Google sign-in closed immediately. '
               'Check the Android OAuth client (package name and SHA-1).';
+          _googleDbg('returning GoogleLoginOutcome.failed (configHint=true)');
           return GoogleLoginOutcome.failed;
         }
+        _googleDbg('returning GoogleLoginOutcome.cancelled (user/sheet cancel)');
         return GoogleLoginOutcome.cancelled;
       } on GoogleSignInException catch (e) {
+        tokenWatch.stop();
+        _googleDbg(
+          'step 1/3 GoogleSignInException in ${tokenWatch.elapsedMilliseconds}ms '
+              '| code=${e.code} (${e.code.name}) '
+              '| description=${e.description} '
+              '| details=${e.details}',
+        );
         debugPrint('[GOOGLE] GoogleSignInException');
         debugPrint('  code    : ${e.code}');
         debugPrint('  details : ${e.details}');
         debugPrint('  message : ${e.toString()}');
         _error = _googleErrorFor(e.code);
+        _googleDbg('returning GoogleLoginOutcome.failed | uiError=$_error');
         return GoogleLoginOutcome.failed;
       } catch (e, st) {
+        tokenWatch.stop();
+        _googleDbg(
+          'step 1/3 unexpected error in ${tokenWatch.elapsedMilliseconds}ms: '
+              '$e (${e.runtimeType})',
+        );
         debugPrint('[GOOGLE] Unexpected error while getting token:');
         debugPrint('  $e');
         debugPrint('  $st');
@@ -282,30 +319,60 @@ class AuthProvider extends ChangeNotifier {
       }
 
       // 2) Optional push token (never blocks sign-in).
+      final fcmWatch = Stopwatch()..start();
+      _googleDbg('step 2/3: fetching FCM token (timeout 3s)');
       final String? fcmToken = await _fcmTokenSafe();
+      fcmWatch.stop();
+      _googleDbg(
+        'step 2/3 done in ${fcmWatch.elapsedMilliseconds}ms '
+            '| hasFcmToken=${fcmToken != null}',
+      );
       debugPrint('[GOOGLE] FCM token: ${fcmToken != null ? "received" : "null"}');
 
       // 3) Exchange the ID token with the server.
+      final apiWatch = Stopwatch()..start();
+      _googleDbg('step 3/3: POST /v1/auth/google start');
       debugPrint('[GOOGLE] Sending ID token to backend...');
       final res = await _api.loginWithGoogle(idToken, fcmToken: fcmToken);
+      apiWatch.stop();
 
+      _googleDbg(
+        'step 3/3 response in ${apiWatch.elapsedMilliseconds}ms '
+            '| success=${res.success} '
+            '| statusCode=${res.statusCode} '
+            '| sessionExpired=${res.sessionExpired} '
+            '| hasData=${res.data != null} '
+            '| message=${res.message}',
+      );
       debugPrint('[GOOGLE] Backend response → success=${res.success}, message=${res.message}');
 
       if (!res.success || res.data == null) {
         _error = res.message.isNotEmpty
             ? res.message
             : 'Google sign-in failed. Please try again.';
+        _googleDbg('backend rejected login | uiError=$_error');
         return GoogleLoginOutcome.failed;
       }
 
       final map = Map<String, dynamic>.from(res.data as Map);
       _lastGoogleWasNew = map['is_new_user'] == true;
+      _googleDbg(
+        'saving session | is_new_user=$_lastGoogleWasNew '
+            '| hasToken=${map['token'] != null}',
+      );
       await _saveSession(map);
       _error = null;
+      totalWatch.stop();
 
+      _googleDbg('signInWithGoogle() SUCCESS in ${totalWatch.elapsedMilliseconds}ms');
       debugPrint('[GOOGLE] Login successful. is_new_user=$_lastGoogleWasNew');
       return GoogleLoginOutcome.success;
     } catch (e, st) {
+      totalWatch.stop();
+      _googleDbg(
+        'top-level error after ${totalWatch.elapsedMilliseconds}ms: '
+            '$e (${e.runtimeType})',
+      );
       debugPrint('[GOOGLE] Unexpected top-level error:');
       debugPrint('  $e');
       debugPrint('  $st');
@@ -317,6 +384,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   String _googleErrorFor(GoogleSignInExceptionCode? code) {
+    _googleDbg('mapping GoogleSignInExceptionCode: $code (${code?.name})');
     switch (code) {
       case GoogleSignInExceptionCode.canceled:
         return 'Google sign-in was cancelled.';
