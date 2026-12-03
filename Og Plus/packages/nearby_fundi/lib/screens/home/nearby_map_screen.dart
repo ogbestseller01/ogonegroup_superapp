@@ -1,12 +1,11 @@
 // lib/screens/home/nearby_map_screen.dart
 //
-// Full-screen nearby map with ranked technicians, road routes and
-// horizontal card list.
-//
-// All user-facing strings come from AppLocalizations (en / sw).
-//
-// Opening a profile re-applies the last successful search (service + place)
-// so the booking form pre-fills correctly.
+// Full-screen nearby map: ranked technicians, road routes, card list.
+// - Fundis at the same place share ONE marker with a count badge; tapping it
+//   cycles through them (their card scrolls into view).
+// - MapOptions is built once; every camera move waits for onMapReady.
+// - Strings come from AppLocalizations (en / sw).
+// - Opening a profile re-applies the last search so booking pre-fills.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -23,19 +22,12 @@ import '../../providers/technician_provider.dart';
 import '../../services/route_service.dart';
 import '../../utils/booking_prefill.dart';
 import '../../utils/image_utils.dart';
+import '../../utils/technician_groups.dart';
 import '../../widgets/route_polylines.dart';
-
-// ================================================================
-// LOCALIZATION SHORTCUT
-// ================================================================
 
 extension _NearbyMapL10n on BuildContext {
   AppLocalizations get t => AppLocalizations.of(this)!;
 }
-
-// ================================================================
-// CONSTANTS / HELPERS
-// ================================================================
 
 const Color _gold = Color(0xFFF2B93B);
 
@@ -44,10 +36,6 @@ const String _userAgentPackageName = 'com.ogonegroup.nearbyfundi';
 
 Color _ink(ThemeData theme) =>
     theme.brightness == Brightness.dark ? Colors.white : AppTheme.primary;
-
-// ================================================================
-// SCREEN
-// ================================================================
 
 class NearbyMapScreen extends StatefulWidget {
   const NearbyMapScreen({super.key});
@@ -59,7 +47,7 @@ class NearbyMapScreen extends StatefulWidget {
 class _NearbyMapScreenState extends State<NearbyMapScreen>
     with SingleTickerProviderStateMixin {
   final MapController _mapController = MapController();
-  final ScrollController _bottomScrollController = ScrollController();
+  final ScrollController _cardsController = ScrollController();
 
   static const double _minZoom = TanzaniaMap.minZoom;
   static const double _maxZoom = TanzaniaMap.maxZoom;
@@ -75,13 +63,13 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
 
   late final AnimationController _pulseController;
 
-  // Used to scroll the card list to a selected technician
-  List<Technician> _lastSorted = [];
-  double _lastCardWidth = 260;
+  MapOptions? _mapOptions;
+  bool _mapReady = false;
+  double _cardWidth = 260;
 
-  // Cache to avoid re-sorting on every build
-  List<Technician> _cachedSortedTechs = [];
-  List<Technician> _cachedSourceTechs = [];
+  // Sorted technicians, rebuilt only when the provider list changes.
+  List<Technician>? _cachedSource;
+  List<Technician> _cachedSorted = const [];
 
   @override
   void initState() {
@@ -99,18 +87,36 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
   @override
   void dispose() {
     _routeRequestId++; // cancel any in-flight route loading
+    _mapReady = false;
     _pulseController.dispose();
-    _bottomScrollController.dispose();
+    _cardsController.dispose();
     _mapController.dispose();
     super.dispose();
   }
 
   // ==============================================================
-  // PROFILE NAVIGATION
+  // DATA
   // ==============================================================
 
-  /// Re-applies the last search (service + place) before opening a profile,
-  /// so the booking form pre-fills from the search that found this fundi.
+  List<Technician> _rankedFor(TechnicianProvider p) {
+    final source = p.technicians;
+    if (!identical(source, _cachedSource)) {
+      _cachedSource = source;
+      _cachedSorted = source
+          .where((t) => t.latitude != null && t.longitude != null)
+          .toList()
+        ..sort(Technician.byRank);
+    }
+    return _cachedSorted;
+  }
+
+  LatLng? _originOf(TechnicianProvider p) =>
+      p.hasSearchOrigin ? LatLng(p.searchLat!, p.searchLng!) : null;
+
+  // ==============================================================
+  // NAVIGATION
+  // ==============================================================
+
   void _openProfile(int technicianId) {
     BookingPrefill.reapplyLastSearch();
     Navigator.pushNamed(
@@ -120,87 +126,126 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
     );
   }
 
+  Future<void> _openDirectionsInGoogleMaps({
+    required LatLng? origin,
+    required LatLng destination,
+  }) async {
+    final Uri url = origin != null
+        ? Uri.parse(
+      'https://www.google.com/maps/dir/?api=1'
+          '&origin=${origin.latitude},${origin.longitude}'
+          '&destination=${destination.latitude},${destination.longitude}'
+          '&travelmode=driving',
+    )
+        : Uri.parse(
+      'https://www.google.com/maps/search/?api=1'
+          '&query=${destination.latitude},${destination.longitude}',
+    );
+
+    // Resolve before any await so context is never used across the gap.
+    final failMessage = context.t.nearbyCouldNotOpenMaps;
+    final messenger = ScaffoldMessenger.of(context);
+
+    var launched = false;
+    try {
+      launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched && mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(failMessage)));
+    }
+  }
+
   // ==============================================================
-  // ROUTES
+  // ROUTES (one request per place, shared by everyone at that place)
   // ==============================================================
 
   Future<void> _fetchRoutesForTechnicians() async {
-    final techProvider = context.read<TechnicianProvider>();
-    if (!techProvider.hasSearchOrigin) return;
+    final provider = context.read<TechnicianProvider>();
+    final origin = _originOf(provider);
+    if (origin == null) return;
 
-    final origin = LatLng(techProvider.searchLat!, techProvider.searchLng!);
+    final ranked = _rankedFor(provider);
+    if (ranked.isEmpty) return;
 
-    // Best ranked first so top picks get their road line first
-    final techPoints = techProvider.technicians
-        .where((t) => t.latitude != null && t.longitude != null)
-        .toList()
-      ..sort(Technician.byRank);
-
-    if (techPoints.isEmpty) return;
+    final groups = groupByLocation(ranked)
+        .where((g) => !_routesData.containsKey(g.lead.id))
+        .take(_maxRouteTargets)
+        .toList();
+    final byLead = {for (final g in groups) g.lead.id: g};
 
     final requestId = ++_routeRequestId;
 
     setState(() {
       _isFetchingRoutes = true;
-      _selectedTechId ??= techPoints.first.id;
+      _selectedTechId ??= ranked.first.id;
     });
-
-    final targets = techPoints
-        .take(_maxRouteTargets)
-        .map((t) => RouteTarget(
-      id: t.id,
-      point: LatLng(t.latitude!, t.longitude!),
-      fallbackKm: t.distanceKm,
-    ))
-        .toList();
 
     bool cancelled() => !mounted || requestId != _routeRequestId;
 
     await RouteService.instance.fetchMany(
       origin: origin,
-      targets: targets,
+      targets: [
+        for (final g in groups)
+          RouteTarget(
+            id: g.lead.id,
+            point: g.point,
+            fallbackKm: g.lead.distanceKm,
+          ),
+      ],
       batchSize: _routeBatchSize,
       isCancelled: cancelled,
       onRoute: (id, route) {
         if (cancelled()) return;
-        setState(() => _routesData[id] = route);
+        setState(() {
+          for (final t in byLead[id]?.members ?? const <Technician>[]) {
+            _routesData[t.id] = route;
+          }
+        });
       },
     );
 
     if (cancelled()) return;
 
     setState(() => _isFetchingRoutes = false);
-    _fitAllMarkers(origin, techPoints);
+    _fitAllMarkers(origin, ranked);
   }
 
   Future<void> _refresh() async {
-    final techProvider = context.read<TechnicianProvider>();
+    final provider = context.read<TechnicianProvider>();
 
     setState(() {
       _routeRequestId++;
       _routesData.clear();
       _isFetchingRoutes = false;
       _selectedTechId = null;
-      _cachedSortedTechs = [];
-      _cachedSourceTechs = [];
+      _cachedSource = null;
+      _mapReady = false; // the map is rebuilt while loading
     });
 
-    await techProvider.refreshLastSearch();
+    await provider.refreshLastSearch();
     if (!mounted) return;
 
     await _fetchRoutesForTechnicians();
   }
 
+  // ==============================================================
+  // CAMERA
+  // ==============================================================
+
   void _zoomBy(double delta) {
+    if (!_mapReady || !mounted) return;
     final camera = _mapController.camera;
-    final newZoom = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
-    _mapController.move(camera.center, newZoom);
+    _mapController.move(
+      camera.center,
+      (camera.zoom + delta).clamp(_minZoom, _maxZoom).toDouble(),
+    );
   }
 
-  /// fitCamera guarded so a bad bounds/constraint combination can never
-  /// crash the screen.
+  /// fitCamera guarded so a bad bounds/constraint pair can never crash.
   void _safeFit(CameraFit fit) {
-    if (!mounted) return;
+    if (!_mapReady || !mounted) return;
     try {
       _mapController.fitCamera(fit);
     } catch (e) {
@@ -208,37 +253,56 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
     }
   }
 
-  void _fitAllMarkers(LatLng? searchPoint, List<Technician> techPoints) {
-    final List<LatLng> allPoints = [];
-    if (searchPoint != null) allPoints.add(searchPoint);
-    allPoints.addAll(
-        techPoints.map((t) => LatLng(t.latitude!, t.longitude!)));
+  /// Identical positions count once, so the camera never gets a zero-size box.
+  void _fitAllMarkers(LatLng? searchPoint, List<Technician> techs) {
+    if (!_mapReady || !mounted) return;
 
-    if (allPoints.isEmpty) return;
-    if (allPoints.length == 1) {
-      _mapController.move(allPoints.first, 14);
+    final seen = <String>{};
+    final points = <LatLng>[];
+
+    void add(LatLng p) {
+      final key =
+          '${p.latitude.toStringAsFixed(5)},${p.longitude.toStringAsFixed(5)}';
+      if (seen.add(key)) points.add(p);
+    }
+
+    if (searchPoint != null) add(searchPoint);
+    for (final t in techs) {
+      if (t.latitude != null && t.longitude != null) {
+        add(LatLng(t.latitude!, t.longitude!));
+      }
+    }
+
+    if (points.isEmpty) return;
+    if (points.length == 1) {
+      _mapController.move(points.first, 14);
       return;
     }
 
-    final bounds = LatLngBounds.fromPoints(allPoints);
     _safeFit(
       CameraFit.bounds(
-        bounds: bounds,
+        bounds: LatLngBounds.fromPoints(points),
         padding: const EdgeInsets.fromLTRB(50, 90, 50, 200),
+        maxZoom: 16,
       ),
     );
   }
 
+  void _fitCurrent() {
+    if (!_mapReady || !mounted) return;
+    final p = context.read<TechnicianProvider>();
+    _fitAllMarkers(_originOf(p), _rankedFor(p));
+  }
+
   void _scrollCardIntoView(int techId) {
-    if (!_bottomScrollController.hasClients) return;
-    final index = _lastSorted.indexWhere((t) => t.id == techId);
+    if (!_cardsController.hasClients) return;
+    final index = _cachedSorted.indexWhere((t) => t.id == techId);
     if (index < 0) return;
 
-    final target = index * (_lastCardWidth + _cardGap);
-    final max = _bottomScrollController.position.maxScrollExtent;
-
-    _bottomScrollController.animateTo(
-      target.clamp(0.0, max),
+    _cardsController.animateTo(
+      (index * (_cardWidth + _cardGap))
+          .clamp(0.0, _cardsController.position.maxScrollExtent)
+          .toDouble(),
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
     );
@@ -248,55 +312,31 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
     setState(() => _selectedTechId = tech.id);
     _scrollCardIntoView(tech.id);
 
-    if (searchPoint != null) {
-      final bounds = LatLngBounds.fromPoints([
-        searchPoint,
-        LatLng(tech.latitude!, tech.longitude!),
-      ]);
-      _safeFit(
-        CameraFit.bounds(
-          bounds: bounds,
-          padding: const EdgeInsets.fromLTRB(70, 110, 70, 230),
-        ),
-      );
+    if (searchPoint == null || tech.latitude == null || tech.longitude == null) {
+      return;
     }
+    final target = LatLng(tech.latitude!, tech.longitude!);
+    if (target.latitude == searchPoint.latitude &&
+        target.longitude == searchPoint.longitude) {
+      if (_mapReady) _mapController.move(target, 15);
+      return;
+    }
+    _safeFit(
+      CameraFit.bounds(
+        bounds: LatLngBounds.fromPoints([searchPoint, target]),
+        padding: const EdgeInsets.fromLTRB(70, 110, 70, 230),
+        maxZoom: 16,
+      ),
+    );
   }
 
-  Future<void> _openDirectionsInGoogleMaps(
-      BuildContext context, {
-        required LatLng? origin,
-        required LatLng destination,
-      }) async {
-    final Uri url;
-    if (origin != null) {
-      url = Uri.parse(
-        'https://www.google.com/maps/dir/?api=1'
-            '&origin=${origin.latitude},${origin.longitude}'
-            '&destination=${destination.latitude},${destination.longitude}'
-            '&travelmode=driving',
-      );
-    } else {
-      url = Uri.parse(
-        'https://www.google.com/maps/search/?api=1'
-            '&query=${destination.latitude},${destination.longitude}',
-      );
-    }
-
-    // Resolve the message before any await so context is never used
-    // across an async gap.
-    final failMessage = context.t.nearbyCouldNotOpenMaps;
-    final messenger = ScaffoldMessenger.of(context);
-
-    bool launched = false;
-    try {
-      launched = await launchUrl(url, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      launched = false;
-    }
-
-    if (!launched && mounted) {
-      messenger.showSnackBar(SnackBar(content: Text(failMessage)));
-    }
+  /// Tap on a marker. When several fundis share the place, each tap selects
+  /// the next one.
+  void _selectGroup(TechnicianGroup group, LatLng? searchPoint) {
+    var next = group.lead;
+    final i = group.members.indexWhere((t) => t.id == _selectedTechId);
+    if (i >= 0) next = group.members[(i + 1) % group.count];
+    _selectTechnician(next, searchPoint);
   }
 
   // ==============================================================
@@ -305,34 +345,20 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
 
   @override
   Widget build(BuildContext context) {
-    final techProvider = context.watch<TechnicianProvider>();
+    final provider = context.watch<TechnicianProvider>();
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
-    final searchPoint = techProvider.hasSearchOrigin
-        ? LatLng(techProvider.searchLat!, techProvider.searchLng!)
-        : null;
-
-    final techPoints = techProvider.technicians
-        .where((t) => t.latitude != null && t.longitude != null)
-        .toList();
-
-    // Cache sorting: only re-sort when the list identity changes
-    if (!identical(techPoints, _cachedSourceTechs)) {
-      _cachedSourceTechs = techPoints;
-      _cachedSortedTechs = [...techPoints]..sort(Technician.byRank);
-    }
-    final sortedTechs = _cachedSortedTechs;
-    _lastSorted = sortedTechs;
+    final searchPoint = _originOf(provider);
+    final ranked = _rankedFor(provider);
 
     final LatLng center;
-    double zoom = 13;
-
+    var zoom = 13.0;
     if (searchPoint != null) {
       center = searchPoint;
-    } else if (techPoints.isNotEmpty) {
-      center = LatLng(techPoints.first.latitude!, techPoints.first.longitude!);
-      if (techPoints.length > 1) zoom = 12;
+    } else if (ranked.isNotEmpty) {
+      center = LatLng(ranked.first.latitude!, ranked.first.longitude!);
+      if (ranked.length > 1) zoom = 12;
     } else {
       center = TanzaniaMap.center;
       zoom = TanzaniaMap.defaultZoom;
@@ -342,8 +368,8 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          techProvider.searchPlace != null
-              ? '${l10n.near} "${techProvider.searchPlace}"'
+          provider.searchPlace != null
+              ? '${l10n.near} "${provider.searchPlace}"'
               : l10n.nearbyMap,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -367,35 +393,26 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: Colors.white),
             onPressed: _refresh,
-            tooltip: context.t.nearbyRefresh,
+            tooltip: l10n.nearbyRefresh,
           ),
         ],
       ),
-      body: techProvider.isLoading
+      body: provider.isLoading
           ? const Center(
         child: CircularProgressIndicator(color: AppTheme.primary),
       )
-          : techPoints.isEmpty
-          ? _buildEmptyState(context, theme)
-          : _buildMap(
-        context,
-        theme,
-        techProvider,
-        sortedTechs,
-        searchPoint,
-        center,
-        zoom,
-      ),
+          : ranked.isEmpty
+          ? _buildEmptyState(theme)
+          : _buildMap(theme, provider, ranked, searchPoint, center, zoom),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, ThemeData theme) {
+  Widget _buildEmptyState(ThemeData theme) {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.map_outlined,
                 size: 64, color: theme.hintColor.withValues(alpha: 0.4)),
@@ -409,8 +426,8 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
             Text(
               context.t.nearbyTryAnotherLocation,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.hintColor),
+              style:
+              theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
             ),
           ],
         ),
@@ -419,27 +436,41 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
   }
 
   Widget _buildMap(
-      BuildContext context,
       ThemeData theme,
-      TechnicianProvider techProvider,
-      List<Technician> sortedTechs,
+      TechnicianProvider provider,
+      List<Technician> ranked,
       LatLng? searchPoint,
       LatLng center,
       double zoom,
       ) {
     final mq = MediaQuery.of(context);
     final ink = _ink(theme);
-    final safeBottom = mq.padding.bottom;
 
-    final cardWidth = (mq.size.width * 0.78).clamp(250.0, 320.0);
-    _lastCardWidth = cardWidth;
+    _cardWidth = (mq.size.width * 0.78).clamp(250.0, 320.0);
 
     const cardsHeight = 118.0;
-    final cardsBottom = 26.0 + safeBottom;
+    final cardsBottom = 26.0 + mq.padding.bottom;
     final controlsBottom = cardsHeight + cardsBottom + 14;
 
-    final radiusKmValue = techProvider.searchRadiusKm ?? _fallbackRadiusKm;
-    final radiusMeters = radiusKmValue * 1000.0;
+    final radiusKm = provider.searchRadiusKm ?? _fallbackRadiusKm;
+
+    // One line / one marker per place.
+    final groups = groupByLocation(ranked);
+
+    _mapOptions ??= MapOptions(
+      initialCenter: center,
+      initialZoom: zoom,
+      minZoom: _minZoom,
+      maxZoom: _maxZoom,
+      cameraConstraint: TanzaniaMap.constraint,
+      onMapReady: () {
+        _mapReady = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitCurrent());
+      },
+      onTap: (_, __) {
+        if (_selectedTechId != null) setState(() => _selectedTechId = null);
+      },
+    );
 
     return Stack(
       children: [
@@ -447,80 +478,61 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
         RepaintBoundary(
           child: FlutterMap(
             mapController: _mapController,
-            options: MapOptions(
-              initialCenter: center,
-              initialZoom: zoom,
-              minZoom: _minZoom,
-              maxZoom: _maxZoom,
-              cameraConstraint: TanzaniaMap.constraint,
-              onTap: (_, __) {
-                if (_selectedTechId != null) {
-                  setState(() => _selectedTechId = null);
-                }
-              },
-            ),
+            options: _mapOptions!,
             children: [
               TileLayer(
-                urlTemplate:
-                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: _userAgentPackageName,
                 maxZoom: 19,
               ),
-
               if (searchPoint != null)
                 CircleLayer(
                   circles: [
                     CircleMarker(
                       point: searchPoint,
-                      radius: radiusMeters,
+                      radius: radiusKm * 1000.0,
                       useRadiusInMeter: true,
                       color: AppTheme.primary.withValues(alpha: 0.04),
-                      borderColor:
-                      AppTheme.primary.withValues(alpha: 0.2),
+                      borderColor: AppTheme.primary.withValues(alpha: 0.2),
                       borderStrokeWidth: 1.5,
                     ),
                   ],
                 ),
-
               if (searchPoint != null)
                 PolylineLayer(
                   polylines: buildRoutePolylines(
                     routes: {
-                      for (final tech in sortedTechs)
-                        if (_routesData[tech.id] != null)
-                          tech.id: _routesData[tech.id]!,
+                      for (final g in groups)
+                        if (_routesData[g.lead.id] != null)
+                          g.lead.id: _routesData[g.lead.id]!,
                     },
-                    selectedId: _selectedTechId,
+                    selectedId: leadIdFor(groups, _selectedTechId),
                     lineColor: AppTheme.primary,
                     selectedColor: _gold,
                   ),
                 ),
-
               MarkerLayer(
                 markers: [
                   if (searchPoint != null) ...[
                     _buildOriginPulse(searchPoint),
                     _buildOriginMarker(searchPoint),
                   ],
-                  // Drawn worst-to-best so top picks sit on top
-                  ...sortedTechs.reversed.map(
-                        (tech) => _buildTechnicianMarker(
-                      tech,
+                  // Worst-to-best so top picks sit on top.
+                  for (final group in groups.reversed)
+                    _buildGroupMarker(
+                      group,
                       searchPoint,
-                      isSelected: _selectedTechId == tech.id,
+                      isSelected: group.contains(_selectedTechId),
                     ),
-                  ),
                 ],
               ),
-
               RichAttributionWidget(
                 alignment: AttributionAlignment.bottomLeft,
                 attributions: [
                   TextSourceAttribution(
                     '© OpenStreetMap contributors',
                     onTap: () => launchUrl(
-                      Uri.parse(
-                          'https://www.openstreetmap.org/copyright'),
+                      Uri.parse('https://www.openstreetmap.org/copyright'),
                     ),
                   ),
                 ],
@@ -536,8 +548,7 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
           right: 16,
           child: Center(
             child: Container(
-              padding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(14),
@@ -555,10 +566,7 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                   Icon(Icons.location_on_rounded, size: 16, color: ink),
                   const SizedBox(width: 6),
                   Text(
-                    context.t.nearbyMapSummary(
-                      sortedTechs.length,
-                      radiusKmValue,
-                    ),
+                    context.t.nearbyMapSummary(ranked.length, radiusKm),
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: ink,
@@ -603,14 +611,14 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
               _MapControlButton(
                 icon: Icons.center_focus_strong_rounded,
                 tooltip: context.t.nearbyFitAll,
-                onPressed: () => _fitAllMarkers(searchPoint, sortedTechs),
+                onPressed: () => _fitAllMarkers(searchPoint, ranked),
                 highlighted: true,
               ),
             ],
           ),
         ),
 
-        // HORIZONTAL CARD LIST
+        // HORIZONTAL CARD LIST (every technician)
         Positioned(
           left: 0,
           right: 0,
@@ -619,23 +627,21 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
             height: cardsHeight,
             child: RepaintBoundary(
               child: ListView.separated(
-                controller: _bottomScrollController,
+                controller: _cardsController,
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                itemCount: sortedTechs.length,
+                itemCount: ranked.length,
                 cacheExtent: 400,
-                separatorBuilder: (_, __) =>
-                const SizedBox(width: _cardGap),
+                separatorBuilder: (_, __) => const SizedBox(width: _cardGap),
                 itemBuilder: (context, index) {
-                  final tech = sortedTechs[index];
-                  final isSelected = _selectedTechId == tech.id;
+                  final tech = ranked[index];
                   return RepaintBoundary(
                     child: _buildHorizontalCard(
                       tech,
                       index + 1,
                       searchPoint,
-                      isSelected,
-                      cardWidth,
+                      _selectedTechId == tech.id,
+                      _cardWidth,
                     ),
                   );
                 },
@@ -648,7 +654,7 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
   }
 
   // ==============================================================
-  // ORIGIN MARKERS
+  // MARKERS
   // ==============================================================
 
   Marker _buildOriginPulse(LatLng point) {
@@ -721,25 +727,58 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
     );
   }
 
-  // ==============================================================
-  // TECHNICIAN MARKER
-  // ==============================================================
+  Widget _photo(Technician tech, double size) {
+    final fallback = Icon(Icons.build_rounded,
+        color: AppTheme.primary, size: size * 0.46);
+    if (tech.profilePhoto == null) return fallback;
+    return ClipOval(
+      child: Image.network(
+        ImageUtils.getFullImageUrl(tech.profilePhoto!),
+        fit: BoxFit.cover,
+        cacheWidth: (size * 2).round(),
+        cacheHeight: (size * 2).round(),
+        errorBuilder: (_, __, ___) => fallback,
+      ),
+    );
+  }
 
-  Marker _buildTechnicianMarker(
-      Technician tech,
+  /// One marker per place; the best ranked fundi at that place is shown.
+  Marker _buildGroupMarker(
+      TechnicianGroup group,
       LatLng? searchPoint, {
         required bool isSelected,
       }) {
-    final routeData = _routesData[tech.id];
-    final distance = routeData?.distanceKm ?? tech.distanceKm;
+    final tech = group.lead;
+    final distance = _routesData[tech.id]?.distanceKm ?? tech.distanceKm;
+
+    final avatar = Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        border: Border.all(
+          color: isSelected ? _gold : AppTheme.primary,
+          width: isSelected ? 2.8 : 2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: _photo(tech, 48),
+    );
 
     return Marker(
-      point: LatLng(tech.latitude!, tech.longitude!),
+      point: group.point,
       width: 90,
       height: 110,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _selectTechnician(tech, searchPoint),
+        onTap: () => _selectGroup(group, searchPoint),
         child: AnimatedScale(
           scale: isSelected ? 1.12 : 1.0,
           duration: const Duration(milliseconds: 180),
@@ -747,41 +786,7 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  border: Border.all(
-                    color: isSelected ? _gold : AppTheme.primary,
-                    width: isSelected ? 2.8 : 2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: tech.profilePhoto != null
-                    ? ClipOval(
-                  child: Image.network(
-                    ImageUtils.getFullImageUrl(tech.profilePhoto!),
-                    fit: BoxFit.cover,
-                    cacheWidth: 96,
-                    cacheHeight: 96,
-                    errorBuilder: (_, __, ___) => const Icon(
-                      Icons.build_rounded,
-                      color: AppTheme.primary,
-                      size: 22,
-                    ),
-                  ),
-                )
-                    : const Icon(Icons.build_rounded,
-                    color: AppTheme.primary, size: 22),
-              ),
+              withCountBadge(avatar, group.count),
               const SizedBox(height: 5),
               Container(
                 padding:
@@ -869,22 +874,7 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                       width: 2,
                     ),
                   ),
-                  child: tech.profilePhoto != null
-                      ? ClipOval(
-                    child: Image.network(
-                      ImageUtils.getFullImageUrl(tech.profilePhoto!),
-                      fit: BoxFit.cover,
-                      cacheWidth: 92,
-                      cacheHeight: 92,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.build_rounded,
-                        color: AppTheme.primary,
-                        size: 22,
-                      ),
-                    ),
-                  )
-                      : const Icon(Icons.build_rounded,
-                      color: AppTheme.primary, size: 22),
+                  child: _photo(tech, 46),
                 ),
                 Positioned(
                   left: -4,
@@ -908,7 +898,6 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                 ),
               ],
             ),
-
             const SizedBox(width: 10),
 
             // Info
@@ -946,11 +935,8 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                   Row(
                     children: [
                       if (tech.rating > 0) ...[
-                        const Icon(
-                          Icons.star_rounded,
-                          color: AppTheme.secondary,
-                          size: 14,
-                        ),
+                        const Icon(Icons.star_rounded,
+                            color: AppTheme.secondary, size: 14),
                         const SizedBox(width: 2),
                         Text(
                           tech.rating.toStringAsFixed(1),
@@ -993,57 +979,30 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
                 ],
               ),
             ),
-
             const SizedBox(width: 6),
 
             // Actions
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Tooltip(
-                  message: context.t.nearbyViewProfile,
-                  child: Material(
-                    color: AppTheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _openProfile(tech.id),
-                      child: SizedBox(
-                        width: 38,
-                        height: 38,
-                        child: Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          color: ink,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
+                _cardAction(
+                  tooltip: context.t.nearbyViewProfile,
+                  color: AppTheme.primary.withValues(alpha: 0.10),
+                  icon: Icons.arrow_forward_ios_rounded,
+                  iconColor: ink,
+                  iconSize: 16,
+                  onTap: () => _openProfile(tech.id),
                 ),
                 const SizedBox(height: 6),
-                Tooltip(
-                  message: context.t.nearbyDirections,
-                  child: Material(
-                    color: _gold,
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => _openDirectionsInGoogleMaps(
-                        context,
-                        origin: searchPoint,
-                        destination:
-                        LatLng(tech.latitude!, tech.longitude!),
-                      ),
-                      child: const SizedBox(
-                        width: 38,
-                        height: 38,
-                        child: Icon(
-                          Icons.directions_rounded,
-                          color: AppTheme.primary,
-                          size: 20,
-                        ),
-                      ),
-                    ),
+                _cardAction(
+                  tooltip: context.t.nearbyDirections,
+                  color: _gold,
+                  icon: Icons.directions_rounded,
+                  iconColor: AppTheme.primary,
+                  iconSize: 20,
+                  onTap: () => _openDirectionsInGoogleMaps(
+                    origin: searchPoint,
+                    destination: LatLng(tech.latitude!, tech.longitude!),
                   ),
                 ),
               ],
@@ -1054,9 +1013,34 @@ class _NearbyMapScreenState extends State<NearbyMapScreen>
     );
   }
 
+  Widget _cardAction({
+    required String tooltip,
+    required Color color,
+    required IconData icon,
+    required Color iconColor,
+    required double iconSize,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, color: iconColor, size: iconSize),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _miniChip(IconData icon, String text) {
-    final theme = Theme.of(context);
-    final ink = _ink(theme);
+    final ink = _ink(Theme.of(context));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
@@ -1112,11 +1096,7 @@ class _MapControlButton extends StatelessWidget {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onPressed,
-        icon: Icon(
-          icon,
-          color: highlighted ? _gold : _ink(theme),
-          size: 22,
-        ),
+        icon: Icon(icon, color: highlighted ? _gold : _ink(theme), size: 22),
         constraints: const BoxConstraints(minWidth: 46, minHeight: 46),
       ),
     );

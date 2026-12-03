@@ -1,46 +1,23 @@
 // lib/screens/home/nearby_screen.dart
 //
-// Nearby Fundi - clean, borderless UI (login-guarded actions + road routes)
-// Search is strictly "nearby": 15 km first, widening up to 100 km max.
-// Results are ranked by the server (rating, jobs, requests, reviews,
-// post likes/comments, proximity).
+// Nearby Fundi: strictly "nearby" search (15 km first, widening to 100 km),
+// ranked by the server, login-guarded, with road routes.
 //
-// Map lifecycle (fixes "MapCamera is no longer within the cameraConstraint
-// after an option change"):
-// - MapOptions is built EXACTLY ONCE (first frame). Later origin changes go
-//   through _mapController.move(), never through a rebuilt MapOptions.
-// - Every move / fit / zoom is routed through _applyCamera(), which clamps
-//   the camera to TanzaniaMap before touching the controller.
-// - fitCamera() is only called with minZoom >= TanzaniaMap.minZoom and bounds
-//   pre-clamped to Tanzania, so its result is always in-constraint.
+// Map
+// - MapOptions is built EXACTLY ONCE; later camera changes go through
+//   _applyCamera / _fitBoundsSafely, which clamp to TanzaniaMap.
+// - Fundis at the same place share ONE marker with a count badge; tapping it
+//   opens the list of everyone there. Road routes are fetched once per place.
+// - _fitBoundsSafely gives zero-size bounds a minimum size, so identical
+//   positions zoom IN on the place instead of out to the whole country.
 //
-// UI notes:
-// - Suggestion list: ListTiles sit on a real Material (fixes the
-//   "ListTile background color or ink splashes may be invisible" assertion).
-// - Filter chips: background is painted by Material (not a child
-//   AnimatedContainer) so their ink splash is visible.
-// - A "clear search" button sits right after the yellow search button and
-//   only shows when there is something to clear.
-// - All user-facing strings come from AppLocalizations (en / sw).
+// Search
+// - Location field auto-fills with the user's current location (editable).
+// - Services only (no categories). Typing a service auto-selects its chip.
+// - After every SUCCESSFUL search the service + place + coordinates are
+//   committed to BookingPrefill, and every path into a profile re-applies it.
 //
-// Search engine:
-// - The location field is auto-filled with the user's current location by
-//   default (editable; the "my location" button re-detects it). It waits for
-//   the saved session to load, falls back to a recent last-known position,
-//   and retries when the user returns after enabling location.
-// - SERVICES ONLY: no category fetching / filtering in the search engine
-//   (categories stay on the backend).
-// - Typing a specific service (e.g. "AC Repair") auto-selects the matching
-//   service chip (tick state) and moves it to the front of the row.
-//
-// Booking pre-fill (search -> profile -> booking dialog):
-// - After every SUCCESSFUL search, the service (id, name, typed text) and the
-//   searched place with its coordinates (e.g. "Bunju") are committed to
-//   BookingPrefill as one SearchContext. Coordinates come from the server's
-//   search origin, else the picked / passed coordinates, else a client-side
-//   geocode of the typed place.
-// - Every path into a technician profile re-applies that SearchContext first,
-//   so the booking dialog opens with the searched service and location.
+// All user-facing strings come from AppLocalizations (en / sw).
 
 import 'dart:async';
 import 'dart:convert';
@@ -69,14 +46,11 @@ import '../../services/route_service.dart';
 import '../../utils/auth_guard.dart';
 import '../../utils/booking_prefill.dart';
 import '../../utils/image_utils.dart';
+import '../../utils/technician_groups.dart';
 import '../../widgets/route_polylines.dart';
 import '../../widgets/safe_network_image.dart';
 import 'map_location_picker_screen.dart';
 import 'nearby_map_screen.dart';
-
-// ================================================================
-// LOCALIZATION SHORTCUT
-// ================================================================
 
 extension _NearbyL10n on BuildContext {
   AppLocalizations get t => AppLocalizations.of(this)!;
@@ -93,26 +67,18 @@ class ResponsiveConstants {
   static double _width(BuildContext context) =>
       MediaQuery.sizeOf(context).width;
 
-  static double getPadding(BuildContext context) {
+  static T _pick<T>(BuildContext context, T mobile, T tablet, T desktop) {
     final width = _width(context);
-    if (width < mobileBreakpoint) return 12.0;
-    if (width < desktopBreakpoint) return 14.0;
-    return 16.0;
+    if (width < mobileBreakpoint) return mobile;
+    if (width < desktopBreakpoint) return tablet;
+    return desktop;
   }
 
-  static double getAvatarSize(BuildContext context) {
-    final width = _width(context);
-    if (width < mobileBreakpoint) return 40.0;
-    if (width < desktopBreakpoint) return 46.0;
-    return 52.0;
-  }
-
-  static int getGridColumns(BuildContext context) {
-    final width = _width(context);
-    if (width < mobileBreakpoint) return 1;
-    if (width < desktopBreakpoint) return 2;
-    return 3;
-  }
+  static double getPadding(BuildContext c) => _pick(c, 12.0, 14.0, 16.0);
+  static double getAvatarSize(BuildContext c) => _pick(c, 40.0, 46.0, 52.0);
+  static int getGridColumns(BuildContext c) => _pick(c, 1, 2, 3);
+  static double getMarkerWidth(BuildContext c) => _pick(c, 80.0, 90.0, 100.0);
+  static double getMarkerHeight(BuildContext c) => _pick(c, 84.0, 96.0, 108.0);
 
   static bool isTablet(BuildContext context) {
     final width = _width(context);
@@ -121,20 +87,6 @@ class ResponsiveConstants {
 
   static bool isDesktop(BuildContext context) =>
       _width(context) >= desktopBreakpoint;
-
-  static double getMarkerWidth(BuildContext context) {
-    final width = _width(context);
-    if (width < mobileBreakpoint) return 80.0;
-    if (width < desktopBreakpoint) return 90.0;
-    return 100.0;
-  }
-
-  static double getMarkerHeight(BuildContext context) {
-    final width = _width(context);
-    if (width < mobileBreakpoint) return 84.0;
-    if (width < desktopBreakpoint) return 96.0;
-    return 108.0;
-  }
 }
 
 // ================================================================
@@ -170,8 +122,7 @@ class NearbyConstants {
   /// Oldest cached position accepted when a fresh fix cannot be obtained.
   static const Duration maxLastKnownAge = Duration(minutes: 15);
 
-  /// When true, the search also runs automatically right after the current
-  /// location is auto-filled. Default: only fill the field.
+  /// When true, the search also runs right after the location is auto-filled.
   static const bool autoSearchAfterLocate = false;
 }
 
@@ -202,10 +153,6 @@ Color _tone(BuildContext context, Color color) {
   if (color == AppTheme.accent) return _darkAccentTone;
   return color;
 }
-
-// ================================================================
-// SMALL VALUE TYPES
-// ================================================================
 
 class _Place {
   final String name;
@@ -246,12 +193,11 @@ class _NearbyScreenState extends State<NearbyScreen>
 
   late final AnimationController _pulseController;
 
-  // Stable interaction options — never recreate.
   static const InteractionOptions _interactionOptions = InteractionOptions(
     flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
   );
 
-  // MapOptions is built EXACTLY ONCE at mount.
+  // Built EXACTLY ONCE at mount.
   MapOptions? _mapOptions;
 
   bool _mapReady = false;
@@ -263,8 +209,8 @@ class _NearbyScreenState extends State<NearbyScreen>
   int? _selectedServiceId;
   int? _selectedTechnicianId;
 
-  /// True when the selected service was picked automatically from the typed
-  /// service query (so it can be un-picked again when the query changes).
+  /// True when the selected service was picked from the typed service query
+  /// (so it can be un-picked again when the query changes).
   bool _autoServiceSelected = false;
 
   String _serviceSearchQuery = '';
@@ -281,18 +227,16 @@ class _NearbyScreenState extends State<NearbyScreen>
   int _searchRequestId = 0;
   _Place? _pickedPlace;
 
-  /// Text put in the location field by auto-detect. While the field still
-  /// holds it, it does not count as something the user needs to clear.
+  /// Text put in the location field by auto-detect; while the field still holds
+  /// it, it does not count as something the user needs to clear.
   String? _autoFilledLocation;
 
-  /// True once the first automatic location fill has been started.
   bool _autoFillStarted = false;
 
-  /// True after the user edits the location field, so a background retry
-  /// never overrides their choice (including deliberately leaving it empty).
+  /// Set once the user edits the location field, so background retries never
+  /// override their choice (including deliberately leaving it empty).
   bool _userEditedLocation = false;
 
-  /// Service list last seen, used to re-match typed text when it (re)loads.
   Object? _serviceCatalogRef;
 
   SharedPreferences? _prefs;
@@ -332,8 +276,7 @@ class _NearbyScreenState extends State<NearbyScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final settings = context.read<SettingsProvider>();
-      _currentLocale = settings.locale;
+      _currentLocale = context.read<SettingsProvider>().locale;
       context.read<ServiceProvider>().fetchServices(locale: _currentLocale);
       _loadSearchHistory();
     });
@@ -368,7 +311,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
-  // SAFE CAMERA APPLICATION
+  // SAFE CAMERA
   // ==============================================================
 
   LatLng _clampCenter(LatLng c) {
@@ -396,18 +339,42 @@ class _NearbyScreenState extends State<NearbyScreen>
   void _fitBoundsSafely(LatLngBounds bounds, EdgeInsets padding) {
     if (!_mapReady || !mounted) return;
 
+    // Identical positions give a zero-size box. Give it a minimum size
+    // (about 1 km) so the camera zooms IN instead of falling back to the
+    // whole country.
+    const minSpan = 0.01;
+    var south = bounds.south;
+    var north = bounds.north;
+    var west = bounds.west;
+    var east = bounds.east;
+
+    if (north - south < minSpan) {
+      final mid = (north + south) / 2;
+      south = mid - minSpan / 2;
+      north = mid + minSpan / 2;
+    }
+    if (east - west < minSpan) {
+      final mid = (east + west) / 2;
+      west = mid - minSpan / 2;
+      east = mid + minSpan / 2;
+    }
+
     final b = TanzaniaMap.bounds;
     final sw = LatLng(
-      bounds.south.clamp(b.south, b.north),
-      bounds.west.clamp(b.west, b.east),
+      south.clamp(b.south, b.north),
+      west.clamp(b.west, b.east),
     );
     final ne = LatLng(
-      bounds.north.clamp(b.south, b.north),
-      bounds.east.clamp(b.west, b.east),
+      north.clamp(b.south, b.north),
+      east.clamp(b.west, b.east),
     );
 
     if (sw.latitude >= ne.latitude || sw.longitude >= ne.longitude) {
-      _applyCamera(TanzaniaMap.center, TanzaniaMap.defaultZoom);
+      _applyCamera(
+        LatLng((sw.latitude + ne.latitude) / 2,
+            (sw.longitude + ne.longitude) / 2),
+        14,
+      );
       return;
     }
 
@@ -431,10 +398,6 @@ class _NearbyScreenState extends State<NearbyScreen>
       _applyCamera(TanzaniaMap.center, TanzaniaMap.defaultZoom);
     }
   }
-
-  // ==============================================================
-  // PULSE
-  // ==============================================================
 
   void _syncPulse(bool needed) {
     if (needed == _pulseController.isAnimating) return;
@@ -471,9 +434,9 @@ class _NearbyScreenState extends State<NearbyScreen>
     final prefs = await _getPrefs();
     if (!mounted) return;
     final key = _historyKey;
-    final history = List<String>.from(prefs.getStringList(key) ?? const []);
-    history.remove(place);
-    history.insert(0, place);
+    final history = List<String>.from(prefs.getStringList(key) ?? const [])
+      ..remove(place)
+      ..insert(0, place);
     if (history.length > NearbyConstants.maxHistoryEntries) {
       history.removeLast();
     }
@@ -494,9 +457,8 @@ class _NearbyScreenState extends State<NearbyScreen>
   // CURRENT LOCATION (auto-fill, editable)
   // ==============================================================
 
-  /// Starts the default location fill once the user is known to be logged in.
-  /// Called from build, because the saved session loads asynchronously and
-  /// may not be ready on the first frame.
+  /// Starts the default location fill once the user is known to be logged in
+  /// (called from build: the saved session loads asynchronously).
   void _scheduleInitialAutoFill() {
     if (_autoFillStarted) return;
     _autoFillStarted = true;
@@ -506,9 +468,8 @@ class _NearbyScreenState extends State<NearbyScreen>
     });
   }
 
-  /// Fills the field after the user enables GPS or grants permission in system
-  /// settings. It never prompts: a prompt also fires "resumed" when closed,
-  /// which would loop.
+  /// Fills the field after the user enables GPS / permission in system
+  /// settings. Never prompts (a prompt also fires "resumed" and would loop).
   Future<void> _retryAutoFillOnResume() async {
     if (!mounted ||
         !_autoFillStarted ||
@@ -559,24 +520,22 @@ class _NearbyScreenState extends State<NearbyScreen>
     }
   }
 
-  /// Detects the user's position and puts a readable place name in the
-  /// location field.
-  ///
-  /// [silent] = true (first open): no snackbars, never overwrites text the
-  /// user already typed. [silent] = false (tap on the "my location" button):
-  /// shows feedback and always replaces the field.
+  bool get _locationTakenByUser =>
+      _userEditedLocation || _locationController.text.trim().isNotEmpty;
+
+  /// [silent] = true (first open): no snackbars, never overwrites text the user
+  /// typed. [silent] = false ("my location" button): shows feedback and always
+  /// replaces the field.
   Future<void> _fillCurrentLocation({required bool silent}) async {
     if (_isLocating || !mounted) return;
     if (!AuthGuard.isLoggedIn(context)) return;
 
-    // Resolve strings BEFORE any await.
-    final l10n = AppLocalizations.of(context)!;
+    final l10n = AppLocalizations.of(context)!; // before any await
 
     setState(() => _isLocating = true);
 
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
+      if (!await Geolocator.isLocationServiceEnabled()) {
         if (!silent) {
           _showActionSnackBar(
             l10n.pickerEnableLocation,
@@ -616,20 +575,11 @@ class _NearbyScreenState extends State<NearbyScreen>
       }
 
       // The user may have started typing while we were locating.
-      if (silent &&
-          (_userEditedLocation ||
-              _locationController.text.trim().isNotEmpty)) {
-        return;
-      }
+      if (silent && _locationTakenByUser) return;
 
-      final name =
-          await _reverseGeocodeName(point) ?? _coordinateLabel(point);
+      final name = await _reverseGeocodeName(point) ?? _coordinateLabel(point);
       if (!mounted) return;
-      if (silent &&
-          (_userEditedLocation ||
-              _locationController.text.trim().isNotEmpty)) {
-        return;
-      }
+      if (silent && _locationTakenByUser) return;
 
       _suggestionDebounce?.cancel();
       _suggestionRequestId++;
@@ -716,20 +666,13 @@ class _NearbyScreenState extends State<NearbyScreen>
       return null;
     }
 
-    final village = pick([
-      'village',
-      'hamlet',
-      'suburb',
-      'neighbourhood',
-      'residential',
-      'quarter',
-    ]);
-    final district = pick(['county', 'state_district', 'district']);
-    final city = pick(['city', 'town', 'municipality']);
-    final region = pick(['state', 'region']);
-
     final parts = <String>[];
-    for (final c in [village, district, city, region]) {
+    for (final c in [
+      pick(['village', 'hamlet', 'suburb', 'neighbourhood', 'residential', 'quarter']),
+      pick(['county', 'state_district', 'district']),
+      pick(['city', 'town', 'municipality']),
+      pick(['state', 'region']),
+    ]) {
       if (c != null && !parts.contains(c)) parts.add(c);
     }
     if (parts.isNotEmpty) return parts.take(3).join(', ');
@@ -825,10 +768,7 @@ class _NearbyScreenState extends State<NearbyScreen>
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/search'
             '?q=${Uri.encodeComponent(query)}'
-            '&format=json'
-            '&addressdetails=1'
-            '&limit=8'
-            '&countrycodes=tz',
+            '&format=json&addressdetails=1&limit=8&countrycodes=tz',
       );
 
       final response = await _http
@@ -873,7 +813,8 @@ class _NearbyScreenState extends State<NearbyScreen>
   // ==============================================================
 
   Future<void> _openMapPicker() async {
-    if (!AuthGuard.ensure(context, message: context.t.nearbySearchLoginMessage)) {
+    if (!AuthGuard.ensure(context,
+        message: context.t.nearbySearchLoginMessage)) {
       return;
     }
 
@@ -917,15 +858,15 @@ class _NearbyScreenState extends State<NearbyScreen>
   // ==============================================================
 
   Future<void> _performSearch() async {
-    if (!AuthGuard.ensure(context, message: context.t.nearbySearchLoginMessage)) {
+    if (!AuthGuard.ensure(context,
+        message: context.t.nearbySearchLoginMessage)) {
       return;
     }
 
     final place = _locationController.text.trim();
 
     if (place.isEmpty) {
-      final l10n = AppLocalizations.of(context)!;
-      _showErrorSnackBar(l10n.pleaseEnterLocation);
+      _showErrorSnackBar(AppLocalizations.of(context)!.pleaseEnterLocation);
       return;
     }
 
@@ -980,8 +921,6 @@ class _NearbyScreenState extends State<NearbyScreen>
       return;
     }
 
-    // Snapshot the successful search (service + place + coordinates) so the
-    // profile and the booking dialog pre-fill from it.
     await _commitSearchContext(techProvider, place, lat, lng);
     if (!mounted || requestId != _searchRequestId) return;
 
@@ -1004,7 +943,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     return namesSelected ? null : query;
   }
 
-  /// SERVICES ONLY: categories are no longer sent from the search engine.
+  /// SERVICES ONLY: categories are not sent from the search engine.
   Future<bool> _fetchTechnicians(
       TechnicianProvider techProvider, {
         required String place,
@@ -1081,8 +1020,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     try {
       final url = Uri.parse(
         'https://nominatim.openstreetmap.org/search'
-            '?q=${Uri.encodeComponent(query)}'
-            '&format=json&limit=1&countrycodes=tz',
+            '?q=${Uri.encodeComponent(query)}&format=json&limit=1&countrycodes=tz',
       );
       final response = await _http
           .get(url, headers: {'User-Agent': 'NearbyFundi/1.0'})
@@ -1097,16 +1035,27 @@ class _NearbyScreenState extends State<NearbyScreen>
       if (lat == null || lng == null) return null;
       if (!TanzaniaMap.containsLatLng(LatLng(lat, lng))) return null;
 
-      final display = item['display_name']?.toString() ?? query;
-      return _Place(name: query, full: display, lat: lat, lng: lng);
+      return _Place(
+        name: query,
+        full: item['display_name']?.toString() ?? query,
+        lat: lat,
+        lng: lng,
+      );
     } catch (e) {
       debugPrint('geocodePlace error: $e');
       return null;
     }
   }
 
-  /// Snapshots the SUCCESSFUL search (service + place + coordinates) so the
-  /// profile and booking dialog can pre-fill from it.
+  String? _selectedServiceName() {
+    if (_selectedServiceId == null) return null;
+    for (final s in context.read<ServiceProvider>().localizedServices) {
+      if (s.id == _selectedServiceId) return s.name;
+    }
+    return null;
+  }
+
+  /// Snapshots the SUCCESSFUL search (service + place + coordinates).
   Future<void> _commitSearchContext(
       TechnicianProvider techProvider,
       String place,
@@ -1131,21 +1080,11 @@ class _NearbyScreenState extends State<NearbyScreen>
     }
     if (!mounted) return;
 
-    // Service: selected chip (id + name) and the typed text.
-    String? serviceName;
-    if (_selectedServiceId != null) {
-      for (final s in context.read<ServiceProvider>().localizedServices) {
-        if (s.id == _selectedServiceId) {
-          serviceName = s.name;
-          break;
-        }
-      }
-    }
     final query = _serviceSearchQuery.trim();
 
     BookingPrefill.commitSearch(SearchContext(
       serviceId: _selectedServiceId,
-      serviceName: serviceName,
+      serviceName: _selectedServiceName(),
       serviceQuery: query.isEmpty ? null : query,
       lat: oLat,
       lng: oLng,
@@ -1154,32 +1093,18 @@ class _NearbyScreenState extends State<NearbyScreen>
     ));
   }
 
-  /// Publishes the selected service (id + name) and the typed service text
-  /// while the user edits the filters (before the next search).
+  /// Publishes the selected service and the typed text while the user edits
+  /// the filters (before the next search).
   void _publishService() {
-    String? name;
-    if (_selectedServiceId != null) {
-      final all = context.read<ServiceProvider>().localizedServices;
-      for (final s in all) {
-        if (s.id == _selectedServiceId) {
-          name = s.name;
-          break;
-        }
-      }
-    }
-
+    final query = _serviceSearchQuery.trim();
     BookingPrefill.setService(
       id: _selectedServiceId,
-      name: name,
-      query: _serviceSearchQuery.trim().isEmpty
-          ? null
-          : _serviceSearchQuery.trim(),
+      name: _selectedServiceName(),
+      query: query.isEmpty ? null : query,
     );
   }
 
-  /// Every way into a profile goes through here (or re-applies the search
-  /// itself): the profile and booking dialog then see the search that
-  /// produced the results.
+  /// Every way into a profile re-applies the search that produced the results.
   void _openTechnicianProfile(BuildContext ctx, int technicianId) {
     BookingPrefill.reapplyLastSearch();
     Navigator.pushNamed(
@@ -1190,7 +1115,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
-  // ROAD ROUTES
+  // ROAD ROUTES (one request per place, shared by everyone at that place)
   // ==============================================================
 
   void _resetRoutes() {
@@ -1219,17 +1144,13 @@ class _NearbyScreenState extends State<NearbyScreen>
 
     final origin = LatLng(techProvider.searchLat!, techProvider.searchLng!);
 
-    final targets = _rankedValid(techProvider.technicians)
+    final groups = groupByLocation(_rankedValid(techProvider.technicians))
+        .where((g) => !_routesData.containsKey(g.lead.id))
         .take(NearbyConstants.maxRouteTargets)
-        .where((t) => !_routesData.containsKey(t.id))
-        .map((t) => RouteTarget(
-      id: t.id,
-      point: LatLng(t.latitude!, t.longitude!),
-      fallbackKm: t.distanceKm,
-    ))
         .toList();
+    if (groups.isEmpty) return;
 
-    if (targets.isEmpty) return;
+    final byLead = {for (final g in groups) g.lead.id: g};
 
     final requestId = ++_routeRequestId;
     setState(() => _isFetchingRoutes = true);
@@ -1238,12 +1159,21 @@ class _NearbyScreenState extends State<NearbyScreen>
 
     await RouteService.instance.fetchMany(
       origin: origin,
-      targets: targets,
+      targets: [
+        for (final g in groups)
+          RouteTarget(
+            id: g.lead.id,
+            point: g.point,
+            fallbackKm: g.lead.distanceKm,
+          ),
+      ],
       batchSize: NearbyConstants.routeFetchBatchSize,
       isCancelled: cancelled,
       onRoute: (id, route) {
         if (cancelled()) return;
-        _onRouteLoaded(id, route);
+        for (final t in byLead[id]?.members ?? const <Technician>[]) {
+          _onRouteLoaded(t.id, route);
+        }
       },
     );
 
@@ -1352,11 +1282,10 @@ class _NearbyScreenState extends State<NearbyScreen>
     final index = _rankedTechs.indexWhere((t) => t.id == techId);
     if (index < 0) return;
 
-    final target = index * (_carouselCardWidth + _carouselGap);
-    final max = _carouselController.position.maxScrollExtent;
-
     _carouselController.animateTo(
-      target.clamp(0.0, max).toDouble(),
+      (index * (_carouselCardWidth + _carouselGap))
+          .clamp(0.0, _carouselController.position.maxScrollExtent)
+          .toDouble(),
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOut,
     );
@@ -1369,6 +1298,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   List<Service> _getFilteredServices(List<Service> services) {
     final query = _serviceSearchQuery.trim();
     if (query.isEmpty) return services;
+
     // The selected chip always stays visible, so its tick can be seen.
     final filtered = services
         .where((service) =>
@@ -1384,7 +1314,6 @@ class _NearbyScreenState extends State<NearbyScreen>
     return filtered;
   }
 
-  /// Manual chip selection.
   void _selectService(int? serviceId) {
     setState(() {
       _selectedServiceId = serviceId;
@@ -1393,9 +1322,9 @@ class _NearbyScreenState extends State<NearbyScreen>
     _publishService();
   }
 
-  /// Typing in the service box. When the text names exactly one service
-  /// (e.g. "AC Repair") that service is selected automatically, so its chip
-  /// shows the tick state. Un-matching the text un-selects an auto selection.
+  /// Typing in the service box. When the text names exactly one service the
+  /// service is selected automatically (its chip shows the tick). Un-matching
+  /// the text un-selects an automatic selection.
   void _onServiceQueryChanged(String value) {
     final match = ServiceMatcher.autoSelect(
       value,
@@ -1490,21 +1419,13 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   // ==============================================================
-  // AVATAR
+  // SMALL WIDGETS
   // ==============================================================
 
   Widget _buildAvatar(Technician tech, {double? size, double? iconSize}) {
     final contextSize = size ?? ResponsiveConstants.getAvatarSize(context);
     final contextIconSize = iconSize ?? contextSize * 0.5;
     final dpr = MediaQuery.devicePixelRatioOf(context);
-
-    final fallback = Center(
-      child: Icon(
-        Icons.build_rounded,
-        size: contextIconSize,
-        color: AppTheme.greyText,
-      ),
-    );
 
     return Container(
       width: contextSize,
@@ -1527,46 +1448,48 @@ class _NearbyScreenState extends State<NearbyScreen>
               : ImageUtils.getFullImageUrl(tech.profilePhoto!),
           size: contextSize,
           cacheWidth: (contextSize * dpr).round(),
-          fallback: fallback,
+          fallback: Center(
+            child: Icon(
+              Icons.build_rounded,
+              size: contextIconSize,
+              color: AppTheme.greyText,
+            ),
+          ),
         ),
       ),
     );
   }
 
+  Widget _goldRing(Widget child) => Container(
+    padding: const EdgeInsets.all(2.5),
+    decoration: const BoxDecoration(shape: BoxShape.circle, color: _gold),
+    child: child,
+  );
+
   Widget _buildTileAvatar(Technician tech, bool recommended, double size) {
     if (!recommended) {
       return _buildAvatar(tech, size: size + 4, iconSize: size * 0.5);
     }
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: const BoxDecoration(
-        shape: BoxShape.circle,
-        color: _gold,
-      ),
-      child: _buildAvatar(tech, size: size, iconSize: size * 0.5),
-    );
+    return _goldRing(_buildAvatar(tech, size: size, iconSize: size * 0.5));
   }
 
-  Widget _verifiedBadge(double size, double leftPad) {
-    return Padding(
-      padding: EdgeInsets.only(left: leftPad),
-      child: Icon(Icons.verified_rounded, color: _verifiedBlue, size: size),
-    );
-  }
+  Widget _verifiedBadge(double size, double leftPad) => Padding(
+    padding: EdgeInsets.only(left: leftPad),
+    child: Icon(Icons.verified_rounded, color: _verifiedBlue, size: size),
+  );
 
   Widget _buildRecommendationPulse(Technician tech, double size) {
     return AnimatedBuilder(
       animation: _pulseController,
       builder: (context, child) {
         final value = _pulseController.value;
-        final scale = 0.8 + (value * 0.45);
         final opacity = 0.50 * (1 - value);
 
         return Stack(
           alignment: Alignment.center,
           children: [
             Transform.scale(
-              scale: scale,
+              scale: 0.8 + (value * 0.45),
               child: Container(
                 width: size + 18,
                 height: size + 18,
@@ -1583,14 +1506,7 @@ class _NearbyScreenState extends State<NearbyScreen>
           ],
         );
       },
-      child: Container(
-        padding: const EdgeInsets.all(2.5),
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          color: _gold,
-        ),
-        child: _buildAvatar(tech, size: size, iconSize: size * 0.48),
-      ),
+      child: _goldRing(_buildAvatar(tech, size: size, iconSize: size * 0.48)),
     );
   }
 
@@ -1671,6 +1587,12 @@ class _NearbyScreenState extends State<NearbyScreen>
             final columns = ResponsiveConstants.getGridColumns(context);
             final pad = ResponsiveConstants.getPadding(context);
 
+            Widget tile(int index) => _buildListTile(
+              context,
+              sorted[index],
+              recommendedIds.contains(sorted[index].id),
+            );
+
             return Column(
               children: [
                 const SizedBox(height: 10),
@@ -1726,14 +1648,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                       childAspectRatio: isDesktop ? 3.0 : 2.6,
                     ),
                     itemCount: sorted.length,
-                    itemBuilder: (_, index) {
-                      final tech = sorted[index];
-                      return _buildListTile(
-                        context,
-                        tech,
-                        recommendedIds.contains(tech.id),
-                      );
-                    },
+                    itemBuilder: (_, index) => tile(index),
                   )
                       : ListView.separated(
                     controller: controller,
@@ -1743,14 +1658,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                     itemCount: sorted.length,
                     separatorBuilder: (_, __) =>
                     const SizedBox(height: 12),
-                    itemBuilder: (_, index) {
-                      final tech = sorted[index];
-                      return _buildListTile(
-                        context,
-                        tech,
-                        recommendedIds.contains(tech.id),
-                      );
-                    },
+                    itemBuilder: (_, index) => tile(index),
                   ),
                 ),
               ],
@@ -1760,10 +1668,6 @@ class _NearbyScreenState extends State<NearbyScreen>
       },
     );
   }
-
-  // ==============================================================
-  // LIST TILE
-  // ==============================================================
 
   Widget _buildListTile(
       BuildContext context,
@@ -1794,7 +1698,6 @@ class _NearbyScreenState extends State<NearbyScreen>
           final navigator = Navigator.of(context);
           setState(() => _selectedTechnicianId = tech.id);
           navigator.pop();
-          // Search context (service + place) travels to the profile.
           BookingPrefill.reapplyLastSearch();
           navigator.pushNamed(
             AppRoutes.technicianDetail,
@@ -1923,8 +1826,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     final duration = route?.durationMin;
     final selected = _selectedTechnicianId == tech.id;
 
-    final compact = cardWidth < 290;
-    final avatarSize = compact ? 46.0 : 52.0;
+    final avatarSize = cardWidth < 290 ? 46.0 : 52.0;
 
     final String subtitle;
     if (recommended) {
@@ -1938,9 +1840,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     return RepaintBoundary(
       child: GestureDetector(
         onTap: () {
-          setState(() {
-            _selectedTechnicianId = selected ? null : tech.id;
-          });
+          setState(() => _selectedTechnicianId = selected ? null : tech.id);
 
           if (tech.latitude != null && tech.longitude != null) {
             _applyCamera(LatLng(tech.latitude!, tech.longitude!), 15);
@@ -1970,7 +1870,6 @@ class _NearbyScreenState extends State<NearbyScreen>
             ],
           ),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _buildTileAvatar(tech, recommended, avatarSize),
               const SizedBox(width: 10),
@@ -2122,8 +2021,8 @@ class _NearbyScreenState extends State<NearbyScreen>
         ? LatLng(techProvider.searchLat!, techProvider.searchLng!)
         : TanzaniaMap.center;
 
-    final fontScale = clampedScaler.scale(1.0);
-    final carouselHeight = (116.0 * fontScale).clamp(116.0, 142.0);
+    final carouselHeight =
+    (116.0 * clampedScaler.scale(1.0)).clamp(116.0, 142.0);
     final cardWidth = (mq.size.width * 0.8).clamp(264.0, 340.0);
     _carouselCardWidth = cardWidth;
 
@@ -2452,8 +2351,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _gold,
                         foregroundColor: AppTheme.primary,
-                        disabledBackgroundColor:
-                        _gold.withValues(alpha: 0.55),
+                        disabledBackgroundColor: _gold.withValues(alpha: 0.55),
                         elevation: 0,
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(50, 50),
@@ -2486,11 +2384,8 @@ class _NearbyScreenState extends State<NearbyScreen>
                           child: SizedBox(
                             width: 50,
                             height: 50,
-                            child: Icon(
-                              Icons.close_rounded,
-                              color: ink,
-                              size: 24,
-                            ),
+                            child: Icon(Icons.close_rounded,
+                                color: ink, size: 24),
                           ),
                         ),
                       ),
@@ -2614,8 +2509,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                     filled: true,
                     fillColor: _softFill(context),
                     isDense: true,
-                    contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 10),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
                     border: _borderless(14),
                     enabledBorder: _borderless(14),
                     focusedBorder: _borderless(14),
@@ -2685,10 +2579,8 @@ class _NearbyScreenState extends State<NearbyScreen>
   // ==============================================================
   // SUGGESTIONS
   // ==============================================================
-  //
-  // The tinted background lives on a Material (not a colored
-  // Container/DecoratedBox) so the ListTiles' own background and ink
-  // splashes are painted on it and stay visible.
+  // The tinted background lives on a Material (not a colored Container) so the
+  // ListTiles' own background and ink splashes stay visible.
 
   Widget _buildSuggestions(BuildContext context, ThemeData theme) {
     final ink = _ink(context);
@@ -2766,8 +2658,8 @@ class _NearbyScreenState extends State<NearbyScreen>
                   ),
                 ),
               ),
-            ..._placeSuggestions.map((suggestion) {
-              return ListTile(
+            ..._placeSuggestions.map(
+                  (suggestion) => ListTile(
                 dense: true,
                 leading: const Icon(Icons.location_on_outlined,
                     color: AppTheme.error, size: 18),
@@ -2790,8 +2682,8 @@ class _NearbyScreenState extends State<NearbyScreen>
                   setState(() => _showSuggestions = false);
                   _performSearch();
                 },
-              );
-            }),
+              ),
+            ),
           ],
         ),
       ),
@@ -2819,6 +2711,7 @@ class _NearbyScreenState extends State<NearbyScreen>
     TanzaniaMap.containsLatLng(origin) ? origin : TanzaniaMap.center;
 
     final technicians = hasOrigin ? _rankedTechs : const <Technician>[];
+    final groups = groupByLocation(technicians);
 
     Widget? overlay;
     if (!hasOrigin) {
@@ -2844,12 +2737,14 @@ class _NearbyScreenState extends State<NearbyScreen>
     );
     if (polylineKey != _polylineKey) {
       _polylineKey = polylineKey;
+      // One line per place; the selected fundi's place is highlighted.
       _polylineCache = buildRoutePolylines(
         routes: {
-          for (final tech in technicians)
-            if (_routesData[tech.id] != null) tech.id: _routesData[tech.id]!,
+          for (final g in groups)
+            if (_routesData[g.lead.id] != null)
+              g.lead.id: _routesData[g.lead.id]!,
         },
-        selectedId: _selectedTechnicianId,
+        selectedId: leadIdFor(groups, _selectedTechnicianId),
         lineColor: AppTheme.primary,
         selectedColor: _gold,
       );
@@ -3002,11 +2897,9 @@ class _NearbyScreenState extends State<NearbyScreen>
           attributions: [
             TextSourceAttribution(
               '© OpenStreetMap contributors',
-              onTap: () {
-                launchUrl(
-                  Uri.parse('https://www.openstreetmap.org/copyright'),
-                );
-              },
+              onTap: () => launchUrl(
+                Uri.parse('https://www.openstreetmap.org/copyright'),
+              ),
             ),
           ],
         ),
@@ -3021,6 +2914,8 @@ class _NearbyScreenState extends State<NearbyScreen>
     );
   }
 
+  /// One marker per place (with a count badge when several fundis share it).
+  /// [technicians] is ranked best-first, so each group's lead is its best.
   List<Marker> _buildTechnicianMarkers({
     required List<Technician> technicians,
     required Set<int> recommendedIds,
@@ -3029,14 +2924,32 @@ class _NearbyScreenState extends State<NearbyScreen>
     required double markerHeight,
     required double avatarSize,
   }) {
-    return technicians.reversed.map((tech) {
-      final route = _routesData[tech.id];
-      final distance = route?.distanceKm ?? tech.distanceKm;
-      final selected = _selectedTechnicianId == tech.id;
-      final isRecommended = recommendedIds.contains(tech.id);
+    final groups = groupByLocation(technicians);
+
+    // Worst-to-best, so the top picks are drawn on top.
+    return groups.reversed.map((group) {
+      final lead = group.lead;
+      final distance = _routesData[lead.id]?.distanceKm ?? lead.distanceKm;
+      final selected = group.contains(_selectedTechnicianId);
+      final isRecommended = recommendedIds.contains(lead.id);
+
+      final Widget avatar = isRecommended
+          ? _buildRecommendationPulse(lead, avatarSize)
+          : Container(
+        padding: const EdgeInsets.all(2.5),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected ? _gold : AppTheme.primary,
+        ),
+        child: _buildAvatar(
+          lead,
+          size: avatarSize,
+          iconSize: avatarSize * 0.5,
+        ),
+      );
 
       return Marker(
-        point: LatLng(tech.latitude!, tech.longitude!),
+        point: group.point,
         width: markerWidth,
         height: markerHeight,
         alignment: Alignment.bottomCenter,
@@ -3044,11 +2957,17 @@ class _NearbyScreenState extends State<NearbyScreen>
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () {
-              setState(() {
-                _selectedTechnicianId = selected ? null : tech.id;
-              });
-              if (!selected) _scrollCarouselTo(tech.id);
-              _showTechnicianModal(context, tech, origin, isRecommended);
+              if (group.isSingle) {
+                setState(() => _selectedTechnicianId = selected ? null : lead.id);
+                if (!selected) _scrollCarouselTo(lead.id);
+                _showTechnicianModal(context, lead, origin, isRecommended);
+                return;
+              }
+
+              // Several fundis at the same place: show all of them.
+              setState(() => _selectedTechnicianId = lead.id);
+              _scrollCarouselTo(lead.id);
+              _showTechniciansList(context, group.members, recommendedIds);
             },
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -3057,21 +2976,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (isRecommended)
-                    _buildRecommendationPulse(tech, avatarSize)
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(2.5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: selected ? _gold : AppTheme.primary,
-                      ),
-                      child: _buildAvatar(
-                        tech,
-                        size: avatarSize,
-                        iconSize: avatarSize * 0.5,
-                      ),
-                    ),
+                  withCountBadge(avatar, group.count),
                   if (distance > 0) ...[
                     const SizedBox(height: 4),
                     Container(
@@ -3131,6 +3036,15 @@ class _NearbyScreenState extends State<NearbyScreen>
         : context.t.nearbyNoneWithin(current))
         : context.t.nearbySearchHint;
 
+    Widget disc(double size, double alpha) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppTheme.primary.withValues(alpha: alpha),
+      ),
+    );
+
     return Container(
       color: theme.scaffoldBackgroundColor,
       alignment: Alignment.center,
@@ -3146,22 +3060,8 @@ class _NearbyScreenState extends State<NearbyScreen>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Container(
-                    width: 170,
-                    height: 170,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.primary.withValues(alpha: 0.04),
-                    ),
-                  ),
-                  Container(
-                    width: 125,
-                    height: 125,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.primary.withValues(alpha: 0.07),
-                    ),
-                  ),
+                  disc(170, 0.04),
+                  disc(125, 0.07),
                   Container(
                     width: 84,
                     height: 84,
@@ -3210,8 +3110,8 @@ class _NearbyScreenState extends State<NearbyScreen>
                   backgroundColor: AppTheme.primary,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 18, vertical: 14),
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -3223,10 +3123,6 @@ class _NearbyScreenState extends State<NearbyScreen>
       ),
     );
   }
-
-  // ==============================================================
-  // ROUTE LOADING
-  // ==============================================================
 
   Widget _routeLoadingBadge() {
     return Container(
@@ -3248,10 +3144,7 @@ class _NearbyScreenState extends State<NearbyScreen>
           const SizedBox(
             width: 14,
             height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: _gold,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2, color: _gold),
           ),
           const SizedBox(width: 10),
           Text(
@@ -3271,13 +3164,9 @@ class _NearbyScreenState extends State<NearbyScreen>
   // TECHNICIAN MODAL
   // ==============================================================
 
-  Widget _statTile(
-      IconData icon,
-      String value,
-      String label,
-      Color color,
-      ) {
+  Widget _statTile(IconData icon, String value, String label, Color color) {
     final tone = _tone(context, color);
+    final theme = Theme.of(context);
 
     return Expanded(
       child: Container(
@@ -3293,7 +3182,7 @@ class _NearbyScreenState extends State<NearbyScreen>
             Text(
               value,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
+                color: theme.colorScheme.onSurface,
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
               ),
@@ -3302,7 +3191,7 @@ class _NearbyScreenState extends State<NearbyScreen>
             Text(
               label,
               style: TextStyle(
-                color: Theme.of(context).hintColor,
+                color: theme.hintColor,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -3548,8 +3437,6 @@ class _NearbyScreenState extends State<NearbyScreen>
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.pop(sheetContext);
-                      // Search context (service + place) travels to the
-                      // profile and the booking dialog.
                       _openTechnicianProfile(context, tech.id);
                     },
                     style: ElevatedButton.styleFrom(
@@ -3580,11 +3467,8 @@ class _NearbyScreenState extends State<NearbyScreen>
   // ==============================================================
   // CHIP
   // ==============================================================
-  //
-  // The chip background is painted by the Material itself (it animates
-  // color changes), so the InkWell splash is drawn above it and stays
-  // visible instead of being covered by a child decoration.
-  // A selected chip shows the tick icon.
+  // The background is painted by the Material itself, so the InkWell splash is
+  // drawn above it and stays visible. A selected chip shows the tick icon.
 
   Widget _buildChip({
     required String label,
@@ -3593,18 +3477,13 @@ class _NearbyScreenState extends State<NearbyScreen>
   }) {
     final theme = Theme.of(context);
 
-    final Color background =
-    isSelected ? AppTheme.primary : _softFill(context);
-    final Color foreground =
-    isSelected ? Colors.white : theme.colorScheme.onSurface;
-
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: Semantics(
         button: true,
         selected: isSelected,
         child: Material(
-          color: background,
+          color: isSelected ? AppTheme.primary : _softFill(context),
           borderRadius: BorderRadius.circular(20),
           clipBehavior: Clip.antiAlias,
           animationDuration: const Duration(milliseconds: 160),
@@ -3631,7 +3510,9 @@ class _NearbyScreenState extends State<NearbyScreen>
                   Text(
                     label,
                     style: TextStyle(
-                      color: foreground,
+                      color: isSelected
+                          ? Colors.white
+                          : theme.colorScheme.onSurface,
                       fontSize: 13,
                       fontWeight:
                       isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -3753,7 +3634,8 @@ class _PillButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: filled ? AppTheme.primary : Theme.of(context).colorScheme.surface,
+        color:
+        filled ? AppTheme.primary : Theme.of(context).colorScheme.surface,
         elevation: 4,
         shadowColor: Colors.black.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(24),
