@@ -821,6 +821,174 @@ abstract class AppLocalizations {
   /// **'Enter a valid email'**
   String get enterValidEmail;
 
+  /// No description provided for @faceCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Face check'**
+  String get faceCheckTitle;
+
+  /// No description provided for @faceCheckSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use good light and remove hats or dark glasses.'**
+  String get faceCheckSubtitle;
+
+  /// No description provided for @faceCheckStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start face check'**
+  String get faceCheckStart;
+
+  /// No description provided for @faceCheckTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get faceCheckTryAgain;
+
+  /// No description provided for @faceCheckReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready when you are'**
+  String get faceCheckReady;
+
+  /// No description provided for @faceCheckRetryPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Let\'s try again'**
+  String get faceCheckRetryPrompt;
+
+  /// No description provided for @faceCheckOpeningCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening camera…'**
+  String get faceCheckOpeningCamera;
+
+  /// No description provided for @faceCheckSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get faceCheckSaving;
+
+  /// No description provided for @faceCheckInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Check interrupted. Try again.'**
+  String get faceCheckInterrupted;
+
+  /// No description provided for @faceCheckPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow camera access in your phone settings, then try again.'**
+  String get faceCheckPermissionDenied;
+
+  /// No description provided for @faceCheckCameraOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the front camera.'**
+  String get faceCheckCameraOpenFailed;
+
+  /// No description provided for @faceCheckNoFaceTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not see your face. Try again in better light.'**
+  String get faceCheckNoFaceTimeout;
+
+  /// No description provided for @faceCheckTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Time ran out. Try again.'**
+  String get faceCheckTimeout;
+
+  /// No description provided for @faceCheckCameraUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone camera could not be read. Update the app and try again.'**
+  String get faceCheckCameraUnreadable;
+
+  /// No description provided for @faceCheckStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start the check. Try again.'**
+  String get faceCheckStartFailed;
+
+  /// No description provided for @faceCheckUpdateApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Please update the app and try again.'**
+  String get faceCheckUpdateApp;
+
+  /// No description provided for @faceCheckCaptureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture failed. Try again.'**
+  String get faceCheckCaptureFailed;
+
+  /// No description provided for @faceCheckSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get faceCheckSaveFailed;
+
+  /// No description provided for @faceHintNoFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Put your face in the oval'**
+  String get faceHintNoFace;
+
+  /// No description provided for @faceHintMoveCloser.
+  ///
+  /// In en, this message translates to:
+  /// **'Move a little closer'**
+  String get faceHintMoveCloser;
+
+  /// No description provided for @faceHintMoveBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back a little'**
+  String get faceHintMoveBack;
+
+  /// No description provided for @faceHintCentreFace.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre your face'**
+  String get faceHintCentreFace;
+
+  /// No description provided for @faceHintMoreLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Too dark. Face a light.'**
+  String get faceHintMoreLight;
+
+  /// No description provided for @faceHintLookStraight.
+  ///
+  /// In en, this message translates to:
+  /// **'Look straight at the camera'**
+  String get faceHintLookStraight;
+
+  /// No description provided for @faceHintHoldStill.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold still'**
+  String get faceHintHoldStill;
+
+  /// No description provided for @faceHintTurnLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Slowly turn your head to YOUR LEFT'**
+  String get faceHintTurnLeft;
+
+  /// No description provided for @faceHintTurnRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Slowly turn your head to YOUR RIGHT'**
+  String get faceHintTurnRight;
+
+  /// No description provided for @faceHintBlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Blink your eyes'**
+  String get faceHintBlink;
+
   /// No description provided for @regStep1Failed.
   ///
   /// In en, this message translates to:

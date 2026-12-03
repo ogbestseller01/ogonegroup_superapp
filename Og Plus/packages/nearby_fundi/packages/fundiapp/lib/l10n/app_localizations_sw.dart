@@ -380,6 +380,90 @@ class AppLocalizationsSw extends AppLocalizations {
   String get enterValidEmail => 'Weka barua pepe sahihi';
 
   @override
+  String get faceCheckTitle => 'Uhakiki wa uso';
+
+  @override
+  String get faceCheckSubtitle => 'Tumia mwanga mzuri, vua kofia au miwani ya giza.';
+
+  @override
+  String get faceCheckStart => 'Anza uhakiki';
+
+  @override
+  String get faceCheckTryAgain => 'Jaribu tena';
+
+  @override
+  String get faceCheckReady => 'Anza ukiwa tayari';
+
+  @override
+  String get faceCheckRetryPrompt => 'Jaribu tena';
+
+  @override
+  String get faceCheckOpeningCamera => 'Inafungua kamera…';
+
+  @override
+  String get faceCheckSaving => 'Inahifadhi…';
+
+  @override
+  String get faceCheckInterrupted => 'Zoezi limekatizwa. Jaribu tena.';
+
+  @override
+  String get faceCheckPermissionDenied => 'Ruhusu kamera kwenye mipangilio ya simu, kisha jaribu tena.';
+
+  @override
+  String get faceCheckCameraOpenFailed => 'Imeshindwa kufungua kamera ya mbele.';
+
+  @override
+  String get faceCheckNoFaceTimeout => 'Hatukuona uso wako. Jaribu tena penye mwanga zaidi.';
+
+  @override
+  String get faceCheckTimeout => 'Muda umeisha. Jaribu tena.';
+
+  @override
+  String get faceCheckCameraUnreadable => 'Kamera ya simu hii haikusomeka. Sasisha programu kisha jaribu tena.';
+
+  @override
+  String get faceCheckStartFailed => 'Imeshindwa kuanza. Jaribu tena.';
+
+  @override
+  String get faceCheckUpdateApp => 'Tafadhali sasisha programu kisha jaribu tena.';
+
+  @override
+  String get faceCheckCaptureFailed => 'Imeshindikana. Jaribu tena.';
+
+  @override
+  String get faceCheckSaveFailed => 'Imeshindwa kuhifadhi. Jaribu tena.';
+
+  @override
+  String get faceHintNoFace => 'Weka uso wako ndani ya duara';
+
+  @override
+  String get faceHintMoveCloser => 'Sogea karibu kidogo';
+
+  @override
+  String get faceHintMoveBack => 'Rudi nyuma kidogo';
+
+  @override
+  String get faceHintCentreFace => 'Weka uso katikati';
+
+  @override
+  String get faceHintMoreLight => 'Giza sana. Elekea kwenye mwanga.';
+
+  @override
+  String get faceHintLookStraight => 'Tazama moja kwa moja kwenye kamera';
+
+  @override
+  String get faceHintHoldStill => 'Tulia';
+
+  @override
+  String get faceHintTurnLeft => 'Geuza kichwa polepole KUSHOTO kwako';
+
+  @override
+  String get faceHintTurnRight => 'Geuza kichwa polepole KULIA kwako';
+
+  @override
+  String get faceHintBlink => 'Pepesa macho';
+
+  @override
   String get regStep1Failed => 'Imeshindwa kufungua akaunti yako. Tafadhali angalia taarifa zako na ujaribu tena.';
 
   @override

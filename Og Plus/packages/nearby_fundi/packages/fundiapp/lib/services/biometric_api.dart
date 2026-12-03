@@ -1,12 +1,15 @@
 // lib/services/biometric_api.dart
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 
 const String _prefix = '${AppConfig.baseUrl}/v19/technicians/register';
+const Duration _timeout = Duration(seconds: 60);
 
 class BiometricException implements Exception {
   final String message;
@@ -48,10 +51,13 @@ class BiometricApi {
     final req = http.Request('POST', Uri.parse('$_prefix/step4/challenge'))
       ..headers.addAll(_headers);
     final data = await _send(req);
-    return FaceChallenge(
-      data['challenge_id'] as String,
-      List<String>.from(data['steps'] as List),
-    );
+
+    final id = data['challenge_id'];
+    final steps = data['steps'];
+    if (id is! String || steps is! List || steps.isEmpty) {
+      throw BiometricException('Invalid server response. Try again.', 200);
+    }
+    return FaceChallenge(id, steps.map((s) => '$s').toList());
   }
 
   /// [frames] must be in the same order as the challenge steps.
@@ -74,11 +80,14 @@ class BiometricApi {
       http.MultipartFile.fromBytes(field, bytes, filename: name);
 
   Future<Map<String, dynamic>> _send(http.BaseRequest req) async {
-    http.Response res;
+    final http.Response res;
     try {
-      final streamed = await req.send().timeout(const Duration(seconds: 45));
-      res = await http.Response.fromStream(streamed);
-    } catch (_) {
+      // One timeout covers both sending and reading the answer.
+      res = await req.send().then(http.Response.fromStream).timeout(_timeout);
+    } on TimeoutException {
+      throw BiometricException('Connection timed out. Try again.');
+    } catch (e) {
+      debugPrint('BiometricApi network error: $e');
       throw BiometricException('Network error. Check your connection.');
     }
 
@@ -87,6 +96,10 @@ class BiometricApi {
       body = Map<String, dynamic>.from(jsonDecode(res.body) as Map);
     } catch (_) {}
 
+    if (res.statusCode == 401) {
+      throw BiometricException(
+          'Registration session expired. Please start over.', 401);
+    }
     if (res.statusCode >= 300 || body['success'] == false) {
       throw BiometricException(
         body['message']?.toString() ?? 'Request failed (${res.statusCode}).',

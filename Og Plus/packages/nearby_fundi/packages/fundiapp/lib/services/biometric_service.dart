@@ -1,17 +1,23 @@
 // lib/services/biometric_service.dart
-
+//
+// Real device biometrics through local_auth 3.x. Nothing is simulated:
+// success is returned only when the operating system confirms the user.
+// This unlocks things on the phone; it does not prove identity to the server.
 import 'package:flutter/foundation.dart';
+import 'package:local_auth/local_auth.dart';
 
-/// Thin service wrapper that simulates local biometric capability and
-/// authentication securely without relying on native embedding fragment constraints.
 class BiometricService {
+  static final LocalAuthentication _auth = LocalAuthentication();
+
   static Future<BiometricCapability> checkCapability() async {
     try {
-      // Always available for secure local token attestation
-      return const BiometricCapability(
-        isDeviceSupported: true,
-        canCheckBiometrics: true,
-        availableBiometrics: ['Fingerprint'],
+      final supported = await _auth.isDeviceSupported();
+      final canCheck = await _auth.canCheckBiometrics;
+      final types = await _auth.getAvailableBiometrics();
+      return BiometricCapability(
+        isDeviceSupported: supported,
+        canCheckBiometrics: canCheck,
+        availableBiometrics: types.map(_name).toSet().toList(),
       );
     } catch (e) {
       debugPrint('BiometricService.checkCapability error: $e');
@@ -19,21 +25,52 @@ class BiometricService {
     }
   }
 
-  /// Triggers secure local verification simulation.
+  /// [stickyAuth] retries after the app returns from the background.
+  /// [biometricOnly] false also allows the phone PIN / pattern / passcode.
   static Future<BiometricResult> authenticate({
     required String reason,
     bool stickyAuth = true,
     bool biometricOnly = true,
   }) async {
     try {
-      // Simulated secure authentication latency for real-time sensor feedback
-      await Future.delayed(const Duration(milliseconds: 1200));
-
-      return BiometricResult.success();
+      final ok = await _auth.authenticate(
+        localizedReason: reason,
+        biometricOnly: biometricOnly,
+        persistAcrossBackgrounding: stickyAuth,
+      );
+      return ok
+          ? BiometricResult.success()
+          : BiometricResult.failed('Authentication failed.', code: 'failed');
+    } on LocalAuthException catch (e) {
+      return BiometricResult.failed(_message(e.code), code: e.code.name);
     } catch (e) {
-      return BiometricResult.failed(e.toString());
+      debugPrint('BiometricService.authenticate error: $e');
+      return BiometricResult.failed('Authentication is not available.',
+          code: 'unknownError');
     }
   }
+
+  static String _name(BiometricType type) => switch (type) {
+    BiometricType.face => 'Face',
+    BiometricType.fingerprint => 'Fingerprint',
+    BiometricType.iris => 'Iris',
+    _ => 'Biometrics', // Android reports only "strong" / "weak"
+  };
+
+  static String _message(LocalAuthExceptionCode code) => switch (code) {
+    LocalAuthExceptionCode.noBiometricHardware =>
+    'This phone has no biometric sensor.',
+    LocalAuthExceptionCode.noBiometricsEnrolled =>
+    'Add a fingerprint or face in your phone settings first.',
+    LocalAuthExceptionCode.noCredentialsSet =>
+    'Set a screen lock in your phone settings first.',
+    LocalAuthExceptionCode.temporaryLockout =>
+    'Too many attempts. Wait a moment and try again.',
+    LocalAuthExceptionCode.biometricLockout =>
+    'Biometrics are locked. Unlock your phone with your PIN first.',
+    LocalAuthExceptionCode.userCanceled => 'Cancelled.',
+    _ => 'Authentication is not available. Try again.',
+  };
 }
 
 class BiometricCapability {
@@ -53,6 +90,7 @@ class BiometricCapability {
     availableBiometrics: <String>[],
   );
 
+  /// True when any biometric is enrolled (name kept for existing callers).
   bool get hasFingerprint => availableBiometrics.isNotEmpty;
 
   bool get isReady => isDeviceSupported && canCheckBiometrics && hasFingerprint;

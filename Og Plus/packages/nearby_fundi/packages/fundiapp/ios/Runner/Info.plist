@@ -27,42 +27,52 @@
     <key>LSRequiresIPhoneOS</key>
     <true/>
 
-    <!-- ── App Transport Security ── -->
-    <key>NSAppTransportSecurity</key>
-    <dict>
-       <key>NSAllowsArbitraryLoads</key>
-       <true/>
-    </dict>
-
-    <!-- ── Face ID / Touch ID (REQUIRED) ── -->
+    <!-- Permission texts: iOS closes the app if a needed one is missing -->
+    <key>NSCameraUsageDescription</key>
+    <string>FundiApp uses the camera to verify your face and thumb during registration and to take photos and videos.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>FundiApp uses the microphone to record voice messages and videos.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>FundiApp lets you choose photos and videos to upload and save them to albums.</string>
+    <key>NSPhotoLibraryAddUsageDescription</key>
+    <string>FundiApp saves photos and videos to your library when you ask it to.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>FundiApp uses your location to show your service area and connect you with nearby customers.</string>
     <key>NSFaceIDUsageDescription</key>
-    <string>FundiApp uses Face ID / Touch ID to verify your identity during registration and sign-in.</string>
-
-    <!-- ── Barometer / Motion permission ── -->
+    <string>FundiApp uses Face ID to verify it is you before signing in.</string>
     <key>NSMotionUsageDescription</key>
     <string>FundiApp uses barometer data as an additional login verification factor. No motion data is stored or shared.</string>
 
-    <!-- ── Scene config ── -->
+    <!-- Links the app is allowed to open -->
+    <key>LSApplicationQueriesSchemes</key>
+    <array>
+        <string>https</string>
+        <string>http</string>
+        <string>tel</string>
+        <string>sms</string>
+        <string>mailto</string>
+    </array>
+
     <key>UIApplicationSceneManifest</key>
     <dict>
-       <key>UIApplicationSupportsMultipleScenes</key>
-       <false/>
-       <key>UISceneConfigurations</key>
-       <dict>
-          <key>UIWindowSceneSessionRoleApplication</key>
-          <array>
-             <dict>
-                <key>UISceneClassName</key>
-                <string>UIWindowScene</string>
-                <key>UISceneConfigurationName</key>
-                <string>flutter</string>
-                <key>UISceneDelegateClassName</key>
-                <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
-                <key>UISceneStoryboardFile</key>
-                <string>Main</string>
-             </dict>
-          </array>
-       </dict>
+        <key>UIApplicationSupportsMultipleScenes</key>
+        <false/>
+        <key>UISceneConfigurations</key>
+        <dict>
+            <key>UIWindowSceneSessionRoleApplication</key>
+            <array>
+                <dict>
+                    <key>UISceneClassName</key>
+                    <string>UIWindowScene</string>
+                    <key>UISceneConfigurationName</key>
+                    <string>flutter</string>
+                    <key>UISceneDelegateClassName</key>
+                    <string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+                    <key>UISceneStoryboardFile</key>
+                    <string>Main</string>
+                </dict>
+            </array>
+        </dict>
     </dict>
     <key>UIApplicationSupportsIndirectInputEvents</key>
     <true/>
@@ -72,16 +82,16 @@
     <string>Main</string>
     <key>UISupportedInterfaceOrientations</key>
     <array>
-       <string>UIInterfaceOrientationPortrait</string>
-       <string>UIInterfaceOrientationLandscapeLeft</string>
-       <string>UIInterfaceOrientationLandscapeRight</string>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
     <key>UISupportedInterfaceOrientations~ipad</key>
     <array>
-       <string>UIInterfaceOrientationPortrait</string>
-       <string>UIInterfaceOrientationPortraitUpsideDown</string>
-       <string>UIInterfaceOrientationLandscapeLeft</string>
-       <string>UIInterfaceOrientationLandscapeRight</string>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
 </dict>
 </plist>

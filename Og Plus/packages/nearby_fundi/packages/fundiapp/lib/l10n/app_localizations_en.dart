@@ -380,6 +380,90 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterValidEmail => 'Enter a valid email';
 
   @override
+  String get faceCheckTitle => 'Face check';
+
+  @override
+  String get faceCheckSubtitle => 'Use good light and remove hats or dark glasses.';
+
+  @override
+  String get faceCheckStart => 'Start face check';
+
+  @override
+  String get faceCheckTryAgain => 'Try again';
+
+  @override
+  String get faceCheckReady => 'Ready when you are';
+
+  @override
+  String get faceCheckRetryPrompt => 'Let\'s try again';
+
+  @override
+  String get faceCheckOpeningCamera => 'Opening camera…';
+
+  @override
+  String get faceCheckSaving => 'Saving…';
+
+  @override
+  String get faceCheckInterrupted => 'Check interrupted. Try again.';
+
+  @override
+  String get faceCheckPermissionDenied => 'Allow camera access in your phone settings, then try again.';
+
+  @override
+  String get faceCheckCameraOpenFailed => 'Could not open the front camera.';
+
+  @override
+  String get faceCheckNoFaceTimeout => 'We could not see your face. Try again in better light.';
+
+  @override
+  String get faceCheckTimeout => 'Time ran out. Try again.';
+
+  @override
+  String get faceCheckCameraUnreadable => 'This phone camera could not be read. Update the app and try again.';
+
+  @override
+  String get faceCheckStartFailed => 'Could not start the check. Try again.';
+
+  @override
+  String get faceCheckUpdateApp => 'Please update the app and try again.';
+
+  @override
+  String get faceCheckCaptureFailed => 'Capture failed. Try again.';
+
+  @override
+  String get faceCheckSaveFailed => 'Could not save. Try again.';
+
+  @override
+  String get faceHintNoFace => 'Put your face in the oval';
+
+  @override
+  String get faceHintMoveCloser => 'Move a little closer';
+
+  @override
+  String get faceHintMoveBack => 'Move back a little';
+
+  @override
+  String get faceHintCentreFace => 'Centre your face';
+
+  @override
+  String get faceHintMoreLight => 'Too dark. Face a light.';
+
+  @override
+  String get faceHintLookStraight => 'Look straight at the camera';
+
+  @override
+  String get faceHintHoldStill => 'Hold still';
+
+  @override
+  String get faceHintTurnLeft => 'Slowly turn your head to YOUR LEFT';
+
+  @override
+  String get faceHintTurnRight => 'Slowly turn your head to YOUR RIGHT';
+
+  @override
+  String get faceHintBlink => 'Blink your eyes';
+
+  @override
   String get regStep1Failed => 'Could not create your account. Please check your details and try again.';
 
   @override
