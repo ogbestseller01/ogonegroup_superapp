@@ -27,16 +27,12 @@ export const monitoringTranslations = {
         'mon.common.noTechnicianAssigned': 'No technician assigned',
         'mon.common.noTechnicianAssignedYet': 'No technician assigned yet',
 
-        // ── Status labels ─────────────────────────────────────────
+        // ── Status labels (DB truth) ──────────────────────────────
         'mon.status.pending': 'Pending',
         'mon.status.accepted': 'Accepted',
         'mon.status.rejected': 'Rejected',
         'mon.status.cancelled': 'Cancelled',
-        'mon.status.in_progress': 'In Progress',
-        'mon.status.completed': 'Completed',
         'mon.status.timeout': 'Timeout',
-        'mon.status.on_the_way': 'On the Way',
-        'mon.status.arrived': 'Arrived',
 
         // ── Dashboard ─────────────────────────────────────────────
         'mon.dash.accessDenied': 'You do not have permission to view the monitoring dashboard.',
@@ -46,20 +42,16 @@ export const monitoringTranslations = {
         'mon.dash.refresh': 'Refresh',
         'mon.dash.todayLine': 'Today: {date} • {count} requests today',
 
-        // Stats cards
         'mon.dash.stat.todayRequests': "Today's Requests",
         'mon.dash.stat.pending': 'Pending',
         'mon.dash.stat.timeout': '⚠️ Timeout',
         'mon.dash.stat.accepted': 'Accepted',
-        'mon.dash.stat.inProgress': 'In Progress',
-        'mon.dash.stat.completed': 'Completed',
+        'mon.dash.stat.rejected': 'Rejected',
 
-        // Alerts
         'mon.dash.alerts': '🔔 Alerts ({count})',
         'mon.dash.alertTimeout': '⚠️ #{id} - {min}m waiting',
         'mon.dash.alertNew': '📌 #{id} - {name}',
 
-        // Filters
         'mon.dash.searchPlaceholder': "Search today's requests...",
         'mon.dash.filter.status': 'Status',
         'mon.dash.filter.mapFilter': 'Map Filter',
@@ -68,15 +60,13 @@ export const monitoringTranslations = {
         'mon.dash.filter.timeout': '⚠️ Timeout',
         'mon.dash.filter.accepted': 'Accepted',
         'mon.dash.filter.rejected': 'Rejected',
-        'mon.dash.filter.inProgress': 'In Progress',
-        'mon.dash.filter.completed': 'Completed',
+        'mon.dash.filter.cancelled': 'Cancelled',
         'mon.dash.filter.mapAll': 'All',
         'mon.dash.filter.mapPending': '🔴 Pending',
         'mon.dash.filter.mapAccepted': '🟢 Accepted',
         'mon.dash.showingLine': 'Showing {shown} requests today • {map} on map',
         'mon.dash.clearFilters': 'Clear Filters',
 
-        // Map section
         'mon.dash.map.title': "🗺️ Today's Requests",
         'mon.dash.map.pending': '{n} Pending',
         'mon.dash.map.accepted': '{n} Accepted',
@@ -86,7 +76,6 @@ export const monitoringTranslations = {
         'mon.dash.map.legendAccepted': 'Accepted',
         'mon.dash.map.legendWaiting': 'Waiting 5+ min',
 
-        // Table section
         'mon.dash.table.title': "📋 Today's Requests ({count})",
         'mon.dash.table.updatedAt': 'Updated {time}',
         'mon.dash.table.noRequests': 'No requests found for today',
@@ -102,10 +91,8 @@ export const monitoringTranslations = {
         'mon.dash.table.updateStatus': 'Update Status',
         'mon.dash.table.minutes': '{m} min',
 
-        // Scroll to top
         'mon.dash.scrollTop': 'Scroll to top',
 
-        // Request detail dialog
         'mon.dash.detail.title': 'Request #{id}',
         'mon.dash.detail.description': 'Description',
         'mon.dash.detail.status': 'Status',
@@ -115,19 +102,15 @@ export const monitoringTranslations = {
         'mon.dash.detail.noPhone': 'No phone',
         'mon.dash.detail.noArea': 'No area',
 
-        // Status dialog
         'mon.dash.statusDialog.title': 'Update Status',
         'mon.dash.statusDialog.newStatus': 'New Status',
         'mon.dash.statusDialog.notes': 'Notes',
         'mon.dash.statusDialog.accepted': '✅ Accepted',
         'mon.dash.statusDialog.rejected': '❌ Rejected',
-        'mon.dash.statusDialog.inProgress': '⏳ In Progress',
-        'mon.dash.statusDialog.completed': '✅ Completed',
+        'mon.dash.statusDialog.cancelled': '🚫 Cancelled',
 
-        // Call dialog
         'mon.dash.callDialog.title': 'Call Technician',
 
-        // Marker drawer
         'mon.dash.marker.waiting': 'Waiting {m} minutes',
         'mon.dash.marker.service': 'Service',
         'mon.dash.marker.description': 'Description',
@@ -136,7 +119,6 @@ export const monitoringTranslations = {
         'mon.dash.marker.accept': 'Accept',
         'mon.dash.marker.reject': 'Reject',
 
-        // Toast
         'mon.dash.toast.statusUpdated': 'Status updated successfully',
         'mon.dash.toast.statusUpdateFailed': 'Failed to update status',
         'mon.dash.toast.callFailed': 'Failed to get call details',
@@ -153,16 +135,11 @@ export const monitoringTranslations = {
         'mon.map.filterAll': 'All',
         'mon.map.filterPending': '🔴 Pending',
         'mon.map.filterAccepted': '🟢 Accepted',
-        'mon.map.filterOnTheWay': '🟠 On the Way',
-        'mon.map.filterArrived': '🟣 Arrived',
-        'mon.map.filterInProgress': '🟣 In Progress',
-        'mon.map.filterCompleted': '🔵 Completed',
+        'mon.map.filterRejected': '❌ Rejected',
+        'mon.map.filterCancelled': '🚫 Cancelled',
         'mon.map.chipTotal': 'Total: {n}',
         'mon.map.chipPending': 'Pending: {n}',
         'mon.map.chipAccepted': 'Accepted: {n}',
-        'mon.map.chipOnWay': 'On Way: {n}',
-        'mon.map.chipArrived': 'Arrived: {n}',
-        'mon.map.chipCompleted': 'Completed: {n}',
         'mon.map.fullscreen': 'Fullscreen',
         'mon.map.exitFullscreen': 'Exit Fullscreen',
         'mon.map.retry': 'Retry',
@@ -177,9 +154,6 @@ export const monitoringTranslations = {
         'mon.map.recenter': 'Recenter / Fit All',
         'mon.map.legendPending': 'Pending',
         'mon.map.legendAccepted': 'Accepted',
-        'mon.map.legendOnWay': 'On the Way',
-        'mon.map.legendArrived': 'Arrived',
-        'mon.map.legendCompleted': 'Completed',
         'mon.map.legendWaiting': 'Waiting 5+ min',
         'mon.map.legendRoute': 'Route',
         'mon.map.legendLiveGps': 'Live GPS',
@@ -249,16 +223,12 @@ export const monitoringTranslations = {
         'mon.common.noTechnicianAssigned': 'Hakuna fundi aliyepangiwa',
         'mon.common.noTechnicianAssignedYet': 'Hakuna fundi aliyepangiwa bado',
 
-        // ── Status labels ─────────────────────────────────────────
+        // ── Status labels (DB truth) ──────────────────────────────
         'mon.status.pending': 'Inasubiri',
         'mon.status.accepted': 'Imekubaliwa',
         'mon.status.rejected': 'Imekataliwa',
         'mon.status.cancelled': 'Imefutwa',
-        'mon.status.in_progress': 'Inaendelea',
-        'mon.status.completed': 'Imekamilika',
         'mon.status.timeout': 'Muda Umeisha',
-        'mon.status.on_the_way': 'Njiani',
-        'mon.status.arrived': 'Amefika',
 
         // ── Dashboard ─────────────────────────────────────────────
         'mon.dash.accessDenied': 'Huna ruhusa kuona dashibodi ya ufuatiliaji.',
@@ -268,20 +238,16 @@ export const monitoringTranslations = {
         'mon.dash.refresh': 'Onyesha Upya',
         'mon.dash.todayLine': 'Leo: {date} • maombi {count} leo',
 
-        // Stats cards
         'mon.dash.stat.todayRequests': 'Maombi ya Leo',
         'mon.dash.stat.pending': 'Inasubiri',
         'mon.dash.stat.timeout': '⚠️ Muda Umeisha',
         'mon.dash.stat.accepted': 'Imekubaliwa',
-        'mon.dash.stat.inProgress': 'Inaendelea',
-        'mon.dash.stat.completed': 'Imekamilika',
+        'mon.dash.stat.rejected': 'Imekataliwa',
 
-        // Alerts
         'mon.dash.alerts': '🔔 Tahadhari ({count})',
         'mon.dash.alertTimeout': '⚠️ #{id} - dakika {min} zinasubiri',
         'mon.dash.alertNew': '📌 #{id} - {name}',
 
-        // Filters
         'mon.dash.searchPlaceholder': 'Tafuta maombi ya leo...',
         'mon.dash.filter.status': 'Hali',
         'mon.dash.filter.mapFilter': 'Kichujio cha Ramani',
@@ -290,15 +256,13 @@ export const monitoringTranslations = {
         'mon.dash.filter.timeout': '⚠️ Muda Umeisha',
         'mon.dash.filter.accepted': 'Imekubaliwa',
         'mon.dash.filter.rejected': 'Imekataliwa',
-        'mon.dash.filter.inProgress': 'Inaendelea',
-        'mon.dash.filter.completed': 'Imekamilika',
+        'mon.dash.filter.cancelled': 'Imefutwa',
         'mon.dash.filter.mapAll': 'Zote',
         'mon.dash.filter.mapPending': '🔴 Inasubiri',
         'mon.dash.filter.mapAccepted': '🟢 Imekubaliwa',
         'mon.dash.showingLine': 'Inaonyesha maombi {shown} leo • {map} kwenye ramani',
         'mon.dash.clearFilters': 'Safisha Vichujio',
 
-        // Map section
         'mon.dash.map.title': '🗺️ Maombi ya Leo',
         'mon.dash.map.pending': '{n} Inasubiri',
         'mon.dash.map.accepted': '{n} Imekubaliwa',
@@ -308,7 +272,6 @@ export const monitoringTranslations = {
         'mon.dash.map.legendAccepted': 'Imekubaliwa',
         'mon.dash.map.legendWaiting': 'Inasubiri dakika 5+',
 
-        // Table section
         'mon.dash.table.title': '📋 Maombi ya Leo ({count})',
         'mon.dash.table.updatedAt': 'Imesasishwa {time}',
         'mon.dash.table.noRequests': 'Hakuna maombi yaliyopatikana kwa leo',
@@ -324,10 +287,8 @@ export const monitoringTranslations = {
         'mon.dash.table.updateStatus': 'Sasisha Hali',
         'mon.dash.table.minutes': 'dakika {m}',
 
-        // Scroll to top
         'mon.dash.scrollTop': 'Nenda juu',
 
-        // Request detail dialog
         'mon.dash.detail.title': 'Ombi #{id}',
         'mon.dash.detail.description': 'Maelezo',
         'mon.dash.detail.status': 'Hali',
@@ -337,19 +298,15 @@ export const monitoringTranslations = {
         'mon.dash.detail.noPhone': 'Hakuna simu',
         'mon.dash.detail.noArea': 'Hakuna eneo',
 
-        // Status dialog
         'mon.dash.statusDialog.title': 'Sasisha Hali',
         'mon.dash.statusDialog.newStatus': 'Hali Mpya',
         'mon.dash.statusDialog.notes': 'Maelezo',
         'mon.dash.statusDialog.accepted': '✅ Imekubaliwa',
         'mon.dash.statusDialog.rejected': '❌ Imekataliwa',
-        'mon.dash.statusDialog.inProgress': '⏳ Inaendelea',
-        'mon.dash.statusDialog.completed': '✅ Imekamilika',
+        'mon.dash.statusDialog.cancelled': '🚫 Imefutwa',
 
-        // Call dialog
         'mon.dash.callDialog.title': 'Piga Fundi',
 
-        // Marker drawer
         'mon.dash.marker.waiting': 'Inasubiri dakika {m}',
         'mon.dash.marker.service': 'Huduma',
         'mon.dash.marker.description': 'Maelezo',
@@ -358,7 +315,6 @@ export const monitoringTranslations = {
         'mon.dash.marker.accept': 'Kubali',
         'mon.dash.marker.reject': 'Kataa',
 
-        // Toast
         'mon.dash.toast.statusUpdated': 'Hali imesasishwa kwa mafanikio',
         'mon.dash.toast.statusUpdateFailed': 'Imeshindwa kusasisha hali',
         'mon.dash.toast.callFailed': 'Imeshindwa kupata maelezo ya simu',
@@ -375,16 +331,11 @@ export const monitoringTranslations = {
         'mon.map.filterAll': 'Zote',
         'mon.map.filterPending': '🔴 Inasubiri',
         'mon.map.filterAccepted': '🟢 Imekubaliwa',
-        'mon.map.filterOnTheWay': '🟠 Njiani',
-        'mon.map.filterArrived': '🟣 Amefika',
-        'mon.map.filterInProgress': '🟣 Inaendelea',
-        'mon.map.filterCompleted': '🔵 Imekamilika',
+        'mon.map.filterRejected': '❌ Imekataliwa',
+        'mon.map.filterCancelled': '🚫 Imefutwa',
         'mon.map.chipTotal': 'Jumla: {n}',
         'mon.map.chipPending': 'Inasubiri: {n}',
         'mon.map.chipAccepted': 'Imekubaliwa: {n}',
-        'mon.map.chipOnWay': 'Njiani: {n}',
-        'mon.map.chipArrived': 'Amefika: {n}',
-        'mon.map.chipCompleted': 'Imekamilika: {n}',
         'mon.map.fullscreen': 'Skrini Kamili',
         'mon.map.exitFullscreen': 'Ondoa Skrini Kamili',
         'mon.map.retry': 'Jaribu Tena',
@@ -399,9 +350,6 @@ export const monitoringTranslations = {
         'mon.map.recenter': 'Weka Katikati / Onyesha Zote',
         'mon.map.legendPending': 'Inasubiri',
         'mon.map.legendAccepted': 'Imekubaliwa',
-        'mon.map.legendOnWay': 'Njiani',
-        'mon.map.legendArrived': 'Amefika',
-        'mon.map.legendCompleted': 'Imekamilika',
         'mon.map.legendWaiting': 'Inasubiri dakika 5+',
         'mon.map.legendRoute': 'Njia',
         'mon.map.legendLiveGps': 'GPS Moja kwa Moja',

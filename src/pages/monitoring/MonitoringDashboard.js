@@ -12,10 +12,9 @@ import {
     Refresh as RefreshIcon, Search as SearchIcon, Phone as PhoneIcon,
     WhatsApp as WhatsAppIcon, Build as BuildIcon,
     CheckCircle as CheckCircleIcon, Cancel as CancelIcon,
-    Pending as PendingIcon, HourglassEmpty as HourglassIcon,
-    Warning as WarningIcon, View as ViewIcon, Close as CloseIcon,
-    Check as CheckIcon, MyLocation as RecenterIcon,
-    ArrowUpward as ArrowUpwardIcon,
+    Pending as PendingIcon, Warning as WarningIcon,
+    View as ViewIcon, Close as CloseIcon, Check as CheckIcon,
+    MyLocation as RecenterIcon, ArrowUpward as ArrowUpwardIcon,
 } from '@mui/icons-material';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
@@ -27,7 +26,6 @@ import { tMon } from './monitoringlang';
 import { format, isToday } from 'date-fns';
 import { NotificationBell } from './components/NotificationBell';
 
-// ===== CONSTANTS (unchanged) =====
 const COLORS = {
     primary: '#1a73e8', success: '#34a853', warning: '#fbbc04',
     error: '#ea4335', grey: '#9aa0a6', light: '#f8f9fa', dark: '#202124',
@@ -36,14 +34,12 @@ const RED = '#ea4335';
 const GREEN = '#22c55e';
 const DAR_ES_SALAAM = [-6.7924, 39.2083];
 
-// ===== CSS (unchanged) =====
 const pulseStyles = `
     @keyframes pulseRed { 0% { box-shadow: 0 0 0 0 rgba(234, 67, 53, 0.7); } 70% { box-shadow: 0 0 0 16px rgba(234, 67, 53, 0); } 100% { box-shadow: 0 0 0 0 rgba(234, 67, 53, 0); } }
     @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
     .leaflet-container { width: 100% !important; height: 100% !important; }
 `;
 
-// ===== MAP MARKER (unchanged) =====
 const createIcon = (status, isTimeout) => {
     const color = status === 'accepted' ? GREEN : RED;
     const size = isTimeout ? 36 : 30;
@@ -56,17 +52,14 @@ const createIcon = (status, isTimeout) => {
     });
 };
 
-// ===== STATUS CHIP (localized) =====
 const StatusChip = ({ status, isTimeout, t }) => {
     const statusMap = {
-        'pending': { color: 'warning', icon: <PendingIcon sx={{ fontSize: 16 }} />, label: t('mon.status.pending') },
-        'accepted': { color: 'success', icon: <CheckCircleIcon sx={{ fontSize: 16 }} />, label: t('mon.status.accepted') },
-        'rejected': { color: 'error', icon: <CancelIcon sx={{ fontSize: 16 }} />, label: t('mon.status.rejected') },
-        'cancelled': { color: 'default', icon: <CancelIcon sx={{ fontSize: 16 }} />, label: t('mon.status.cancelled') },
-        'in_progress': { color: 'info', icon: <HourglassIcon sx={{ fontSize: 16 }} />, label: t('mon.status.in_progress') },
-        'completed': { color: 'success', icon: <CheckCircleIcon sx={{ fontSize: 16 }} />, label: t('mon.status.completed') },
+        pending:   { color: 'warning', icon: <PendingIcon sx={{ fontSize: 16 }} />,      label: t('mon.status.pending') },
+        accepted:  { color: 'success', icon: <CheckCircleIcon sx={{ fontSize: 16 }} />,  label: t('mon.status.accepted') },
+        rejected:  { color: 'error',   icon: <CancelIcon sx={{ fontSize: 16 }} />,       label: t('mon.status.rejected') },
+        cancelled: { color: 'default', icon: <CancelIcon sx={{ fontSize: 16 }} />,       label: t('mon.status.cancelled') },
     };
-    const config = statusMap[status] || statusMap['pending'];
+    const config = statusMap[status] || statusMap.pending;
 
     if (isTimeout) {
         return (
@@ -89,26 +82,24 @@ const StatusChip = ({ status, isTimeout, t }) => {
             label={config.label}
             size="small"
             sx={{
-                backgroundColor: config.color === 'warning' ? '#fef3c7' :
-                    config.color === 'success' ? '#d1fae5' :
-                        config.color === 'error' ? '#fee2e2' :
-                            config.color === 'info' ? '#dbeafe' : '#f3f4f6',
-                color: config.color === 'warning' ? '#92400e' :
-                    config.color === 'success' ? '#065f46' :
-                        config.color === 'error' ? '#991b1b' :
-                            config.color === 'info' ? '#1e40af' : '#374151',
+                backgroundColor:
+                    config.color === 'warning' ? '#fef3c7' :
+                        config.color === 'success' ? '#d1fae5' :
+                            config.color === 'error'   ? '#fee2e2' : '#f3f4f6',
+                color:
+                    config.color === 'warning' ? '#92400e' :
+                        config.color === 'success' ? '#065f46' :
+                            config.color === 'error'   ? '#991b1b' : '#374151',
             }}
         />
     );
 };
 
-// ===== DATE FORMATTER (unchanged) =====
 const formatDate = (dateStr) => {
     if (!dateStr) return '-';
     try { return format(new Date(dateStr), 'MMM d, HH:mm'); } catch { return '-'; }
 };
 
-// ===== MAIN COMPONENT =====
 const MonitoringDashboard = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
@@ -121,7 +112,6 @@ const MonitoringDashboard = () => {
     const canCallTechnician = can('technicians.call');
     const canUpdateStatus = can('requests.status.update');
 
-    // ===== CONTEXT (unchanged) =====
     const {
         dashboard, requests, technicians, loading, error, notifications,
         pagination, filters, setFilters, autoRefresh, setAutoRefresh,
@@ -129,7 +119,6 @@ const MonitoringDashboard = () => {
         fetchNotifications,
     } = useMonitoring();
 
-    // ===== LOCAL STATE (unchanged) =====
     const [selectedRequest, setSelectedRequest] = useState(null);
     const [openDetailDialog, setOpenDetailDialog] = useState(false);
     const [openStatusDialog, setOpenStatusDialog] = useState(false);
@@ -144,28 +133,25 @@ const MonitoringDashboard = () => {
     const mapRef = useRef(null);
     const pageRef = useRef(null);
 
-    // ===== DERIVED (unchanged) =====
     const todayRequests = requests.filter(r => r.created_at && isToday(new Date(r.created_at)));
 
     const todayStats = {
         total: todayRequests.length,
         pending: todayRequests.filter(r => r.status === 'pending').length,
         accepted: todayRequests.filter(r => r.status === 'accepted').length,
-        timeout: todayRequests.filter(r => r.is_timeout).length,
-        completed: todayRequests.filter(r => r.status === 'completed').length,
-        inProgress: todayRequests.filter(r => r.status === 'in_progress').length,
         rejected: todayRequests.filter(r => r.status === 'rejected').length,
+        cancelled: todayRequests.filter(r => r.status === 'cancelled').length,
+        timeout: todayRequests.filter(r => r.is_timeout).length,
     };
 
     const mapRequests = todayRequests
         .filter(r => {
-            if (mapFilter === 'pending') return r.status === 'pending';
+            if (mapFilter === 'pending')  return r.status === 'pending';
             if (mapFilter === 'accepted') return r.status === 'accepted';
             return r.status === 'pending' || r.status === 'accepted';
         })
         .filter(r => r.latitude && r.longitude);
 
-    // ===== EFFECTS (unchanged) =====
     useEffect(() => {
         if (autoRefresh) {
             const interval = setInterval(() => {
@@ -181,14 +167,11 @@ const MonitoringDashboard = () => {
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
-    // ===== HANDLERS (localized toasts) =====
     const handleScrollToTop = () => {
         pageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-
     const handlePageChange = (event, newPage) => loadRequests(newPage);
-
     const handleFilterChange = (key, value) => {
         setFilters(prev => ({ ...prev, [key]: value }));
         loadRequests(1);
@@ -202,7 +185,7 @@ const MonitoringDashboard = () => {
             setStatusAction({ id: null, status: '', notes: '' });
             loadRequests(); loadDashboard();
             setToast({ severity: 'success', message: t('mon.dash.toast.statusUpdated') });
-        } catch (error) {
+        } catch {
             setToast({ severity: 'error', message: t('mon.dash.toast.statusUpdateFailed') });
         }
     };
@@ -212,7 +195,7 @@ const MonitoringDashboard = () => {
         try {
             const data = await callTechnician(technicianId, requestId);
             if (data.phone_number) setSelectedTechnician(data);
-        } catch (error) {
+        } catch {
             setToast({ severity: 'error', message: t('mon.dash.toast.callFailed') });
         }
     };
@@ -224,7 +207,7 @@ const MonitoringDashboard = () => {
             await updateRequestStatus(id, 'accepted', 'Accepted from map');
             setToast({ severity: 'success', message: t('mon.dash.toast.accepted', { id }) });
             setSelectedMarker(null); loadRequests(); loadDashboard();
-        } catch (err) {
+        } catch {
             setToast({ severity: 'error', message: t('mon.dash.toast.acceptFailed') });
         } finally { setActionLoading(false); }
     };
@@ -236,7 +219,7 @@ const MonitoringDashboard = () => {
             await updateRequestStatus(id, 'rejected', 'Rejected from map');
             setToast({ severity: 'success', message: t('mon.dash.toast.rejected', { id }) });
             setSelectedMarker(null); loadRequests(); loadDashboard();
-        } catch (err) {
+        } catch {
             setToast({ severity: 'error', message: t('mon.dash.toast.rejectFailed') });
         } finally { setActionLoading(false); }
     };
@@ -270,7 +253,6 @@ const MonitoringDashboard = () => {
         loadRequests(1);
     };
 
-    // ===== PERMISSION CHECK =====
     if (!canView) {
         return (
             <Box p={3}>
@@ -293,26 +275,21 @@ const MonitoringDashboard = () => {
         ? [mapRequests[0].latitude, mapRequests[0].longitude]
         : DAR_ES_SALAAM;
 
-    // ===== STATS CARDS (localized labels) =====
     const statsCards = [
-        { label: t('mon.dash.stat.todayRequests'), value: todayStats.total, color: '#3b82f6', icon: <BuildIcon /> },
-        { label: t('mon.dash.stat.pending'), value: todayStats.pending, color: '#f59e0b', icon: <PendingIcon /> },
-        { label: t('mon.dash.stat.timeout'), value: todayStats.timeout, color: '#ef4444', icon: <WarningIcon /> },
-        { label: t('mon.dash.stat.accepted'), value: todayStats.accepted, color: '#10b981', icon: <CheckCircleIcon /> },
-        { label: t('mon.dash.stat.inProgress'), value: todayStats.inProgress, color: '#8b5cf6', icon: <HourglassIcon /> },
-        { label: t('mon.dash.stat.completed'), value: todayStats.completed, color: '#22c55e', icon: <CheckCircleIcon /> },
+        { label: t('mon.dash.stat.todayRequests'), value: todayStats.total,    color: '#3b82f6', icon: <BuildIcon /> },
+        { label: t('mon.dash.stat.pending'),       value: todayStats.pending,  color: '#f59e0b', icon: <PendingIcon /> },
+        { label: t('mon.dash.stat.timeout'),       value: todayStats.timeout,  color: '#ef4444', icon: <WarningIcon /> },
+        { label: t('mon.dash.stat.accepted'),      value: todayStats.accepted, color: '#10b981', icon: <CheckCircleIcon /> },
+        { label: t('mon.dash.stat.rejected'),      value: todayStats.rejected, color: '#ef4444', icon: <CancelIcon /> },
     ];
 
     return (
         <Box ref={pageRef} sx={{ width: '100%', p: { xs: 1, sm: 2, md: 3 }, bgcolor: '#f5f5f5', minHeight: '100vh', position: 'relative' }}>
             <style>{pulseStyles}</style>
 
-            {/* ===== HEADER ===== */}
             <Paper sx={{ p: 3, mb: 3, borderRadius: 2, bgcolor: COLORS.dark, color: 'white' }}>
                 <Box display="flex" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={2}>
-                    <Box display="flex" alignItems="center" gap={2}>
-                        <Typography variant="h5" fontWeight="bold">{t('mon.dash.title')}</Typography>
-                    </Box>
+                    <Typography variant="h5" fontWeight="bold">{t('mon.dash.title')}</Typography>
                     <Box display="flex" gap={2} alignItems="center">
                         <NotificationBell onNotificationClick={handleNotificationClick} />
                         <Chip
@@ -341,18 +318,11 @@ const MonitoringDashboard = () => {
                 </Typography>
             </Paper>
 
-            {/* ===== STATS CARDS ===== */}
             <Grid container spacing={2} sx={{ mb: 3 }}>
                 {statsCards.map((stat, index) => (
-                    <Grid item xs={6} sm={4} md={2} key={index}>
-                        <Card sx={{
-                            borderRadius: 2, border: `1px solid ${stat.color}20`,
-                            position: 'relative', overflow: 'hidden',
-                        }}>
-                            <Box sx={{
-                                position: 'absolute', top: 0, right: 0, width: 60, height: 60,
-                                bgcolor: stat.color + '10', borderRadius: '0 0 0 60px',
-                            }} />
+                    <Grid item xs={6} sm={4} md={2.4} key={index}>
+                        <Card sx={{ borderRadius: 2, border: `1px solid ${stat.color}20`, position: 'relative', overflow: 'hidden' }}>
+                            <Box sx={{ position: 'absolute', top: 0, right: 0, width: 60, height: 60, bgcolor: stat.color + '10', borderRadius: '0 0 0 60px' }} />
                             <CardContent>
                                 <Box display="flex" alignItems="center" gap={1}>
                                     <Box sx={{ color: stat.color }}>{stat.icon}</Box>
@@ -367,7 +337,6 @@ const MonitoringDashboard = () => {
                 ))}
             </Grid>
 
-            {/* ===== ALERTS ===== */}
             {notifications && notifications.length > 0 && (
                 <Paper sx={{ p: 2, mb: 3, bgcolor: '#fffbeb', border: '1px solid #fcd34d' }}>
                     <Typography variant="subtitle2" color="#92400e" gutterBottom>
@@ -385,17 +354,13 @@ const MonitoringDashboard = () => {
                                 }
                                 color={note.is_timeout ? 'error' : 'info'}
                                 size="small"
-                                onClick={() => {
-                                    setSelectedRequest({ id: note.request_id });
-                                    setOpenDetailDialog(true);
-                                }}
+                                onClick={() => { setSelectedRequest({ id: note.request_id }); setOpenDetailDialog(true); }}
                             />
                         ))}
                     </Box>
                 </Paper>
             )}
 
-            {/* ===== FILTERS ===== */}
             <Paper sx={{ p: 2, mb: 3, borderRadius: 2 }}>
                 <Grid container spacing={2} alignItems="center">
                     <Grid item xs={12} sm={3}>
@@ -404,37 +369,28 @@ const MonitoringDashboard = () => {
                             placeholder={t('mon.dash.searchPlaceholder')}
                             value={filters.search}
                             onChange={(e) => handleFilterChange('search', e.target.value)}
-                            InputProps={{
-                                startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment>,
-                            }}
+                            InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
                         />
                     </Grid>
                     <Grid item xs={6} sm={2}>
                         <FormControl fullWidth size="small">
                             <InputLabel>{t('mon.dash.filter.status')}</InputLabel>
-                            <Select
-                                value={filters.status}
-                                label={t('mon.dash.filter.status')}
-                                onChange={(e) => handleFilterChange('status', e.target.value)}
-                            >
+                            <Select value={filters.status} label={t('mon.dash.filter.status')}
+                                    onChange={(e) => handleFilterChange('status', e.target.value)}>
                                 <MenuItem value="">{t('mon.dash.filter.all')}</MenuItem>
                                 <MenuItem value="pending">{t('mon.dash.filter.pending')}</MenuItem>
                                 <MenuItem value="timeout">{t('mon.dash.filter.timeout')}</MenuItem>
                                 <MenuItem value="accepted">{t('mon.dash.filter.accepted')}</MenuItem>
                                 <MenuItem value="rejected">{t('mon.dash.filter.rejected')}</MenuItem>
-                                <MenuItem value="in_progress">{t('mon.dash.filter.inProgress')}</MenuItem>
-                                <MenuItem value="completed">{t('mon.dash.filter.completed')}</MenuItem>
+                                <MenuItem value="cancelled">{t('mon.dash.filter.cancelled')}</MenuItem>
                             </Select>
                         </FormControl>
                     </Grid>
                     <Grid item xs={6} sm={2}>
                         <FormControl fullWidth size="small">
                             <InputLabel>{t('mon.dash.filter.mapFilter')}</InputLabel>
-                            <Select
-                                value={mapFilter}
-                                label={t('mon.dash.filter.mapFilter')}
-                                onChange={(e) => setMapFilter(e.target.value)}
-                            >
+                            <Select value={mapFilter} label={t('mon.dash.filter.mapFilter')}
+                                    onChange={(e) => setMapFilter(e.target.value)}>
                                 <MenuItem value="all">{t('mon.dash.filter.mapAll')}</MenuItem>
                                 <MenuItem value="pending">{t('mon.dash.filter.mapPending')}</MenuItem>
                                 <MenuItem value="accepted">{t('mon.dash.filter.mapAccepted')}</MenuItem>
@@ -454,21 +410,13 @@ const MonitoringDashboard = () => {
                 </Grid>
             </Paper>
 
-            {/* ===== MAP SECTION ===== */}
             <Grid container spacing={3}>
                 <Grid item xs={12}>
-                    <Paper sx={{
-                        borderRadius: 2, overflow: 'hidden',
-                        height: { xs: 400, sm: 500, md: 600 }, position: 'relative',
-                    }}>
-                        <Box sx={{
-                            p: 2, borderBottom: '1px solid #e5e7eb',
-                            display: 'flex', justifyContent: 'space-between',
-                            alignItems: 'center', flexWrap: 'wrap', gap: 1, bgcolor: 'white',
-                        }}>
+                    <Paper sx={{ borderRadius: 2, overflow: 'hidden', height: { xs: 400, sm: 500, md: 600 }, position: 'relative' }}>
+                        <Box sx={{ p: 2, borderBottom: '1px solid #e5e7eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, bgcolor: 'white' }}>
                             <Typography variant="h6" fontWeight="bold">{t('mon.dash.map.title')}</Typography>
                             <Box display="flex" gap={1} flexWrap="wrap">
-                                <Chip label={t('mon.dash.map.pending', { n: todayStats.pending })} color="warning" size="small" />
+                                <Chip label={t('mon.dash.map.pending',  { n: todayStats.pending  })} color="warning" size="small" />
                                 <Chip label={t('mon.dash.map.accepted', { n: todayStats.accepted })} color="success" size="small" />
                                 {todayStats.timeout > 0 && (
                                     <Chip label={t('mon.dash.map.timeout', { n: todayStats.timeout })} color="error" size="small" />
@@ -477,26 +425,18 @@ const MonitoringDashboard = () => {
                         </Box>
                         <Box sx={{ height: { xs: 330, sm: 420, md: 520 }, width: '100%', position: 'relative' }}>
                             {loading ? (
-                                <Box display="flex" justifyContent="center" alignItems="center" height="100%">
-                                    <CircularProgress />
-                                </Box>
+                                <Box display="flex" justifyContent="center" alignItems="center" height="100%"><CircularProgress /></Box>
                             ) : (
-                                <MapContainer
-                                    center={mapCenter} zoom={13}
-                                    style={{ height: '100%', width: '100%' }}
-                                    whenCreated={(map) => { mapRef.current = map; }}
-                                >
+                                <MapContainer center={mapCenter} zoom={13} style={{ height: '100%', width: '100%' }}
+                                              whenCreated={(map) => { mapRef.current = map; }}>
                                     <TileLayer
                                         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                                         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
                                     />
                                     {mapRequests.map((r) => (
-                                        <Marker
-                                            key={r.id}
-                                            position={[r.latitude, r.longitude]}
-                                            icon={createIcon(r.status, r.is_timeout)}
-                                            eventHandlers={{ click: () => setSelectedMarker(r) }}
-                                        >
+                                        <Marker key={r.id} position={[r.latitude, r.longitude]}
+                                                icon={createIcon(r.status, r.is_timeout)}
+                                                eventHandlers={{ click: () => setSelectedMarker(r) }}>
                                             <Popup>
                                                 <Typography variant="subtitle2" fontWeight="bold">
                                                     #{r.id} · {r.customer?.name || t('mon.common.unknown')}
@@ -510,26 +450,14 @@ const MonitoringDashboard = () => {
                                     ))}
                                 </MapContainer>
                             )}
-
                             <Tooltip title={t('mon.dash.map.recenter')} placement="left">
-                                <Fab
-                                    size="small" onClick={handleRecenter}
-                                    sx={{
-                                        position: 'absolute', bottom: 16, right: 16, zIndex: 1000,
-                                        bgcolor: '#ffffff', color: '#1a73e8',
-                                        boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
-                                        '&:hover': { bgcolor: '#f1f5ff' },
-                                    }}
-                                >
+                                <Fab size="small" onClick={handleRecenter}
+                                     sx={{ position: 'absolute', bottom: 16, right: 16, zIndex: 1000, bgcolor: '#ffffff', color: '#1a73e8', boxShadow: '0 4px 14px rgba(0,0,0,0.25)', '&:hover': { bgcolor: '#f1f5ff' } }}>
                                     <RecenterIcon />
                                 </Fab>
                             </Tooltip>
-
                             {!isMobile && (
-                                <Paper elevation={2} sx={{
-                                    position: 'absolute', bottom: 16, left: 16, zIndex: 1000,
-                                    p: 1.5, borderRadius: 2, bgcolor: 'rgba(255,255,255,0.95)',
-                                }}>
+                                <Paper elevation={2} sx={{ position: 'absolute', bottom: 16, left: 16, zIndex: 1000, p: 1.5, borderRadius: 2, bgcolor: 'rgba(255,255,255,0.95)' }}>
                                     <Box display="flex" alignItems="center" gap={1.5}>
                                         <Box sx={{ width: 12, height: 12, borderRadius: '50%', bgcolor: RED }} />
                                         <Typography variant="caption">{t('mon.dash.map.legendPending')}</Typography>
@@ -549,7 +477,6 @@ const MonitoringDashboard = () => {
                 </Grid>
             </Grid>
 
-            {/* ===== TABLE SECTION ===== */}
             <Grid container spacing={3} sx={{ mt: 2 }}>
                 <Grid item xs={12}>
                     <Paper sx={{ borderRadius: 2, overflow: 'hidden' }}>
@@ -584,16 +511,9 @@ const MonitoringDashboard = () => {
                                         </TableHead>
                                         <TableBody>
                                             {todayRequests.map((request) => (
-                                                <TableRow
-                                                    key={request.id}
-                                                    sx={{
-                                                        '&:hover': { bgcolor: '#f8fafc' },
-                                                        ...(request.is_timeout && { bgcolor: '#fef2f2' }),
-                                                    }}
-                                                >
-                                                    <TableCell>
-                                                        <Typography variant="body2" fontWeight="500">#{request.id}</Typography>
-                                                    </TableCell>
+                                                <TableRow key={request.id}
+                                                          sx={{ '&:hover': { bgcolor: '#f8fafc' }, ...(request.is_timeout && { bgcolor: '#fef2f2' }) }}>
+                                                    <TableCell><Typography variant="body2" fontWeight="500">#{request.id}</Typography></TableCell>
                                                     <TableCell>
                                                         <Box display="flex" alignItems="center" gap={1}>
                                                             <Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: COLORS.primary }}>
@@ -618,41 +538,24 @@ const MonitoringDashboard = () => {
                                                             </Typography>
                                                         )}
                                                     </TableCell>
-                                                    <TableCell>
-                                                        <Typography variant="caption">{formatDate(request.created_at)}</Typography>
-                                                    </TableCell>
+                                                    <TableCell><Typography variant="caption">{formatDate(request.created_at)}</Typography></TableCell>
                                                     <TableCell align="center">
                                                         <Box display="flex" justifyContent="center" gap={0.5}>
                                                             <Tooltip title={t('mon.dash.table.viewDetails')}>
-                                                                <IconButton
-                                                                    size="small"
-                                                                    onClick={() => { setSelectedRequest(request); setOpenDetailDialog(true); }}
-                                                                    sx={{ color: COLORS.primary }}
-                                                                >
+                                                                <IconButton size="small" onClick={() => { setSelectedRequest(request); setOpenDetailDialog(true); }} sx={{ color: COLORS.primary }}>
                                                                     <ViewIcon fontSize="small" />
                                                                 </IconButton>
                                                             </Tooltip>
                                                             {canCallTechnician && request.technician?.id && (
                                                                 <Tooltip title={t('mon.dash.table.callTechnician')}>
-                                                                    <IconButton
-                                                                        size="small"
-                                                                        onClick={() => handleCallTechnician(request.technician.id, request.id)}
-                                                                        sx={{ color: '#22c55e' }}
-                                                                    >
+                                                                    <IconButton size="small" onClick={() => handleCallTechnician(request.technician.id, request.id)} sx={{ color: '#22c55e' }}>
                                                                         <PhoneIcon fontSize="small" />
                                                                     </IconButton>
                                                                 </Tooltip>
                                                             )}
                                                             {canUpdateStatus && request.status === 'pending' && (
                                                                 <Tooltip title={t('mon.dash.table.updateStatus')}>
-                                                                    <IconButton
-                                                                        size="small"
-                                                                        onClick={() => {
-                                                                            setStatusAction({ id: request.id, status: '', notes: '' });
-                                                                            setOpenStatusDialog(true);
-                                                                        }}
-                                                                        sx={{ color: COLORS.warning }}
-                                                                    >
+                                                                    <IconButton size="small" onClick={() => { setStatusAction({ id: request.id, status: '', notes: '' }); setOpenStatusDialog(true); }} sx={{ color: COLORS.warning }}>
                                                                         <PendingIcon fontSize="small" />
                                                                     </IconButton>
                                                                 </Tooltip>
@@ -668,12 +571,7 @@ const MonitoringDashboard = () => {
                                     <Typography variant="caption" color="text.secondary">
                                         {t('mon.dash.table.totalLine', { n: todayRequests.length })}
                                     </Typography>
-                                    <Pagination
-                                        count={pagination.last_page}
-                                        page={pagination.current_page}
-                                        onChange={handlePageChange}
-                                        size="small"
-                                    />
+                                    <Pagination count={pagination.last_page} page={pagination.current_page} onChange={handlePageChange} size="small" />
                                 </Box>
                             </>
                         )}
@@ -681,35 +579,21 @@ const MonitoringDashboard = () => {
                 </Grid>
             </Grid>
 
-            {/* ===== SCROLL TO TOP ===== */}
             <Zoom in={showScrollTop}>
                 <Tooltip title={t('mon.dash.scrollTop')} placement="left">
-                    <Fab
-                        color="primary" size="medium" onClick={handleScrollToTop}
-                        sx={{
-                            position: 'fixed',
-                            bottom: { xs: 80, sm: 24 }, right: { xs: 16, sm: 24 },
-                            zIndex: 1000, bgcolor: COLORS.primary, color: 'white',
-                            boxShadow: '0 4px 14px rgba(0,0,0,0.25)',
-                            '&:hover': { bgcolor: '#1557b0' },
-                        }}
-                    >
+                    <Fab color="primary" size="medium" onClick={handleScrollToTop}
+                         sx={{ position: 'fixed', bottom: { xs: 80, sm: 24 }, right: { xs: 16, sm: 24 }, zIndex: 1000, bgcolor: COLORS.primary, color: 'white', boxShadow: '0 4px 14px rgba(0,0,0,0.25)', '&:hover': { bgcolor: '#1557b0' } }}>
                         <ArrowUpwardIcon />
                     </Fab>
                 </Tooltip>
             </Zoom>
 
-            {/* ===== DIALOGS & DRAWERS ===== */}
-
-            {/* Request Detail Dialog */}
             <Dialog open={openDetailDialog} onClose={() => setOpenDetailDialog(false)} maxWidth="md" fullWidth fullScreen={isMobile}>
                 {selectedRequest && (
                     <>
                         <DialogTitle>
                             <Box display="flex" justifyContent="space-between" alignItems="center">
-                                <Typography variant="h6">
-                                    {t('mon.dash.detail.title', { id: selectedRequest.id })}
-                                </Typography>
+                                <Typography variant="h6">{t('mon.dash.detail.title', { id: selectedRequest.id })}</Typography>
                                 <IconButton onClick={() => setOpenDetailDialog(false)}><CloseIcon /></IconButton>
                             </Box>
                         </DialogTitle>
@@ -757,29 +641,23 @@ const MonitoringDashboard = () => {
                                             </Box>
                                         </Box>
                                     ) : (
-                                        <Typography variant="body2" color="text.secondary">
-                                            {t('mon.common.noTechnicianAssigned')}
-                                        </Typography>
+                                        <Typography variant="body2" color="text.secondary">{t('mon.common.noTechnicianAssigned')}</Typography>
                                     )}
                                 </Grid>
                                 {canCallTechnician && selectedRequest.technician?.phone && (
                                     <Grid item xs={12}>
                                         <Box display="flex" gap={2}>
-                                            <Button
-                                                variant="contained" startIcon={<PhoneIcon />}
-                                                onClick={() => window.location.href = `tel:${selectedRequest.technician.phone}`}
-                                                sx={{ bgcolor: '#22c55e', '&:hover': { bgcolor: '#16a34a' } }}
-                                            >
+                                            <Button variant="contained" startIcon={<PhoneIcon />}
+                                                    onClick={() => window.location.href = `tel:${selectedRequest.technician.phone}`}
+                                                    sx={{ bgcolor: '#22c55e', '&:hover': { bgcolor: '#16a34a' } }}>
                                                 {t('mon.common.call')}
                                             </Button>
-                                            <Button
-                                                variant="contained" startIcon={<WhatsAppIcon />}
-                                                onClick={() => {
-                                                    const phone = selectedRequest.technician.phone.replace(/\D/g, '');
-                                                    window.open(`https://wa.me/${phone}`, '_blank');
-                                                }}
-                                                sx={{ bgcolor: '#25d366', '&:hover': { bgcolor: '#1da851' } }}
-                                            >
+                                            <Button variant="contained" startIcon={<WhatsAppIcon />}
+                                                    onClick={() => {
+                                                        const phone = selectedRequest.technician.phone.replace(/\D/g, '');
+                                                        window.open(`https://wa.me/${phone}`, '_blank');
+                                                    }}
+                                                    sx={{ bgcolor: '#25d366', '&:hover': { bgcolor: '#1da851' } }}>
                                                 {t('mon.common.whatsapp')}
                                             </Button>
                                         </Box>
@@ -794,30 +672,23 @@ const MonitoringDashboard = () => {
                 )}
             </Dialog>
 
-            {/* Status Update Dialog */}
             <Dialog open={openStatusDialog && canUpdateStatus} onClose={() => setOpenStatusDialog(false)} maxWidth="xs" fullWidth>
                 <DialogTitle>{t('mon.dash.statusDialog.title')}</DialogTitle>
                 <DialogContent>
                     <FormControl fullWidth sx={{ mt: 1 }}>
                         <InputLabel>{t('mon.dash.statusDialog.newStatus')}</InputLabel>
-                        <Select
-                            value={statusAction.status}
-                            label={t('mon.dash.statusDialog.newStatus')}
-                            onChange={(e) => setStatusAction(prev => ({ ...prev, status: e.target.value }))}
-                        >
+                        <Select value={statusAction.status} label={t('mon.dash.statusDialog.newStatus')}
+                                onChange={(e) => setStatusAction(prev => ({ ...prev, status: e.target.value }))}>
                             <MenuItem value="accepted">{t('mon.dash.statusDialog.accepted')}</MenuItem>
                             <MenuItem value="rejected">{t('mon.dash.statusDialog.rejected')}</MenuItem>
-                            <MenuItem value="in_progress">{t('mon.dash.statusDialog.inProgress')}</MenuItem>
-                            <MenuItem value="completed">{t('mon.dash.statusDialog.completed')}</MenuItem>
+                            <MenuItem value="cancelled">{t('mon.dash.statusDialog.cancelled')}</MenuItem>
                         </Select>
                     </FormControl>
-                    <TextField
-                        fullWidth multiline rows={2}
-                        label={t('mon.dash.statusDialog.notes')}
-                        value={statusAction.notes}
-                        onChange={(e) => setStatusAction(prev => ({ ...prev, notes: e.target.value }))}
-                        sx={{ mt: 2 }}
-                    />
+                    <TextField fullWidth multiline rows={2}
+                               label={t('mon.dash.statusDialog.notes')}
+                               value={statusAction.notes}
+                               onChange={(e) => setStatusAction(prev => ({ ...prev, notes: e.target.value }))}
+                               sx={{ mt: 2 }} />
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setOpenStatusDialog(false)}>{t('mon.common.cancel')}</Button>
@@ -827,7 +698,6 @@ const MonitoringDashboard = () => {
                 </DialogActions>
             </Dialog>
 
-            {/* Call Technician Dialog */}
             <Dialog open={!!selectedTechnician && canCallTechnician} onClose={() => setSelectedTechnician(null)} maxWidth="xs" fullWidth>
                 <DialogTitle>{t('mon.dash.callDialog.title')}</DialogTitle>
                 <DialogContent>
@@ -839,18 +709,14 @@ const MonitoringDashboard = () => {
                             <Typography variant="h6">{selectedTechnician.technician_name}</Typography>
                             <Typography variant="body2" color="text.secondary">{selectedTechnician.phone_number}</Typography>
                             <Box display="flex" gap={2} justifyContent="center" sx={{ mt: 3 }}>
-                                <Button
-                                    variant="contained" startIcon={<PhoneIcon />}
-                                    onClick={() => { window.location.href = selectedTechnician.call_url; setSelectedTechnician(null); }}
-                                    sx={{ bgcolor: '#22c55e', '&:hover': { bgcolor: '#16a34a' } }}
-                                >
+                                <Button variant="contained" startIcon={<PhoneIcon />}
+                                        onClick={() => { window.location.href = selectedTechnician.call_url; setSelectedTechnician(null); }}
+                                        sx={{ bgcolor: '#22c55e', '&:hover': { bgcolor: '#16a34a' } }}>
                                     {t('mon.common.call')}
                                 </Button>
-                                <Button
-                                    variant="contained" startIcon={<WhatsAppIcon />}
-                                    onClick={() => { window.open(selectedTechnician.whatsapp_url, '_blank'); setSelectedTechnician(null); }}
-                                    sx={{ bgcolor: '#25d366', '&:hover': { bgcolor: '#1da851' } }}
-                                >
+                                <Button variant="contained" startIcon={<WhatsAppIcon />}
+                                        onClick={() => { window.open(selectedTechnician.whatsapp_url, '_blank'); setSelectedTechnician(null); }}
+                                        sx={{ bgcolor: '#25d366', '&:hover': { bgcolor: '#1da851' } }}>
                                     {t('mon.common.whatsapp')}
                                 </Button>
                             </Box>
@@ -862,14 +728,11 @@ const MonitoringDashboard = () => {
                 </DialogActions>
             </Dialog>
 
-            {/* Map Marker Detail Drawer */}
             <Drawer anchor="right" open={!!selectedMarker} onClose={() => setSelectedMarker(null)}>
                 {selectedMarker && (
                     <Box sx={{ width: { xs: '100vw', sm: 340 }, p: 3 }}>
                         <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
-                            <Typography variant="h6">
-                                {t('mon.dash.detail.title', { id: selectedMarker.id })}
-                            </Typography>
+                            <Typography variant="h6">{t('mon.dash.detail.title', { id: selectedMarker.id })}</Typography>
                             <IconButton onClick={() => setSelectedMarker(null)}><CloseIcon /></IconButton>
                         </Box>
 
@@ -973,7 +836,6 @@ const MonitoringDashboard = () => {
                 )}
             </Drawer>
 
-            {/* ===== TOAST ===== */}
             <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast(null)}
                       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
                 {toast && <Alert severity={toast.severity} onClose={() => setToast(null)}>{toast.message}</Alert>}
