@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Jobs\NotifyJobReassigned;
 use App\Models\Job;
 use App\Models\JobReassignment;
 use App\Models\RequestLog;
@@ -205,23 +206,14 @@ class JobReassignmentController extends BaseApiController
         [$record, $sr] = $result;
 
         if ($sr) {
-            try {
-                RequestLog::create([
-                    'request_id' => $sr->id,
-                    'user_id'    => $admin->id,
-                    'action'     => 'reassigned',
-                    'old_status' => $sr->status,
-                    'new_status' => $sr->status,
-                    'notes'      => "Technician #{$record->from_technician_id} -> #{$record->to_technician_id}",
-                    'ip_address' => $request->ip(),
-                ]);
-            } catch (\Throwable $e) {
-                Log::warning('Reassignment request log failed: ' . $e->getMessage());
-            }
+            $this->logReassignment($request, $sr, $record);
         }
 
         $this->logAudit('reassign_job', 'job', $record->job_id,
             "Job #{$record->job_id} moved from technician #{$record->from_technician_id} to #{$record->to_technician_id}");
+
+        // In-app + push to the new technician and the customer.
+        $this->dispatchNotifications($record);
 
         // Emails go after the response so the admin does not wait.
         app()->terminating(function () use ($mailer, $record) {
@@ -286,6 +278,36 @@ class JobReassignmentController extends BaseApiController
     }
 
     // ─── Helpers ───
+    private function logReassignment(Request $request, ServiceRequest $sr, JobReassignment $record): void
+    {
+        try {
+            RequestLog::create([
+                'request_id' => $sr->id,
+                'user_id'    => $request->user()->id,
+                'action'     => 'reassigned',
+                'old_status' => $sr->status,
+                'new_status' => $sr->status,
+                'notes'      => "Technician #{$record->from_technician_id} -> #{$record->to_technician_id}",
+                'ip_address' => $request->ip(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Reassignment request log failed: ' . $e->getMessage());
+        }
+    }
+
+    // Runs after the response; a failure never undoes the reassignment.
+    private function dispatchNotifications(JobReassignment $record): void
+    {
+        try {
+            NotifyJobReassigned::dispatch($record->id)->afterResponse();
+        } catch (\Throwable $e) {
+            Log::warning('Could not dispatch reassignment notifications', [
+                'reassignment_id' => $record->id,
+                'error'           => $e->getMessage(),
+            ]);
+        }
+    }
+
     private function canViewHistory($user): bool
     {
         return $user->can('jobs.reassignments.view') || $user->can('jobs.reassign');
