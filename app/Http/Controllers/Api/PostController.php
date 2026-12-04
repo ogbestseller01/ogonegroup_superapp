@@ -184,26 +184,29 @@ class PostController extends BaseApiController
     }
 
     /** Technician: own posts, drafts included. Optional ?status=draft|published */
-    public function myPosts(Request $request)
-    {
-        $technician = $request->user()->technician;
-        if (!$technician) {
-            return $this->forbidden('Only technicians can view their own posts.');
-        }
-
-        $query = Post::with(['technician.user', 'comments.user', 'likes.user'])
-            ->withCount(['comments', 'likes'])
-            ->where('technician_id', $technician->id)
-            ->orderBy('created_at', 'desc');
-
-        if (in_array($request->query('status'), [Post::STATUS_DRAFT, Post::STATUS_PUBLISHED], true)) {
-            $query->where('status', $request->query('status'));
-        }
-
-        $posts = $query->get()->map(fn ($post) => $this->withUrls($post));
-
-        return $this->successResponse($posts);
+    /** Technician: own posts. Published only by default; ?status=draft or ?status=all to override. */
+public function myPosts(Request $request)
+{
+    $technician = $request->user()->technician;
+    if (!$technician) {
+        return $this->forbidden('Only technicians can view their own posts.');
     }
+
+    $status = $request->query('status', Post::STATUS_PUBLISHED);
+
+    $query = Post::with(['technician.user', 'comments.user', 'likes.user'])
+        ->withCount(['comments', 'likes'])
+        ->where('technician_id', $technician->id)
+        ->orderBy('created_at', 'desc');
+
+    if (in_array($status, [Post::STATUS_DRAFT, Post::STATUS_PUBLISHED], true)) {
+        $query->where('status', $status);
+    }
+
+    $posts = $query->get()->map(fn ($post) => $this->withUrls($post));
+
+    return $this->successResponse($posts);
+}
 
     /** Admin/Manager: all posts incl. drafts (route: v5/admin/posts/all). Optional ?status= & ?per_page= */
     public function allWithDetails(Request $request)
