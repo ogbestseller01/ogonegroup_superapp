@@ -21,7 +21,7 @@ import {
     ContentCopy as CopyIcon, Payments as PaymentsIcon,
     SwapHoriz as ChangeIcon, Map as MapIcon, Cancel as RejectIcon,
     LockOpen as UnblockIcon, ManageAccounts as AccountIcon,
-    MyLocation as LiveIcon,
+    MyLocation as LiveIcon, Badge as BadgeIcon, Info as InfoIcon,
 } from '@mui/icons-material';
 import { technicianService } from 'services/technician.service';
 import { usePermissions } from 'hooks/usePermissions';
@@ -102,10 +102,20 @@ const chipColorFor = (status) =>
             status === 'pending' ? 'warning' : 'default';
 
 // ── Small layout pieces ─────────────────────────────────────
-const SectionCard = ({ icon, title, action, children }) => (
-    <Card variant="outlined" sx={{ borderColor: 'divider', bgcolor: 'background.paper' }}>
-        <CardContent>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5} spacing={1}>
+const SectionCard = ({ icon, title, action, children, sx }) => (
+    <Card
+        variant="outlined"
+        sx={{
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+            borderRadius: 3,
+            transition: 'box-shadow 0.2s',
+            '&:hover': { boxShadow: '0 4px 20px rgba(0,0,0,0.06)' },
+            ...sx,
+        }}
+    >
+        <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.75} spacing={1}>
                 <Typography variant="subtitle1" fontWeight={700} color="text.primary"
                             sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     {React.cloneElement(icon, { sx: { fontSize: 20, color: SEA } })}
@@ -119,9 +129,35 @@ const SectionCard = ({ icon, title, action, children }) => (
 );
 
 const Row = ({ label, children }) => (
-    <Typography variant="body2" component="div" sx={{ wordBreak: 'break-word' }}>
+    <Typography variant="body2" component="div" sx={{ wordBreak: 'break-word', py: 0.25 }}>
         <strong>{label}</strong> {children}
     </Typography>
+);
+
+const InfoTile = ({ icon, label, value }) => (
+    <Box sx={{
+        p: 1.5, borderRadius: 2, bgcolor: 'action.hover',
+        border: '1px solid', borderColor: 'divider',
+        display: 'flex', alignItems: 'center', gap: 1.25,
+        transition: 'all 0.2s',
+        '&:hover': { borderColor: SEA, bgcolor: alpha(SEA, 0.04) },
+    }}>
+        <Box sx={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: 36, height: 36, borderRadius: '50%',
+            bgcolor: alpha(SEA, 0.1), color: SEA, flexShrink: 0,
+        }}>
+            {React.cloneElement(icon, { sx: { fontSize: 18 } })}
+        </Box>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ fontWeight: 600 }}>
+                {label}
+            </Typography>
+            <Typography variant="body2" fontWeight={600} noWrap sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {value || '-'}
+            </Typography>
+        </Box>
+    </Box>
 );
 
 const imgBoxSx = {
@@ -262,7 +298,6 @@ const TechnicianDetails = () => {
     const getStatusChip = (technician) => {
         if (!technician) return null;
 
-        // Robust check – handles true / 1 / "1" / "true"
         const isVerified = Boolean(technician.verified) &&
             String(technician.verification_status || '').toLowerCase() === 'approved';
 
@@ -455,7 +490,6 @@ const TechnicianDetails = () => {
     const idDocumentUrl = technician.id_document_image ? getImageUrl(technician.id_document_image) : null;
     const hasIdDocument = Boolean(technician.id_document_type || technician.id_document_image);
 
-    // ── ROBUST verification check (handles true / 1 / "1") ──
     const isVerified = Boolean(technician.verified) &&
         String(technician.verification_status || '').toLowerCase() === 'approved';
 
@@ -498,7 +532,7 @@ const TechnicianDetails = () => {
 
     // ── Change request renderers (independent) ──────────────
     const reviewedLine = (c) => c.reviewed_at && (
-        <Typography variant="caption" color="text.secondary" display="block">
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
             {t('tech.change.reviewedOn')} {safeFormatDate(c.reviewed_at)}
             {c.reviewer?.name ? ` · ${t('tech.change.reviewedBy')} ${c.reviewer.name}` : ''}
         </Typography>
@@ -646,10 +680,11 @@ const TechnicianDetails = () => {
             }}>
                 {/* ═══ HEADER ═══ */}
                 <Box sx={{
-                    px: { xs: 2, sm: 3 }, py: 2.5,
+                    px: { xs: 2, sm: 3 }, py: 2,
                     borderBottom: '1px solid', borderColor: 'divider',
                     display: 'flex', justifyContent: 'space-between',
                     alignItems: 'center', flexWrap: 'wrap', gap: 2,
+                    bgcolor: 'background.paper',
                 }}>
                     <Button
                         startIcon={<ArrowBackIcon />}
@@ -714,122 +749,152 @@ const TechnicianDetails = () => {
                     </Box>
                 )}
 
-                {/* ═══ PROFILE HEADER ═══ */}
+                {/* ═══ IMPROVED PROFILE HEADER ═══ */}
                 <Box sx={{
-                    px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2, sm: 3, md: 4 },
-                    display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 3,
-                    alignItems: { xs: 'center', md: 'flex-start' },
+                    background: `linear-gradient(135deg, ${alpha(SEA, 0.06)} 0%, ${alpha(SALAT, 0.04)} 100%)`,
                     borderBottom: '1px solid', borderColor: 'divider',
-                    bgcolor: 'action.hover', mt: 2,
                 }}>
-                    <Box
-                        sx={{
-                            position: 'relative',
-                            cursor: profilePhotoUrl ? 'pointer' : 'default',
-                            flexShrink: 0,
-                        }}
-                        onClick={() => profilePhotoUrl && openImageModal(profilePhotoUrl, `${user.name || 'Technician'} Profile`)}
-                    >
-                        <Avatar
-                            src={profilePhotoUrl || undefined}
+                    <Box sx={{
+                        px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, sm: 3, md: 3.5 },
+                        display: 'flex', flexDirection: { xs: 'column', md: 'row' },
+                        gap: { xs: 2.5, md: 3 },
+                        alignItems: { xs: 'center', md: 'flex-start' },
+                    }}>
+                        {/* Avatar */}
+                        <Box
                             sx={{
-                                width: { xs: 120, sm: 140, md: 160 },
-                                height: { xs: 120, sm: 140, md: 160 },
-                                bgcolor: SEA, fontSize: '4rem', fontWeight: 700,
-                                border: `4px solid ${alpha(SEA, 0.15)}`,
-                                boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
-                                transition: 'all 0.2s',
-                                '&:hover': profilePhotoUrl ? {
-                                    transform: 'scale(1.03)',
-                                    borderColor: SEA,
-                                } : undefined,
+                                position: 'relative',
+                                cursor: profilePhotoUrl ? 'pointer' : 'default',
+                                flexShrink: 0,
                             }}
-                            onError={() => handleImageError('profile')}
+                            onClick={() => profilePhotoUrl && openImageModal(profilePhotoUrl, `${user.name || 'Technician'} Profile`)}
                         >
-                            {!profilePhotoUrl || imageErrors['profile']
-                                ? (user.name?.charAt(0) || 'T').toUpperCase()
-                                : null}
-                        </Avatar>
-                        {profilePhotoUrl && !imageErrors['profile'] && (
-                            <Box sx={{
-                                position: 'absolute', bottom: 4, right: 4,
-                                backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: '50%',
-                                p: 0.5, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            }}>
-                                <ZoomInIcon sx={{ fontSize: 18, color: '#fff' }} />
-                            </Box>
-                        )}
-                    </Box>
-
-                    <Box flex={1} textAlign={{ xs: 'center', md: 'left' }}>
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}
-                               alignItems={{ xs: 'center', sm: 'flex-start' }} mb={1}>
-                            <Typography variant="h4" fontWeight={700} color="text.primary">
-                                {user.name || t('tech.common.unknown')}
-                            </Typography>
-                            {getStatusChip(technician)}
-                        </Stack>
-
-                        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap
-                               sx={{ mb: 1.5, justifyContent: { xs: 'center', md: 'flex-start' } }}>
-                            <Chip
-                                label={technician.registration_completed ? t('tech.reg.registered') : t('tech.reg.incomplete')}
-                                size="small"
+                            <Avatar
+                                src={profilePhotoUrl || undefined}
                                 sx={{
-                                    fontWeight: 600,
-                                    bgcolor: technician.registration_completed ? 'success.light' : 'action.hover',
-                                    color: technician.registration_completed ? 'success.dark' : 'text.secondary',
-                                    border: '1px solid',
-                                    borderColor: technician.registration_completed ? 'success.main' : 'divider',
+                                    width: { xs: 110, sm: 130, md: 150 },
+                                    height: { xs: 110, sm: 130, md: 150 },
+                                    bgcolor: SEA, fontSize: { xs: '3rem', md: '3.5rem' }, fontWeight: 700,
+                                    border: `4px solid ${alpha('#fff', 0.9)}`,
+                                    boxShadow: `0 6px 24px ${alpha(SEA, 0.25)}`,
+                                    transition: 'all 0.2s',
+                                    '&:hover': profilePhotoUrl ? {
+                                        transform: 'scale(1.03)',
+                                        boxShadow: `0 8px 32px ${alpha(SEA, 0.35)}`,
+                                    } : undefined,
                                 }}
-                            />
-                            <Chip
-                                label={t('tech.reg.step', { step: technician.registration_step || 0 })}
-                                size="small"
-                                sx={{ fontWeight: 600, bgcolor: 'action.hover' }}
-                            />
-                            {/* Presence / Offline chip REMOVED as requested */}
-                        </Stack>
-
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap
-                               alignItems={{ xs: 'center', sm: 'flex-start' }}>
-                            <Box display="flex" alignItems="center" gap={1}>
-                                <EmailIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                <Typography variant="body2">{user.email || t('tech.common.na')}</Typography>
-                            </Box>
-                            <Box display="flex" alignItems="center" gap={1}>
-                                <PhoneIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                <Typography variant="body2">{user.phone || t('tech.common.na')}</Typography>
-                            </Box>
-                            <Box display="flex" alignItems="center" gap={1}>
-                                <LocationIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
-                                <Typography variant="body2">{technician.area || t('tech.common.na')}</Typography>
-                            </Box>
-                        </Stack>
-
-                        <Stack direction="row" spacing={2.5} flexWrap="wrap" useFlexGap
-                               sx={{ mt: 1.5, justifyContent: { xs: 'center', md: 'flex-start' } }}>
-                            <Box display="flex" alignItems="center" gap={0.5}>
-                                <StarIcon sx={{ fontSize: 20, color: 'warning.main' }} />
-                                <Typography variant="body2" fontWeight={700}>
-                                    {technician.rating != null ? Number(technician.rating).toFixed(1) : t('tech.common.na')}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                    {t('tech.profile.jobsCount', { n: technician.completed_jobs_count ?? 0 })}
-                                </Typography>
-                            </Box>
-                            {technician.experience != null && (
-                                <Typography variant="body2">
-                                    <strong>{t('tech.profile.experience')}</strong>{' '}
-                                    {t('tech.profile.years', { n: technician.experience })}
-                                </Typography>
+                                onError={() => handleImageError('profile')}
+                            >
+                                {!profilePhotoUrl || imageErrors['profile']
+                                    ? (user.name?.charAt(0) || 'T').toUpperCase()
+                                    : null}
+                            </Avatar>
+                            {profilePhotoUrl && !imageErrors['profile'] && (
+                                <Box sx={{
+                                    position: 'absolute', bottom: 6, right: 6,
+                                    backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: '50%',
+                                    p: 0.75, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    transition: 'all 0.2s',
+                                    '&:hover': { backgroundColor: 'rgba(0,0,0,0.8)' },
+                                }}>
+                                    <ZoomInIcon sx={{ fontSize: 16, color: '#fff' }} />
+                                </Box>
                             )}
-                            {technician.hourly_rate != null && (
-                                <Typography variant="body2" fontWeight={700} color={SEA}>
-                                    {t('tech.profile.perHour', { rate: technician.hourly_rate })}
+                        </Box>
+
+                        {/* Profile info */}
+                        <Box flex={1} minWidth={0} textAlign={{ xs: 'center', md: 'left' }} sx={{ width: '100%' }}>
+                            <Stack
+                                direction={{ xs: 'column', sm: 'row' }}
+                                spacing={1.5}
+                                alignItems={{ xs: 'center', sm: 'center' }}
+                                justifyContent={{ xs: 'center', md: 'flex-start' }}
+                                mb={1.5}
+                                flexWrap="wrap"
+                                useFlexGap
+                            >
+                                <Typography variant="h4" fontWeight={700} color="text.primary" sx={{ lineHeight: 1.2 }}>
+                                    {user.name || t('tech.common.unknown')}
                                 </Typography>
-                            )}
-                        </Stack>
+                                {getStatusChip(technician)}
+                            </Stack>
+
+                            {/* Registration chips */}
+                            <Stack
+                                direction="row" spacing={1} flexWrap="wrap" useFlexGap
+                                sx={{ mb: 1.5, justifyContent: { xs: 'center', md: 'flex-start' } }}
+                            >
+                                <Chip
+                                    icon={<BadgeIcon sx={{ fontSize: '16px !important' }} />}
+                                    label={technician.registration_completed ? t('tech.reg.registered') : t('tech.reg.incomplete')}
+                                    size="small"
+                                    sx={{
+                                        fontWeight: 600,
+                                        bgcolor: technician.registration_completed ? 'success.light' : 'action.hover',
+                                        color: technician.registration_completed ? 'success.dark' : 'text.secondary',
+                                        border: '1px solid',
+                                        borderColor: technician.registration_completed ? 'success.main' : 'divider',
+                                    }}
+                                />
+                                <Chip
+                                    label={t('tech.reg.step', { step: technician.registration_step || 0 })}
+                                    size="small"
+                                    sx={{ fontWeight: 600, bgcolor: 'action.hover' }}
+                                />
+                            </Stack>
+
+                            {/* Info tiles grid — improved layout */}
+                            <Grid container spacing={1.25} sx={{ mb: 1.5 }}>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <InfoTile
+                                        icon={<EmailIcon />}
+                                        label={t('tech.profile.email') || 'Email'}
+                                        value={user.email || t('tech.common.na')}
+                                    />
+                                </Grid>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <InfoTile
+                                        icon={<PhoneIcon />}
+                                        label={t('tech.profile.phone') || 'Phone'}
+                                        value={user.phone || t('tech.common.na')}
+                                    />
+                                </Grid>
+                                <Grid item xs={12} sm={6} md={4}>
+                                    <InfoTile
+                                        icon={<LocationIcon />}
+                                        label={t('tech.profile.area') || 'Area'}
+                                        value={technician.area || t('tech.common.na')}
+                                    />
+                                </Grid>
+                            </Grid>
+
+                            {/* Stats row */}
+                            <Stack
+                                direction="row" spacing={2.5} flexWrap="wrap" useFlexGap
+                                sx={{ justifyContent: { xs: 'center', md: 'flex-start' } }}
+                            >
+                                <Box display="flex" alignItems="center" gap={0.5}>
+                                    <StarIcon sx={{ fontSize: 20, color: 'warning.main' }} />
+                                    <Typography variant="body2" fontWeight={700}>
+                                        {technician.rating != null ? Number(technician.rating).toFixed(1) : t('tech.common.na')}
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        {t('tech.profile.jobsCount', { n: technician.completed_jobs_count ?? 0 })}
+                                    </Typography>
+                                </Box>
+                                {technician.experience != null && (
+                                    <Typography variant="body2">
+                                        <strong>{t('tech.profile.experience')}</strong>{' '}
+                                        {t('tech.profile.years', { n: technician.experience })}
+                                    </Typography>
+                                )}
+                                {technician.hourly_rate != null && (
+                                    <Typography variant="body2" fontWeight={700} color={SEA}>
+                                        {t('tech.profile.perHour', { rate: technician.hourly_rate })}
+                                    </Typography>
+                                )}
+                            </Stack>
+                        </Box>
                     </Box>
                 </Box>
 
