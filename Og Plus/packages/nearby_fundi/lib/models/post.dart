@@ -1,6 +1,6 @@
 // FILE: lib/models/post.dart
 // Matches the backend `posts` table:
-//   id, technician_id, images (json array), created_at, updated_at
+//   id, technician_id, images (json array), status, published_at, created_at, updated_at
 // plus what the API adds: technician.user, comments.user, likes_count,
 // comments_count, image_urls.
 
@@ -52,6 +52,10 @@ class Post {
   bool likedByUser;
   List<Comment> comments;
 
+  /// 'published' | 'draft'. Drafts are managed on the web only and are
+  /// never shown in the app.
+  final String status;
+
   Post({
     required this.id,
     this.images = const [],
@@ -63,6 +67,7 @@ class Post {
     required this.createdAt,
     this.likedByUser = false,
     this.comments = const [],
+    this.status = 'published',
   });
 
   /// First image (handy for feed thumbnails)
@@ -71,6 +76,8 @@ class Post {
   bool get hasImages => images.isNotEmpty;
 
   bool get hasMedia => hasImages;
+
+  bool get isDraft => status == 'draft';
 
   factory Post.fromJson(Map<String, dynamic> json) {
     // ---- technician ----
@@ -137,6 +144,7 @@ class Post {
       createdAt: _asDate(json['created_at']),
       likedByUser: json['liked_by_user'] == true,
       comments: commentsList,
+      status: (json['status'] ?? 'published').toString(),
     );
   }
 }

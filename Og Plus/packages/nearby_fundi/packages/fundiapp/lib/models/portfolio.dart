@@ -20,11 +20,18 @@ class PortfolioItem {
   final List<PortfolioImage> images;
   final DateTime? createdAt;
 
+  /// 'published' | 'draft'. Drafts are managed on the web only and are
+  /// never shown in the app.
+  final String status;
+
   PortfolioItem({
     required this.id,
     required this.images,
     this.createdAt,
+    this.status = 'published',
   });
+
+  bool get isDraft => status == 'draft';
 
   factory PortfolioItem.fromJson(Map<String, dynamic> json) {
     final data = json['data'] ?? json;
@@ -40,6 +47,7 @@ class PortfolioItem {
       createdAt: data['created_at'] != null
           ? DateTime.parse(data['created_at'])
           : null,
+      status: (data['status'] ?? 'published').toString(),
     );
   }
 }

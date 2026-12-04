@@ -10,6 +10,7 @@ class Post {
   final DateTime createdAt;
   bool likedByUser;
   List<Comment> comments;
+  final String status; // 'published' | 'draft' (drafts are managed on the web only)
 
   Post({
     required this.id,
@@ -21,9 +22,31 @@ class Post {
     required this.createdAt,
     this.likedByUser = false,
     this.comments = const [],
+    this.status = 'published',
   });
 
   bool get hasImages => images.isNotEmpty;
+  bool get isDraft => status == 'draft';
+
+  Post copyWith({
+    int? likesCount,
+    int? commentsCount,
+    bool? likedByUser,
+    List<Comment>? comments,
+  }) {
+    return Post(
+      id: id,
+      images: images,
+      likesCount: likesCount ?? this.likesCount,
+      commentsCount: commentsCount ?? this.commentsCount,
+      technicianName: technicianName,
+      technicianAvatar: technicianAvatar,
+      createdAt: createdAt,
+      likedByUser: likedByUser ?? this.likedByUser,
+      comments: comments ?? this.comments,
+      status: status,
+    );
+  }
 
   factory Post.fromJson(Map<String, dynamic> json) {
     final commentsList = (json['comments'] as List? ?? [])
@@ -62,6 +85,7 @@ class Post {
       createdAt: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
       likedByUser: json['liked_by_user'] ?? false,
       comments: commentsList,
+      status: (json['status'] ?? 'published').toString(),
     );
   }
 }

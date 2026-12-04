@@ -59,7 +59,8 @@ class PostProvider extends ChangeNotifier {
         final items = data['data'] is List ? data['data'] as List : const [];
         _posts.addAll(items
             .whereType<Map>()
-            .map((e) => Post.fromJson(Map<String, dynamic>.from(e))));
+            .map((e) => Post.fromJson(Map<String, dynamic>.from(e)))
+            .where((p) => !p.isDraft)); // drafts are never shown in the app
         _hasMore = data['next_page_url'] != null;
         _page++;
       } else {
@@ -93,7 +94,8 @@ class PostProvider extends ChangeNotifier {
           ..clear()
           ..addAll(data
               .whereType<Map>()
-              .map((e) => Post.fromJson(Map<String, dynamic>.from(e))));
+              .map((e) => Post.fromJson(Map<String, dynamic>.from(e)))
+              .where((p) => !p.isDraft)); // drafts are managed on the web only
         _hasMore = false;
       } else {
         _error = res.success ? 'Unexpected response from server.' : res.message;
@@ -109,6 +111,8 @@ class PostProvider extends ChangeNotifier {
   }
 
   // ───────────────────────── Create / update / delete ─────────────────────────
+  // New posts are published by default (no status is sent), and editing never
+  // changes the status - the backend keeps it as it is.
 
   Future<bool> createPost(Map<String, dynamic> data) =>
       _mutate(() => _api.createPost(data));
@@ -172,9 +176,14 @@ class PostProvider extends ChangeNotifier {
     final res = await _api.getPostDetail(postId);
     final data = res.data;
     if (res.success && data is Map) {
+      final updated = Post.fromJson(Map<String, dynamic>.from(data));
       final index = _posts.indexWhere((p) => p.id == postId);
       if (index != -1) {
-        _posts[index] = Post.fromJson(Map<String, dynamic>.from(data));
+        if (updated.isDraft) {
+          _posts.removeAt(index);
+        } else {
+          _posts[index] = updated;
+        }
         notifyListeners();
       }
     }

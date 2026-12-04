@@ -11,10 +11,9 @@ import '../../l10n/app_localizations.dart';
 import '../../models/post.dart';
 import '../../providers/post_provider.dart';
 import '../../widgets/app_network_image.dart';
-import '../../widgets/custom_button.dart';
 
 const int _maxImages = 10;
-const double _maxCardWidth = 640;
+const double _maxFeedWidth = 560;
 const Color _gold = Color(0xFFF2B93B);
 
 // ═══════════════════════════ MAIN SCREEN ═══════════════════════════════════
@@ -46,13 +45,11 @@ class _FundiPostsScreenState extends State<FundiPostsScreen> {
   }
 
   Future<void> _openForm({Post? post}) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 700),
-      builder: (_) => _PostFormSheet(post: post),
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => _PostFormPage(post: post),
+      ),
     );
     if (saved == null || !mounted) return;
 
@@ -121,7 +118,7 @@ class _FundiPostsScreenState extends State<FundiPostsScreen> {
               // ── Header ───────────────────────────────────────
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Row(
                     children: [
                       _SoftIconButton(
@@ -163,7 +160,7 @@ class _FundiPostsScreenState extends State<FundiPostsScreen> {
                 ),
               ),
 
-              // ── Content ──────────────────────────────────────
+              // ── Feed ─────────────────────────────────────────
               if (provider.isLoading && provider.posts.isEmpty)
                 const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
               else if (provider.posts.isEmpty)
@@ -172,28 +169,25 @@ class _FundiPostsScreenState extends State<FundiPostsScreen> {
                   child: _EmptyState(title: l10n.noPosts, onCreate: () => _openForm()),
                 )
               else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                          (context, i) {
-                        final post = provider.posts[i];
-                        return Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: _maxCardWidth),
-                            child: _PostCard(
-                              key: ValueKey(post.id),
-                              post: post,
-                              onImageTap: _openImage,
-                              onEdit: () => _openForm(post: post),
-                              onDelete: () => _confirmDelete(post),
-                              onLike: () => context.read<PostProvider>().likePost(post.id),
-                            ),
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                        (context, i) {
+                      final post = provider.posts[i];
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: _maxFeedWidth),
+                          child: _PostItem(
+                            key: ValueKey(post.id),
+                            post: post,
+                            onImageTap: _openImage,
+                            onEdit: () => _openForm(post: post),
+                            onDelete: () => _confirmDelete(post),
+                            onLike: () => context.read<PostProvider>().likePost(post.id),
                           ),
-                        );
-                      },
-                      childCount: provider.posts.length,
-                    ),
+                        ),
+                      );
+                    },
+                    childCount: provider.posts.length,
                   ),
                 ),
 
@@ -276,10 +270,10 @@ class _EmptyState extends StatelessWidget {
               width: 96,
               height: 96,
               decoration: BoxDecoration(
-                color: AppTheme.primary.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
+                border: Border.all(color: AppTheme.primary, width: 2),
               ),
-              child: const Icon(Icons.dynamic_feed_rounded, size: 44, color: AppTheme.primary),
+              child: const Icon(Icons.photo_camera_outlined, size: 44, color: AppTheme.primary),
             ),
             const SizedBox(height: 20),
             Text(
@@ -367,26 +361,46 @@ class _FullscreenImageViewer extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════ FORM ══════════════════════════════════════
+// ═══════════════════════════ CREATE / EDIT PAGE ════════════════════════════
+// New posts are published right away. Editing never touches draft status.
 
-class _PostFormSheet extends StatefulWidget {
-  final Post? post;
-  const _PostFormSheet({this.post});
-
-  @override
-  State<_PostFormSheet> createState() => _PostFormSheetState();
+class _Pic {
+  final String src;
+  final bool isNew;
+  const _Pic(this.src, this.isNew);
 }
 
-class _PostFormSheetState extends State<_PostFormSheet> {
+class _PostFormPage extends StatefulWidget {
+  final Post? post;
+  const _PostFormPage({this.post});
+
+  @override
+  State<_PostFormPage> createState() => _PostFormPageState();
+}
+
+class _PostFormPageState extends State<_PostFormPage> {
   final _picker = ImagePicker();
+  final _pageC = PageController();
 
   late final List<String> _kept = List<String>.of(widget.post?.images ?? const []);
   final List<String> _new = [];
 
+  int _index = 0;
   bool _saving = false;
 
   bool get _isEdit => widget.post != null;
   int get _total => _kept.length + _new.length;
+
+  List<_Pic> get _pics => [
+    ..._kept.map((e) => _Pic(e, false)),
+    ..._new.map((e) => _Pic(e, true)),
+  ];
+
+  @override
+  void dispose() {
+    _pageC.dispose();
+    super.dispose();
+  }
 
   void _warn(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -406,6 +420,17 @@ class _PostFormSheetState extends State<_PostFormSheet> {
     setState(() => _new.addAll(files.take(room).map((f) => f.path)));
   }
 
+  void _removeAt(int i) {
+    setState(() {
+      if (i < _kept.length) {
+        _kept.removeAt(i);
+      } else {
+        _new.removeAt(i - _kept.length);
+      }
+      if (_index >= _total) _index = _total == 0 ? 0 : _total - 1;
+    });
+  }
+
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context)!;
     if (_total == 0) {
@@ -414,7 +439,6 @@ class _PostFormSheetState extends State<_PostFormSheet> {
     }
 
     setState(() => _saving = true);
-
     final provider = context.read<PostProvider>();
 
     final data = <String, dynamic>{
@@ -430,125 +454,216 @@ class _PostFormSheetState extends State<_PostFormSheet> {
     Navigator.pop(context, ok);
   }
 
-  Widget _thumb({required Widget image, required VoidCallback onRemove}) {
-    return Stack(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: SizedBox(width: 76, height: 76, child: image),
-        ),
-        Positioned(
-          top: 2,
-          right: 2,
-          child: GestureDetector(
-            onTap: onRemove,
-            child: const CircleAvatar(
-              radius: 10,
-              backgroundColor: Colors.black54,
-              child: Icon(Icons.close_rounded, size: 14, color: Colors.white),
+  Widget _pic(_Pic p, {BoxFit fit = BoxFit.cover}) {
+    return p.isNew
+        ? Image.file(File(p.src), fit: fit)
+        : AppNetworkImage(path: p.src, fit: fit);
+  }
+
+  Widget _preview(ThemeData theme, List<_Pic> pics) {
+    if (pics.isEmpty) {
+      return InkWell(
+        onTap: _addPhotos,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Container(
+            color: AppTheme.primary.withValues(alpha: 0.06),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.add_photo_alternate_outlined, size: 56, color: AppTheme.primary),
+                const SizedBox(height: 8),
+                Text(
+                  AppLocalizations.of(context)!.photos,
+                  style: theme.textTheme.titleMedium?.copyWith(color: AppTheme.primary),
+                ),
+              ],
             ),
           ),
         ),
-      ],
+      );
+    }
+
+    return AspectRatio(
+      aspectRatio: 1,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageC,
+            itemCount: pics.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (_, i) => SizedBox.expand(child: _pic(pics[i])),
+          ),
+          Positioned(
+            top: 10,
+            right: 10,
+            child: GestureDetector(
+              onTap: () => _removeAt(_index),
+              child: const CircleAvatar(
+                radius: 16,
+                backgroundColor: Colors.black54,
+                child: Icon(Icons.delete_outline_rounded, size: 18, color: Colors.white),
+              ),
+            ),
+          ),
+          if (pics.length > 1)
+            Positioned(
+              top: 10,
+              left: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
+                child: Text(
+                  '${_index + 1}/${pics.length}',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _photos(ThemeData theme) {
-    final tiles = <Widget>[
-      for (var i = 0; i < _kept.length; i++)
-        _thumb(
-          image: AppNetworkImage(path: _kept[i]),
-          onRemove: () => setState(() => _kept.removeAt(i)),
-        ),
-      for (var i = 0; i < _new.length; i++)
-        _thumb(
-          image: Image.file(File(_new[i]), fit: BoxFit.cover),
-          onRemove: () => setState(() => _new.removeAt(i)),
-        ),
-      if (_total < _maxImages)
-        InkWell(
-          onTap: _addPhotos,
-          borderRadius: BorderRadius.circular(12),
-          child: Container(
-            width: 76,
-            height: 76,
-            decoration: BoxDecoration(
-              color: AppTheme.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+  Widget _strip(List<_Pic> pics) {
+    return SizedBox(
+      height: 76,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (var i = 0; i < pics.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () {
+                  setState(() => _index = i);
+                  if (_pageC.hasClients) {
+                    _pageC.animateToPage(
+                      i,
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOut,
+                    );
+                  }
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: i == _index ? AppTheme.primary : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: _pic(pics[i]),
+                  ),
+                ),
+              ),
             ),
-            child: const Icon(Icons.add_photo_alternate_rounded, color: AppTheme.primary),
-          ),
-        ),
-    ];
-    return Wrap(spacing: 10, runSpacing: 10, children: tiles);
+          if (_total < _maxImages)
+            InkWell(
+              onTap: _addPhotos,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 76,
+                height: 76,
+                decoration: BoxDecoration(
+                  color: AppTheme.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppTheme.primary.withValues(alpha: 0.3)),
+                ),
+                child: const Icon(Icons.add_photo_alternate_rounded, color: AppTheme.primary),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final pics = _pics;
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _isEdit ? l10n.editPostTitle : l10n.createPostTitle,
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 18),
-
-            Row(
-              children: [
-                Text(l10n.photos, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(width: 8),
-                Text('($_total/$_maxImages)', style: theme.textTheme.bodySmall),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _photos(theme),
-            const SizedBox(height: 24),
-
-            Row(
-              children: [
-                Expanded(
-                  child: TextButton(
-                    onPressed: _saving ? null : () => Navigator.pop(context),
-                    child: Text(l10n.cancel),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: CustomButton(
-                    text: _isEdit ? l10n.update : l10n.create,
-                    onPressed: _save,
-                    isLoading: _saving,
-                  ),
-                ),
-              ],
-            ),
-          ],
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close_rounded),
+          tooltip: l10n.cancel,
+          onPressed: _saving ? null : () => Navigator.pop(context),
         ),
+        title: Text(
+          _isEdit ? l10n.editPostTitle : l10n.createPostTitle,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: _saving
+                ? const Padding(
+              padding: EdgeInsets.all(14),
+              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+                : TextButton(
+              onPressed: _total == 0 ? null : _save,
+              child: Text(
+                _isEdit ? l10n.update : l10n.create,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+              ),
+            ),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxFeedWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _preview(theme, pics),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Text(
+                          l10n.photos,
+                          style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(width: 8),
+                        Text('($_total/$_maxImages)', style: theme.textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _strip(pics),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ═══════════════════════════════ CARD ══════════════════════════════════════
+// ═══════════════════════════ FEED ITEM (SOCIAL) ════════════════════════════
 
-class _PostCard extends StatefulWidget {
+class _PostItem extends StatefulWidget {
   final Post post;
   final void Function(String url, String tag) onImageTap;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onLike;
 
-  const _PostCard({
+  const _PostItem({
     super.key,
     required this.post,
     required this.onImageTap,
@@ -558,11 +673,12 @@ class _PostCard extends StatefulWidget {
   });
 
   @override
-  State<_PostCard> createState() => _PostCardState();
+  State<_PostItem> createState() => _PostItemState();
 }
 
-class _PostCardState extends State<_PostCard> {
+class _PostItemState extends State<_PostItem> {
   bool _heart = false;
+  int _page = 0;
 
   void _doubleTapLike() {
     HapticFeedback.mediumImpact();
@@ -578,76 +694,75 @@ class _PostCardState extends State<_PostCard> {
     final theme = Theme.of(context);
     final post = widget.post;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      elevation: 3,
-      shadowColor: Colors.black.withValues(alpha: 0.08),
-      clipBehavior: Clip.antiAlias,
-      color: theme.colorScheme.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(color: theme.dividerColor.withValues(alpha: 0.4)),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _PostHeader(post: post, onEdit: widget.onEdit, onDelete: widget.onDelete),
 
-          // Images
           if (post.hasImages)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: GestureDetector(
-                  onDoubleTap: _doubleTapLike,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      _MediaSection(
-                        images: post.images,
-                        postId: post.id,
-                        onImageTap: widget.onImageTap,
-                      ),
-                      IgnorePointer(
-                        child: AnimatedOpacity(
-                          opacity: _heart ? 1 : 0,
-                          duration: const Duration(milliseconds: 150),
-                          child: AnimatedScale(
-                            scale: _heart ? 1.15 : 0.6,
-                            duration: const Duration(milliseconds: 250),
-                            child: const Icon(
-                              Icons.favorite_rounded,
-                              size: 90,
-                              color: Colors.white,
-                              shadows: [Shadow(color: Colors.black38, blurRadius: 16)],
-                            ),
-                          ),
+            GestureDetector(
+              onDoubleTap: _doubleTapLike,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  _MediaSection(
+                    images: post.images,
+                    postId: post.id,
+                    onImageTap: widget.onImageTap,
+                    onPageChanged: (i) => setState(() => _page = i),
+                  ),
+                  IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: _heart ? 1 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: AnimatedScale(
+                        scale: _heart ? 1.15 : 0.6,
+                        duration: const Duration(milliseconds: 250),
+                        child: const Icon(
+                          Icons.favorite_rounded,
+                          size: 96,
+                          color: Colors.white,
+                          shadows: [Shadow(color: Colors.black38, blurRadius: 16)],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
 
-          _PostFooter(post: post, onLike: widget.onLike),
-          const SizedBox(height: 14),
+          _ActionRow(
+            post: post,
+            page: _page,
+            onLike: widget.onLike,
+          ),
         ],
       ),
     );
   }
 }
 
-// ───────────── MEDIA SECTION (Images) ─────────────
+// ───────────── MEDIA (square carousel) ─────────────
 
 class _MediaSection extends StatefulWidget {
   final List<String> images;
   final int postId;
   final void Function(String url, String tag) onImageTap;
+  final ValueChanged<int> onPageChanged;
 
   const _MediaSection({
     required this.images,
     required this.postId,
     required this.onImageTap,
+    required this.onPageChanged,
   });
 
   @override
@@ -672,11 +787,14 @@ class _MediaSectionState extends State<_MediaSection> {
     return Stack(
       children: [
         AspectRatio(
-          aspectRatio: 4 / 3,
+          aspectRatio: 1,
           child: PageView.builder(
             controller: _pageC,
             itemCount: images.length,
-            onPageChanged: (i) => setState(() => _page = i),
+            onPageChanged: (i) {
+              setState(() => _page = i);
+              widget.onPageChanged(i);
+            },
             itemBuilder: (context, i) {
               final tag = 'post-image-${widget.postId}-$i';
               return GestureDetector(
@@ -689,12 +807,12 @@ class _MediaSectionState extends State<_MediaSection> {
             },
           ),
         ),
-        if (images.length > 1) ...[
+        if (images.length > 1)
           Positioned(
-            top: 10,
-            right: 10,
+            top: 12,
+            right: 12,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
                 color: Colors.black54,
                 borderRadius: BorderRadius.circular(12),
@@ -705,28 +823,6 @@ class _MediaSectionState extends State<_MediaSection> {
               ),
             ),
           ),
-          Positioned(
-            bottom: 10,
-            left: 0,
-            right: 0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < images.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: _page == i ? 8 : 6,
-                    height: _page == i ? 8 : 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _page == i ? Colors.white : Colors.white.withValues(alpha: 0.5),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -764,12 +860,12 @@ class _PostHeader extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initial,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.primary),
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppTheme.primary),
       ),
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 14, 8, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       child: Row(
         children: [
           Container(
@@ -780,13 +876,13 @@ class _PostHeader extends StatelessWidget {
             ),
             child: ClipOval(
               child: SizedBox(
-                width: 40,
-                height: 40,
+                width: 34,
+                height: 34,
                 child: AppNetworkImage(path: post.technicianAvatar, fallback: initialAvatar),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -795,41 +891,20 @@ class _PostHeader extends StatelessWidget {
                   post.technicianName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.primary,
-                  ),
+                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.schedule_rounded,
-                      size: 13,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _ago(post.createdAt, l10n),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
+                Text(
+                  _ago(post.createdAt, l10n),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                  ),
                 ),
               ],
             ),
           ),
           PopupMenuButton<String>(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            icon: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppTheme.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.more_horiz_rounded, size: 20, color: AppTheme.primary),
-            ),
+            icon: const Icon(Icons.more_horiz_rounded),
             onSelected: (v) => v == 'edit' ? onEdit() : onDelete(),
             itemBuilder: (_) => [
               PopupMenuItem(
@@ -856,75 +931,81 @@ class _PostHeader extends StatelessWidget {
   }
 }
 
-// ───────────── FOOTER ─────────────
+// ───────────── ACTION ROW (like / comments / dots) ─────────────
 
-class _PostFooter extends StatelessWidget {
+class _ActionRow extends StatelessWidget {
   final Post post;
+  final int page;
   final VoidCallback onLike;
 
-  const _PostFooter({required this.post, required this.onLike});
+  const _ActionRow({required this.post, required this.page, required this.onLike});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.7);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.8);
     final liked = post.likedByUser;
+    final count = post.images.length;
 
-    Widget chip({
-      required IconData icon,
-      required Color color,
-      required Color bg,
-      required int count,
-      VoidCallback? onTap,
-    }) {
-      return Material(
-        color: bg,
+    Widget action(IconData icon, Color color, int n, {VoidCallback? onTap}) {
+      return InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 20, color: color),
-                const SizedBox(width: 6),
-                Text(
-                  '$count',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(
+            children: [
+              Icon(icon, size: 27, color: color),
+              const SizedBox(width: 5),
+              Text(
+                '$n',
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
         ),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(8, 6, 12, 10),
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          chip(
-            icon: liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-            color: liked ? Colors.red : muted,
-            bg: liked ? Colors.red.withValues(alpha: 0.1) : theme.colorScheme.onSurface.withValues(alpha: 0.05),
-            count: post.likesCount,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onLike();
-            },
+          Row(
+            children: [
+              action(
+                liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                liked ? Colors.red : muted,
+                post.likesCount,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  onLike();
+                },
+              ),
+              const SizedBox(width: 6),
+              action(Icons.chat_bubble_outline_rounded, muted, post.commentsCount),
+            ],
           ),
-          const SizedBox(width: 10),
-          chip(
-            icon: Icons.chat_bubble_outline_rounded,
-            color: muted,
-            bg: theme.colorScheme.onSurface.withValues(alpha: 0.05),
-            count: post.commentsCount,
-          ),
+          if (count > 1)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < count; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                    width: page == i ? 7 : 5,
+                    height: page == i ? 7 : 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: page == i
+                          ? AppTheme.primary
+                          : theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );

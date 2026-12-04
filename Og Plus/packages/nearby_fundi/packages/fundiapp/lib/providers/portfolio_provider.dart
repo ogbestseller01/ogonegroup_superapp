@@ -18,7 +18,10 @@ class PortfolioProvider extends ChangeNotifier {
       final res = await _api.getMyPortfolios();
       if (res.success && res.data != null) {
         final List<dynamic> data = res.data is List ? res.data : res.data['data'] ?? [];
-        _items = data.map((p) => PortfolioItem.fromJson(p)).toList();
+        _items = data
+            .map((p) => PortfolioItem.fromJson(p))
+            .where((p) => !p.isDraft) // drafts are managed on the web only
+            .toList();
         _error = null;
       } else {
         _error = res.message;
@@ -30,6 +33,7 @@ class PortfolioProvider extends ChangeNotifier {
     }
   }
 
+  // New portfolios are published by default (no status is sent).
   Future<bool> addPortfolio(List<String> imagePaths) async {
     if (imagePaths.isEmpty) {
       _error = 'Please select at least one image.';
@@ -53,7 +57,8 @@ class PortfolioProvider extends ChangeNotifier {
     return false;
   }
 
-  /// ✅ UPDATED: Update existing post (append new images, delete specific images)
+  /// Update existing post (append new images, delete specific images).
+  /// Editing never changes the status.
   Future<bool> updatePortfolio(
       int id, {
         List<String>? newImagePaths,

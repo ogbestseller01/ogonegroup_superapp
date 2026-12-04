@@ -2,12 +2,17 @@
 // Post = images by a fundi, with likes and comments.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../services/api_service.dart';
 import '../../providers/post_provider.dart';
 import '../../models/post.dart';
-import '../../utils/image_utils.dart';
+import '../../config/app_theme.dart';
+import '../../widgets/app_network_image.dart';
 import '../../l10n/app_localizations.dart';
+
+const double _maxWidth = 560;
+const Color _gold = Color(0xFFF2B93B);
 
 class PostDetailScreen extends StatefulWidget {
   final int postId;
@@ -24,6 +29,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   final ApiService _api = ApiService();
 
   bool _isSubmittingComment = false;
+  bool _heart = false;
   int _imageIndex = 0;
 
   @override
@@ -47,7 +53,10 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     try {
       final res = await _api.getPostDetail(widget.postId);
       if (res.success && res.data != null) {
-        return Post.fromJson(res.data);
+        final post = Post.fromJson(res.data);
+        // Drafts are never shown in the app.
+        if (post.isDraft) return null;
+        return post;
       }
     } catch (_) {}
     return null;
@@ -101,6 +110,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     if (mounted) _loadPost();
   }
 
+  void _doubleTapLike(Post post) {
+    HapticFeedback.mediumImpact();
+    if (!post.likedByUser) _toggleLike();
+    setState(() => _heart = true);
+    Future.delayed(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _heart = false);
+    });
+  }
+
   // ==============================================================
   // BUILD
   // ==============================================================
@@ -109,97 +127,79 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final isTablet = MediaQuery.sizeOf(context).width > 600;
-    final horizontalPadding = isTablet ? 32.0 : 20.0;
-    final imageHeight = isTablet ? 360.0 : 280.0;
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           l10n.blog,
-          style: TextStyle(
-            color: theme.colorScheme.onPrimary,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         elevation: 0,
-        backgroundColor: theme.primaryColor,
-        foregroundColor: theme.colorScheme.onPrimary,
+        scrolledUnderElevation: 1,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
         centerTitle: true,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadPost,
-            color: theme.colorScheme.onPrimary,
           ),
         ],
       ),
-      body: Container(
-        color: theme.colorScheme.surface,
-        child: FutureBuilder<Post?>(
-          future: _postFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
+      body: FutureBuilder<Post?>(
+        future: _postFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-            if (snapshot.hasError || snapshot.data == null) {
-              return _buildError(theme, l10n);
-            }
+          if (snapshot.hasError || snapshot.data == null) {
+            return _buildError(theme, l10n);
+          }
 
-            final post = snapshot.data!;
+          final post = snapshot.data!;
 
-            return SingleChildScrollView(
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontalPadding,
-                vertical: 20,
-              ),
-              child: Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                elevation: 2,
-                shadowColor: theme.shadowColor.withValues(alpha: 0.1),
-                color: theme.cardColor,
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildAuthorRow(theme, post),
-                      const SizedBox(height: 16),
+          return SingleChildScrollView(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _maxWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildAuthorRow(theme, post),
 
-                      if (post.hasImages) ...[
-                        _buildImageGallery(theme, post, imageHeight),
-                        const SizedBox(height: 16),
-                      ],
+                    if (post.hasImages) _buildImageGallery(theme, post),
 
-                      _buildActionsRow(theme, post),
+                    _buildActionsRow(theme, post),
 
-                      const Divider(height: 32, thickness: 1),
+                    Divider(
+                      height: 24,
+                      thickness: 1,
+                      color: theme.dividerColor.withValues(alpha: 0.4),
+                    ),
 
-                      Text(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
                         l10n.comments,
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.onSurface,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                    ),
+                    const SizedBox(height: 8),
 
-                      _buildComments(theme, l10n, post, isDark),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
+                    _buildComments(theme, l10n, post),
+                    const SizedBox(height: 16),
+                  ],
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
-      bottomNavigationBar: _buildCommentInput(theme, l10n, isDark),
+      bottomNavigationBar: _buildCommentInput(theme, l10n),
     );
   }
 
@@ -229,23 +229,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             const SizedBox(height: 16),
             Text(
               l10n.noContent,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.hintColor,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
             ),
             const SizedBox(height: 20),
-            ElevatedButton.icon(
+            FilledButton.icon(
               onPressed: _loadPost,
               icon: const Icon(Icons.refresh_rounded, size: 18),
               label: Text(l10n.retry),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.primaryColor,
-                foregroundColor: theme.colorScheme.onPrimary,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
-                padding:
-                const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               ),
             ),
           ],
@@ -255,110 +251,114 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Widget _buildAuthorRow(ThemeData theme, Post post) {
-    final hasAvatar =
-        post.technicianAvatar != null && post.technicianAvatar!.isNotEmpty;
     final initial = post.technicianName.trim().isEmpty
         ? '?'
         : post.technicianName.trim()[0].toUpperCase();
 
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 22,
-          backgroundColor: theme.primaryColor.withValues(alpha: 0.1),
-          backgroundImage: hasAvatar
-              ? NetworkImage(
-              ImageUtils.getFullImageUrl(post.technicianAvatar!))
-              : null,
-          child: hasAvatar
-              ? null
-              : Text(
-            initial,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: theme.primaryColor,
+    final initialAvatar = Container(
+      color: AppTheme.primary.withValues(alpha: 0.1),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+          color: AppTheme.primary,
+        ),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: _gold, width: 2),
+            ),
+            child: ClipOval(
+              child: SizedBox(
+                width: 34,
+                height: 34,
+                child: AppNetworkImage(
+                  path: post.technicianAvatar,
+                  fallback: initialAvatar,
+                ),
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            post.technicianName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: theme.colorScheme.onSurface,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              post.technicianName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-        ),
-        Text(
-          _formatDate(post.createdAt),
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
-        ),
-      ],
+          Text(
+            _formatDate(post.createdAt),
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildImageGallery(ThemeData theme, Post post, double height) {
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final width = MediaQuery.sizeOf(context).width;
+  Widget _buildImageGallery(ThemeData theme, Post post) {
     final multiple = post.images.length > 1;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
+    return GestureDetector(
+      onDoubleTap: () => _doubleTapLike(post),
+      child: AspectRatio(
+        aspectRatio: 1,
         child: Stack(
+          alignment: Alignment.center,
           children: [
             PageView.builder(
               controller: _pageController,
               itemCount: post.images.length,
               onPageChanged: (i) => setState(() => _imageIndex = i),
-              itemBuilder: (_, i) => Image.network(
-                ImageUtils.getFullImageUrl(post.images[i]),
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: height,
-                cacheWidth: (width * dpr).round(),
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
+              itemBuilder: (_, i) => SizedBox.expand(
+                child: AppNetworkImage(
+                  path: post.images[i],
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  fallback: Container(
                     color: theme.colorScheme.surfaceContainerHighest,
                     alignment: Alignment.center,
-                    child: const CircularProgressIndicator(strokeWidth: 2.5),
-                  );
-                },
-                errorBuilder: (_, __, ___) => Container(
-                  color: Colors.grey.shade200,
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.broken_image,
-                          size: 56, color: Colors.grey.shade400),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Image not available',
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
+                    child: Icon(Icons.broken_image,
+                        size: 56, color: theme.hintColor),
                   ),
                 ),
               ),
             ),
-            if (multiple) ...[
+            IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _heart ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: AnimatedScale(
+                  scale: _heart ? 1.15 : 0.6,
+                  duration: const Duration(milliseconds: 250),
+                  child: const Icon(
+                    Icons.favorite_rounded,
+                    size: 96,
+                    color: Colors.white,
+                    shadows: [Shadow(color: Colors.black38, blurRadius: 16)],
+                  ),
+                ),
+              ),
+            ),
+            if (multiple)
               Positioned(
                 top: 12,
                 right: 12,
                 child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.55),
                     borderRadius: BorderRadius.circular(12),
@@ -373,30 +373,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   ),
                 ),
               ),
-              Positioned(
-                bottom: 10,
-                left: 0,
-                right: 0,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(post.images.length, (i) {
-                    final active = i == _imageIndex;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: active ? 18 : 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: active
-                            ? Colors.white
-                            : Colors.white.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -405,61 +381,89 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Widget _buildActionsRow(ThemeData theme, Post post) {
     final liked = post.likedByUser;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.8);
+    final count = post.images.length;
 
-    return Row(
-      children: [
-        InkWell(
-          onTap: _toggleLike,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              color: liked
-                  ? Colors.red.withValues(alpha: 0.1)
-                  : Colors.transparent,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  liked
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: liked ? Colors.red : theme.hintColor,
-                  size: 22,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  '${post.likesCount}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: liked ? Colors.red : theme.hintColor,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 12, 0),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Row(
+            children: [
+              InkWell(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _toggleLike();
+                },
+                borderRadius: BorderRadius.circular(20),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(
+                        liked
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        color: liked ? Colors.red : muted,
+                        size: 27,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '${post.likesCount}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(width: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                child: Row(
+                  children: [
+                    Icon(Icons.chat_bubble_outline_rounded, color: muted, size: 25),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${post.commentsCount}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (count > 1)
+            IgnorePointer(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: i == _imageIndex ? 7 : 5,
+                      height: i == _imageIndex ? 7 : 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == _imageIndex
+                            ? AppTheme.primary
+                            : theme.colorScheme.onSurface.withValues(alpha: 0.25),
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Icon(Icons.comment_rounded, color: theme.hintColor, size: 20),
-        const SizedBox(width: 4),
-        Text(
-          '${post.commentsCount}',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w500,
-            color: theme.hintColor,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
-  Widget _buildComments(
-      ThemeData theme,
-      AppLocalizations l10n,
-      Post post,
-      bool isDark,
-      ) {
+  Widget _buildComments(ThemeData theme, AppLocalizations l10n, Post post) {
     if (post.comments.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -467,16 +471,14 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         child: Column(
           children: [
             Icon(
-              Icons.comment_outlined,
-              size: 48,
+              Icons.chat_bubble_outline_rounded,
+              size: 44,
               color: theme.hintColor.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 8),
             Text(
               l10n.noCommentsYet,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.hintColor,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
             ),
           ],
         ),
@@ -489,90 +491,76 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             ? '?'
             : comment.userName.trim()[0].toUpperCase();
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          elevation: 0,
-          color: isDark ? Colors.grey.shade800 : Colors.grey.shade50,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: theme.primaryColor.withValues(alpha: 0.1),
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: theme.primaryColor,
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
+                child: Text(
+                  initial,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '${comment.userName}  ',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(text: comment.comment),
+                        ],
+                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontSize: 14,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _formatDate(comment.createdAt),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: theme.hintColor,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        comment.userName,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface,
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        comment.comment,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.8),
-                          fontSize: 14,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _formatDate(comment.createdAt),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11,
-                          color: theme.hintColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       }).toList(),
     );
   }
 
-  Widget _buildCommentInput(
-      ThemeData theme,
-      AppLocalizations l10n,
-      bool isDark,
-      ) {
+  Widget _buildCommentInput(ThemeData theme, AppLocalizations l10n) {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          8 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         decoration: BoxDecoration(
-          color: theme.cardColor,
-          boxShadow: [
-            BoxShadow(
-              color: theme.shadowColor.withValues(alpha: 0.12),
-              blurRadius: 12,
-              offset: const Offset(0, -4),
-            ),
-          ],
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          color: theme.scaffoldBackgroundColor,
+          border: Border(
+            top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.4)),
+          ),
         ),
         child: Row(
           children: [
@@ -580,9 +568,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
-                  color: isDark
-                      ? Colors.grey.shade800
-                      : theme.colorScheme.surfaceContainerHighest,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
                 ),
                 child: TextField(
                   controller: _commentController,
@@ -590,10 +576,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   decoration: InputDecoration(
                     hintText: l10n.writeComment,
                     hintStyle: TextStyle(color: theme.hintColor, fontSize: 14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(30),
-                      borderSide: BorderSide.none,
-                    ),
+                    border: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 20,
                       vertical: 12,
@@ -605,27 +588,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: _isSubmittingComment
-                    ? theme.hintColor.withValues(alpha: 0.5)
-                    : theme.primaryColor,
-                shape: BoxShape.circle,
+            const SizedBox(width: 10),
+            _isSubmittingComment
+                ? const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
               ),
-              child: IconButton(
-                icon: _isSubmittingComment
-                    ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
-                )
-                    : const Icon(Icons.send_rounded, color: Colors.white),
-                onPressed: _isSubmittingComment ? null : _addComment,
-              ),
+            )
+                : IconButton(
+              icon: const Icon(Icons.send_rounded, color: AppTheme.primary),
+              onPressed: _addComment,
             ),
           ],
         ),

@@ -43,7 +43,8 @@ class PostProvider extends ChangeNotifier {
       if (res.success && res.data != null) {
         final data = res.data as Map<String, dynamic>;
         final List<dynamic> items = data['data'] ?? [];
-        final newPosts = items.map((e) => Post.fromJson(e)).toList();
+        // Drafts are never shown in the app.
+        final newPosts = items.map((e) => Post.fromJson(e)).where((p) => !p.isDraft).toList();
         _posts.addAll(newPosts);
         _hasMore = data['next_page_url'] != null;
         _page++;
@@ -68,7 +69,10 @@ class PostProvider extends ChangeNotifier {
     try {
       final res = await _api.getMyPosts();
       if (res.success && res.data != null) {
-        _posts = (res.data as List).map((e) => Post.fromJson(e)).toList();
+        _posts = (res.data as List)
+            .map((e) => Post.fromJson(e))
+            .where((p) => !p.isDraft) // drafts are managed on the web only
+            .toList();
         _error = null;
       } else {
         _error = res.message;
@@ -82,6 +86,7 @@ class PostProvider extends ChangeNotifier {
     }
   }
 
+  // New posts are published by default (backend default) - no status is sent.
   Future<bool> createPost(Map<String, dynamic> data) async {
     _isLoading = true;
     _error = null;
@@ -103,6 +108,7 @@ class PostProvider extends ChangeNotifier {
     return false;
   }
 
+  // Editing never changes the status - the backend keeps it as it is.
   Future<bool> updatePost(int id, Map<String, dynamic> data) async {
     _isLoading = true;
     _error = null;
@@ -152,19 +158,9 @@ class PostProvider extends ChangeNotifier {
     final index = _posts.indexWhere((p) => p.id == id);
     if (index != -1) {
       final post = _posts[index];
-      final newLikesCount = post.likedByUser ? post.likesCount - 1 : post.likesCount + 1;
-
-      // Reconstruct Post (images-only)
-      _posts[index] = Post(
-        id: post.id,
-        images: post.images,
-        likesCount: newLikesCount,
-        commentsCount: post.commentsCount,
-        technicianName: post.technicianName,
-        technicianAvatar: post.technicianAvatar,
-        createdAt: post.createdAt,
+      _posts[index] = post.copyWith(
+        likesCount: post.likedByUser ? post.likesCount - 1 : post.likesCount + 1,
         likedByUser: !post.likedByUser,
-        comments: post.comments,
       );
       notifyListeners();
     }
