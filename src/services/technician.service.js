@@ -8,14 +8,30 @@ export const technicianService = {
     getNearby:            (params) => api.get('/fundis/nearby', { params }),
     getNearbyByPlace:     (params) => api.get('/fundis/nearby-by-place', { params }),
 
-    // ===== ADMIN — SPLIT LISTS =====
-    getAdminTechnicians:   (params) => api.get('/v20/admin/technicians',          { params }),
-    getPendingTechnicians: (params) => api.get('/v20/admin/technicians/pending',  { params }),
-    getApprovedTechnicians:(params) => api.get('/v20/admin/technicians/approved', { params }),
+    // ===== ADMIN — LISTS =====
+    getAdminTechnicians:    (params) => api.get('/v20/admin/technicians',          { params }),
+    getPendingTechnicians:  (params) => api.get('/v20/admin/technicians/pending',  { params }),
+    getApprovedTechnicians: (params) => api.get('/v20/admin/technicians/approved', { params }),
 
-    // ===== ADMIN — BIOMETRICS =====
+    // ===== ADMIN — DETAILS =====
+    // technician + user + services + payout account + service/location change requests
+    getTechnicianOverview:   (id) => api.get(`/v20/admin/technicians/${id}/overview`),
     getTechnicianBiometrics: (id) => api.get(`/v20/admin/technicians/${id}/biometrics`),
 
-    // ===== ADMIN — APPROVE =====
+    // ===== ADMIN — APPROVE TECHNICIAN =====
     approveTechnician: (id) => api.post(`/v19/admin/technicians/${id}/approve`),
+
+    // ===== ADMIN — SERVICE CHANGE REQUESTS =====
+    approveServiceChange: (id) =>
+        api.post(`/v20/admin/service-changes/${id}/approve`),
+    rejectServiceChange: (id, rejection_reason) =>
+        api.post(`/v20/admin/service-changes/${id}/reject`, { rejection_reason }),
+
+    // ===== ADMIN — LOCATION CHANGE REQUESTS =====
+    approveLocationChange: (id) =>
+        api.post(`/v20/admin/location-changes/${id}/approve`),
+    rejectLocationChange: (id, rejection_reason) =>
+        api.post(`/v20/admin/location-changes/${id}/reject`, { rejection_reason }),
+    unblockLocationChange: (id) =>
+        api.post(`/v20/admin/location-changes/${id}/unblock`),
 };

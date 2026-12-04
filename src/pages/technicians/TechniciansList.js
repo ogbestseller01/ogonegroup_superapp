@@ -11,6 +11,7 @@ import {
     LocationOn as LocationIcon, Star as StarIcon, Verified as VerifiedIcon,
     Work as WorkIcon, Clear as ClearIcon, People as PeopleIcon,
     HourglassEmpty as PendingIcon, CheckCircle as ApprovedIcon,
+    SwapHoriz as ChangeIcon, FiberManualRecord as DotIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { technicianService } from 'services/technician.service';
@@ -69,6 +70,9 @@ const TabLabel = ({ text, count, color }) => (
         )}
     </Stack>
 );
+
+const pendingChangesOf = (tc) =>
+    Number(tc.pending_location_changes_count || 0) + Number(tc.pending_service_changes_count || 0);
 
 const TechniciansList = () => {
     const theme = useTheme();
@@ -162,10 +166,12 @@ const TechniciansList = () => {
         return [...data].sort((a, b) => {
             let aValue, bValue;
             switch (orderBy) {
-                case 'name':   aValue = a.user?.name || ''; bValue = b.user?.name || ''; break;
-                case 'area':   aValue = a.area || '';       bValue = b.area || ''; break;
-                case 'rating': aValue = a.rating || 0;      bValue = b.rating || 0; break;
-                default:       aValue = a[orderBy] || '';   bValue = b[orderBy] || '';
+                case 'name':     aValue = a.user?.name || ''; bValue = b.user?.name || ''; break;
+                case 'area':     aValue = a.area || '';       bValue = b.area || ''; break;
+                case 'rating':   aValue = a.rating || 0;      bValue = b.rating || 0; break;
+                case 'services': aValue = a.services?.length || 0; bValue = b.services?.length || 0; break;
+                case 'status':   aValue = a.verification_status || ''; bValue = b.verification_status || ''; break;
+                default:         aValue = a[orderBy] || '';   bValue = b[orderBy] || '';
             }
             if (typeof aValue === 'string') {
                 aValue = aValue.toLowerCase(); bValue = String(bValue).toLowerCase();
@@ -216,6 +222,28 @@ const TechniciansList = () => {
         );
     };
 
+    /** "N pending change(s)" chip — only when the Fundi has requests waiting. */
+    const getChangesChip = (technician) => {
+        const n = pendingChangesOf(technician);
+        if (!n) return null;
+        return (
+            <Chip
+                size="small"
+                icon={<ChangeIcon sx={{ fontSize: 14 }} />}
+                label={t('tech.list.pendingChanges', { n })}
+                sx={{
+                    fontWeight: 600, height: 24,
+                    bgcolor: 'info.light', color: 'info.dark',
+                    '& .MuiChip-icon': { color: 'info.dark' },
+                }}
+            />
+        );
+    };
+
+    const OnlineDot = ({ online }) => (
+        <DotIcon sx={{ fontSize: 10, color: online ? 'success.main' : 'text.disabled' }} />
+    );
+
     const fieldSx = {
         '& .MuiOutlinedInput-root': {
             borderRadius: 2,
@@ -244,19 +272,19 @@ const TechniciansList = () => {
             label: t('tech.list.stat.total'),
             value: counts.pending + counts.approved,
             color: '#3b82f6',
-            icon: <PeopleIcon sx={{ fontSize: 20 }} />
+            icon: <PeopleIcon sx={{ fontSize: 20 }} />,
         },
         {
             label: t('tech.list.stat.verified'),
             value: counts.approved,
             color: '#10b981',
-            icon: <VerifiedIcon sx={{ fontSize: 20 }} />
+            icon: <VerifiedIcon sx={{ fontSize: 20 }} />,
         },
         {
             label: t('tech.list.stat.pending'),
             value: counts.pending,
             color: '#f59e0b',
-            icon: <PersonIcon sx={{ fontSize: 20 }} />
+            icon: <PersonIcon sx={{ fontSize: 20 }} />,
         },
     ];
 
@@ -339,7 +367,7 @@ const TechniciansList = () => {
                     </Box>
                 )}
 
-                {/* SUMMARY CARDS — equal-width responsive grid */}
+                {/* SUMMARY CARDS */}
                 <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2.5, pb: 2.5 }}>
                     <Box sx={gridSx({ xs: 'repeat(1, 1fr)', sm: 'repeat(3, 1fr)' })}>
                         {statCards.map((item, idx) => (
@@ -410,19 +438,33 @@ const TechniciansList = () => {
                                                 </Avatar>
                                                 <Box>
                                                     <Stack direction="row" spacing={0.5} alignItems="center">
+                                                        <OnlineDot online={!!technician.is_online} />
                                                         <Typography variant="body2" fontWeight={600}>{technician.user?.name || t('tech.common.unknown')}</Typography>
                                                         {isVerifiedTech(technician) && (
                                                             <VerifiedIcon sx={{ fontSize: 14, color: 'success.main' }} />
                                                         )}
                                                     </Stack>
-                                                    <Typography variant="caption" color="text.secondary">{technician.user?.email || ''}</Typography>
+                                                    <Typography variant="caption" color="text.secondary" display="block">{technician.user?.email || ''}</Typography>
+                                                    <Typography variant="caption" color="text.secondary" display="block">{technician.user?.phone || ''}</Typography>
                                                 </Box>
                                             </Stack>
                                         </TableCell>
                                         <TableCell>
-                                            <Chip icon={<WorkIcon sx={{ fontSize: 14 }} />}
-                                                  label={t('tech.list.serviceCount', { n: technician.services?.length || 0, s: (technician.services?.length || 0) !== 1 ? 's' : '' })}
-                                                  size="small" sx={{ fontWeight: 600, bgcolor: 'action.hover', height: 24 }} />
+                                            <Stack spacing={0.5} alignItems="flex-start">
+                                                <Chip icon={<WorkIcon sx={{ fontSize: 14 }} />}
+                                                      label={t('tech.list.serviceCount', { n: technician.services?.length || 0, s: (technician.services?.length || 0) !== 1 ? 's' : '' })}
+                                                      size="small" sx={{ fontWeight: 600, bgcolor: 'action.hover', height: 24 }} />
+                                                {technician.hourly_rate != null && (
+                                                    <Typography variant="caption" color="text.secondary">
+                                                        {t('tech.list.ratePerHour', { rate: technician.hourly_rate })}
+                                                    </Typography>
+                                                )}
+                                                {technician.experience != null && (
+                                                    <Typography variant="caption" color="text.secondary">
+                                                        {t('tech.list.yearsExperience', { n: technician.experience })}
+                                                    </Typography>
+                                                )}
+                                            </Stack>
                                         </TableCell>
                                         <TableCell>
                                             <Box display="flex" alignItems="center" gap={0.5}>
@@ -431,7 +473,7 @@ const TechniciansList = () => {
                                             </Box>
                                         </TableCell>
                                         <TableCell>
-                                            {technician.rating != null ? (
+                                            {technician.rating != null && Number(technician.rating) > 0 ? (
                                                 <Box display="flex" alignItems="center" gap={0.5}>
                                                     <StarIcon sx={{ fontSize: 16, color: 'warning.main' }} />
                                                     <Typography variant="body2" fontWeight={700}>{Number(technician.rating).toFixed(1)}</Typography>
@@ -440,7 +482,12 @@ const TechniciansList = () => {
                                                 <Typography variant="body2" color="text.secondary">{t('tech.list.noRating')}</Typography>
                                             )}
                                         </TableCell>
-                                        <TableCell>{getStatusChip(technician)}</TableCell>
+                                        <TableCell>
+                                            <Stack spacing={0.75} alignItems="flex-start">
+                                                {getStatusChip(technician)}
+                                                {getChangesChip(technician)}
+                                            </Stack>
+                                        </TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -468,12 +515,14 @@ const TechniciansList = () => {
                                                 </Avatar>
                                                 <Box flex={1} minWidth={0}>
                                                     <Stack direction="row" spacing={0.5} alignItems="center">
+                                                        <OnlineDot online={!!technician.is_online} />
                                                         <Typography variant="h6" fontWeight={700} fontSize="1rem" noWrap>{technician.user?.name || t('tech.common.unknown')}</Typography>
                                                         {isVerifiedTech(technician) && (
                                                             <VerifiedIcon sx={{ fontSize: 16, color: 'success.main' }} />
                                                         )}
                                                     </Stack>
                                                     <Typography variant="caption" color="text.secondary" noWrap display="block">{technician.user?.email || ''}</Typography>
+                                                    <Typography variant="caption" color="text.secondary" noWrap display="block">{technician.user?.phone || ''}</Typography>
                                                 </Box>
                                                 {getStatusChip(technician)}
                                             </Stack>
@@ -484,7 +533,7 @@ const TechniciansList = () => {
                                                     <Typography variant="body2" fontWeight={500}>{technician.area || t('tech.common.na')}</Typography>
                                                 </Box>
                                                 <Box display="flex" alignItems="center" gap={0.5}>
-                                                    {technician.rating != null && (
+                                                    {technician.rating != null && Number(technician.rating) > 0 && (
                                                         <>
                                                             <StarIcon sx={{ fontSize: 16, color: 'warning.main' }} />
                                                             <Typography variant="body2" fontWeight={700}>{Number(technician.rating).toFixed(1)}</Typography>
@@ -492,6 +541,9 @@ const TechniciansList = () => {
                                                     )}
                                                 </Box>
                                             </Box>
+                                            {pendingChangesOf(technician) > 0 && (
+                                                <Box mt={1.5}>{getChangesChip(technician)}</Box>
+                                            )}
                                         </CardContent>
                                     </Card>
                                 ))}
