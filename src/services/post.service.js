@@ -2,25 +2,16 @@
 import api from './api';
 
 /**
- * Build a FormData payload for create/update, supporting multiple images
- * and a single video file.
+ * Build a FormData payload for create/update (images only + draft/published status).
  */
 const buildPostFormData = (data = {}, isUpdate = false) => {
     const form = new FormData();
     if (isUpdate) form.append('_method', 'PUT');
 
-    // Handle Video
-    if (data.video) {
-        if (data.video instanceof File || data.video instanceof Blob) {
-            form.append('video', data.video);
-        }
+    if (data.status) {
+        form.append('status', data.status);
     }
 
-    if (isUpdate && data.remove_video) {
-        form.append('remove_video', '1');
-    }
-
-    // Handle Images
     if (isUpdate && Array.isArray(data.keep_images)) {
         data.keep_images.forEach((url) => {
             if (url) form.append('keep_images[]', String(url));
@@ -29,7 +20,6 @@ const buildPostFormData = (data = {}, isUpdate = false) => {
     }
 
     const newFiles = Array.isArray(data.images) ? data.images : [];
-
     newFiles.forEach((file) => {
         if (file instanceof File || file instanceof Blob) {
             form.append('images[]', file);
@@ -39,11 +29,10 @@ const buildPostFormData = (data = {}, isUpdate = false) => {
     return form;
 };
 
-const isFormData = (v) =>
-    typeof FormData !== 'undefined' && v instanceof FormData;
+const isFormData = (v) => typeof FormData !== 'undefined' && v instanceof FormData;
 
 export const postService = {
-    // ===== PUBLIC =====
+    // ===== PUBLIC (published only) =====
     getAllPosts: (params) => api.get('/v1/posts', { params }),
     getPost: (id) => api.get(`/v1/posts/${id}`),
 
@@ -72,6 +61,6 @@ export const postService = {
 
     deletePost: (id) => api.delete(`/v5/posts/${id}`),
 
-    // ===== ADMIN/MANAGER =====
+    // ===== ADMIN/MANAGER (includes drafts) =====
     getAllPostsAdmin: (params) => api.get('/v5/admin/posts/all', { params }),
 };
