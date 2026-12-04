@@ -1,5 +1,4 @@
 <?php
-// app/Http/Controllers/Api/MonitoringController.php
 
 declare(strict_types=1);
 
@@ -19,29 +18,24 @@ use Illuminate\Support\Facades\Validator;
 
 class MonitoringController extends BaseApiController
 {
-    private const TIMEOUT_MINUTES  = 5;
+    private const TIMEOUT_MINUTES   = 5;
     private const PENDING_DAYS_BACK = 3;
     private const TIMEZONE          = 'Africa/Dar_es_Salaam';
     private const AVG_SPEED_KMH     = 30;
 
-    /** Every status the app understands. */
+    /** Only the 4 statuses that exist in requests.status ENUM. */
     private const ALL_STATUSES = [
-        'pending', 'accepted', 'on_the_way', 'arrived',
-        'in_progress', 'completed', 'rejected', 'cancelled',
+        'pending', 'accepted', 'cancelled', 'rejected',
     ];
 
-    /** Default statuses returned by the live map. */
-    private const DEFAULT_MAP_STATUSES = [
-        'pending', 'accepted', 'on_the_way', 'arrived', 'completed',
-    ];
+    private const DEFAULT_MAP_STATUSES = ['pending', 'accepted'];
 
-    /** Whitelisted sort columns for getTechnicians(). */
     private const SORTABLE = [
         'created_at', 'updated_at', 'rating', 'experience', 'hourly_rate', 'area',
     ];
 
     // ──────────────────────────────────────────────────────────
-    // Small helpers
+    // Helpers
     // ──────────────────────────────────────────────────────────
 
     private function now(): Carbon
@@ -54,19 +48,10 @@ class MonitoringController extends BaseApiController
         return $this->now()->toDateString();
     }
 
-    /**
-     * Turn ANY date-like value (Carbon, string, null) into an ISO-8601 string.
-     * THIS is what fixes your production crash on line 114.
-     */
     private function iso(mixed $value): ?string
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        if ($value instanceof CarbonInterface) {
-            return $value->toIso8601String();
-        }
+        if ($value === null || $value === '') return null;
+        if ($value instanceof CarbonInterface) return $value->toIso8601String();
 
         try {
             return Carbon::parse((string) $value)->toIso8601String();
@@ -78,17 +63,9 @@ class MonitoringController extends BaseApiController
     private function formatTanzaniaPhone(string $phone): string
     {
         $clean = preg_replace('/\D+/', '', $phone) ?? '';
-
-        if (str_starts_with($clean, '255')) {
-            return $clean;
-        }
-        if (strlen($clean) === 10 && $clean[0] === '0') {
-            return '255' . substr($clean, 1);
-        }
-        if (strlen($clean) === 9) {
-            return '255' . $clean;
-        }
-
+        if (str_starts_with($clean, '255')) return $clean;
+        if (strlen($clean) === 10 && $clean[0] === '0') return '255' . substr($clean, 1);
+        if (strlen($clean) === 9) return '255' . $clean;
         return $clean;
     }
 
@@ -128,10 +105,8 @@ class MonitoringController extends BaseApiController
         $earthRadiusKm = 6371;
         $dLat = deg2rad($lat2 - $lat1);
         $dLon = deg2rad($lon2 - $lon1);
-
         $a = sin($dLat / 2) ** 2
            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) ** 2;
-
         return $earthRadiusKm * 2 * atan2(sqrt($a), sqrt(1 - $a));
     }
 
@@ -141,10 +116,7 @@ class MonitoringController extends BaseApiController
 
     private function formatTechnicianDetails(?Technician $technician, bool $detailed = false): ?array
     {
-        if (!$technician) {
-            return null;
-        }
-
+        if (!$technician) return null;
         $user = $technician->user;
 
         $data = [
@@ -171,19 +143,13 @@ class MonitoringController extends BaseApiController
 
         if ($detailed) {
             $data['stats']      = $this->technicianStats($technician->id);
-            $data['bio']        = $technician->bio;
             $data['created_at'] = $this->iso($technician->created_at);
         }
 
         return $data;
     }
 
-    /**
-     * One query instead of eight, and works with a technician_id that has
-     * no requests at all.
-     *
-     * @return array<string,int>
-     */
+    /** @return array<string,int> */
     private function technicianStats(int $technicianId): array
     {
         $rows = ServiceRequest::query()
@@ -197,7 +163,6 @@ class MonitoringController extends BaseApiController
             $stats[$status] = (int) ($rows[$status] ?? 0);
             $stats['total'] += $stats[$status];
         }
-
         return $stats;
     }
 
@@ -209,8 +174,6 @@ class MonitoringController extends BaseApiController
         $latitude  = $request->latitude  ?? optional($request->technician)->latitude;
         $longitude = $request->longitude ?? optional($request->technician)->longitude;
 
-        $logs = $request->relationLoaded('logs') ? $request->logs : collect();
-
         return [
             'id'              => $request->id,
             'description'     => $request->description,
@@ -221,9 +184,7 @@ class MonitoringController extends BaseApiController
                 : null,
             'created_at'      => $this->iso($request->created_at),
             'date'            => optional($request->created_at)->toDateString(),
-            'day_ago'         => $request->created_at
-                ? (int) $request->created_at->diffInDays($now)
-                : null,
+            'day_ago'         => $request->created_at ? (int) $request->created_at->diffInDays($now) : null,
             'latitude'        => $latitude  !== null ? (float) $latitude  : null,
             'longitude'       => $longitude !== null ? (float) $longitude : null,
             'customer'        => $request->customer ? [
@@ -241,13 +202,6 @@ class MonitoringController extends BaseApiController
                     'name' => $cat->category_name,
                 ] : null,
             ] : null,
-            'log_count'  => $logs->count(),
-            'latest_log' => $logs->isNotEmpty()
-                ? [
-                    'action'     => $logs->last()->action,
-                    'created_at' => $this->iso($logs->last()->created_at),
-                ]
-                : null,
         ];
     }
 
@@ -278,7 +232,7 @@ class MonitoringController extends BaseApiController
     }
 
     // ──────────────────────────────────────────────────────────
-    // Public endpoints
+    // Endpoints
     // ──────────────────────────────────────────────────────────
 
     public function map(Request $request): JsonResponse
@@ -290,18 +244,15 @@ class MonitoringController extends BaseApiController
             ? array_values(array_intersect(explode(',', (string) $request->status), self::ALL_STATUSES))
             : self::DEFAULT_MAP_STATUSES;
 
-        if (empty($statuses)) {
-            $statuses = ['pending', 'accepted'];
-        }
+        if (empty($statuses)) $statuses = ['pending', 'accepted'];
 
         $now              = $this->now();
         $timeoutThreshold = $now->copy()->subMinutes(self::TIMEOUT_MINUTES);
         $pendingDaysBack  = (int) $request->input('pending_days_back', self::PENDING_DAYS_BACK);
         $todayDate        = $now->toDateString();
 
-        $query = ServiceRequest::with(['customer', 'technician.user', 'service.categories', 'logs']);
+        $query = ServiceRequest::with(['customer', 'technician.user', 'service.categories']);
 
-        // One grouped WHERE so future filters are not short-circuited by OR.
         $query->where(function ($q) use ($statuses, $now, $pendingDaysBack, $todayDate) {
             if (in_array('pending', $statuses, true)) {
                 $start = $now->copy()->subDays($pendingDaysBack)->startOfDay();
@@ -318,7 +269,6 @@ class MonitoringController extends BaseApiController
                 }
                 return;
             }
-
             $q->whereIn('status', $statuses)->whereDate('created_at', $todayDate);
         });
 
@@ -380,7 +330,6 @@ class MonitoringController extends BaseApiController
                 $minutesElapsed = $r->created_at
                     ? (int) round($r->created_at->diffInMinutes($now))
                     : 0;
-
                 return [
                     'request_id'      => $r->id,
                     'customer_name'   => $r->customer->name ?? 'Unknown',
@@ -420,17 +369,13 @@ class MonitoringController extends BaseApiController
         foreach (self::ALL_STATUSES as $status) {
             $result[$status] = [
                 'count' => (int) ($counts[$status] ?? 0),
-                'label' => ucfirst(str_replace('_', ' ', $status)),
+                'label' => ucfirst($status),
                 'color' => match ($status) {
-                    'pending'     => '#f59e0b',
-                    'accepted'    => '#10b981',
-                    'on_the_way'  => '#f97316',
-                    'arrived'     => '#8b5cf6',
-                    'in_progress' => '#8b5cf6',
-                    'completed'   => '#22c55e',
-                    'rejected'    => '#ef4444',
-                    'cancelled'   => '#6b7280',
-                    default       => '#9aa0a6',
+                    'pending'   => '#f59e0b',
+                    'accepted'  => '#10b981',
+                    'rejected'  => '#ef4444',
+                    'cancelled' => '#6b7280',
+                    default     => '#9aa0a6',
                 },
             ];
         }
@@ -517,11 +462,8 @@ class MonitoringController extends BaseApiController
             });
         }
 
-        // Whitelisted sort — do not accept arbitrary columns from the client.
         $sortField = (string) $request->input('sort_by', 'created_at');
-        if (!in_array($sortField, self::SORTABLE, true)) {
-            $sortField = 'created_at';
-        }
+        if (!in_array($sortField, self::SORTABLE, true)) $sortField = 'created_at';
         $sortOrder = strtolower((string) $request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         $formatted = $query->orderBy($sortField, $sortOrder)
@@ -540,9 +482,7 @@ class MonitoringController extends BaseApiController
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
-
         $technician = Technician::with(['user', 'services'])->findOrFail($id);
-
         return $this->successResponse(
             $this->formatTechnicianDetails($technician, true),
             'Technician details retrieved'
@@ -575,16 +515,17 @@ class MonitoringController extends BaseApiController
 
         $technician = Technician::with('user')->findOrFail($id);
 
+        // No 'completed' status exists in DB. Use 'accepted' as the "done" bucket.
         $requests = ServiceRequest::with(['customer', 'service'])
             ->where('technician_id', $id)
-            ->where('status', 'completed')
+            ->where('status', 'accepted')
             ->orderByDesc('updated_at')
             ->get()
             ->map(fn (ServiceRequest $r) => [
                 'id'           => $r->id,
                 'description'  => $r->description,
                 'created_at'   => $this->iso($r->created_at),
-                'completed_at' => $this->iso($r->updated_at),
+                'accepted_at'  => $this->iso($r->updated_at),
                 'customer'     => $r->customer ? [
                     'id'   => $r->customer->id,
                     'name' => $r->customer->name,
@@ -598,10 +539,10 @@ class MonitoringController extends BaseApiController
         return $this->successResponse([
             'technician_id'   => $technician->id,
             'technician_name' => $technician->user->name ?? 'Unknown',
-            'total_completed' => $requests->count(),
+            'total_accepted'  => $requests->count(),
             'requests'        => $requests,
             'timezone'        => self::TIMEZONE,
-        ], 'Completed requests retrieved');
+        ], 'Accepted requests retrieved');
     }
 
     public function callTechnician(Request $request, $id): JsonResponse
@@ -633,25 +574,10 @@ class MonitoringController extends BaseApiController
     {
         $this->checkPermission('monitoring.view');
         $this->checkMonitoringRole(request());
-
-        $logs = RequestLog::with('user')
-            ->where('request_id', $id)
-            ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (RequestLog $log) => [
-                'id'         => $log->id,
-                'action'     => $log->action,
-                'old_status' => $log->old_status,
-                'new_status' => $log->new_status,
-                'notes'      => $log->notes,
-                'created_at' => $this->iso($log->created_at),
-                'user'       => $log->user ? [
-                    'id'   => $log->user->id,
-                    'name' => $log->user->name,
-                ] : null,
-            ]);
-
-        return $this->successResponse($logs, 'Request logs retrieved');
+        return $this->successResponse(
+            $this->requestLogsArray((int) $id),
+            'Request logs retrieved'
+        );
     }
 
     public function getRequestTracking($id): JsonResponse
@@ -710,7 +636,6 @@ class MonitoringController extends BaseApiController
             'status'        => 'required|in:' . implode(',', self::ALL_STATUSES),
             'notes'         => 'nullable|string',
             'technician_id' => 'nullable|exists:technicians,id',
-            'rating'        => 'nullable|numeric|min:1|max:5',
         ]);
 
         if ($validator->fails()) {
@@ -740,10 +665,6 @@ class MonitoringController extends BaseApiController
                 $request->ip()
             );
 
-            if ($newStatus === 'completed') {
-                $this->handleCompletedRequest($serviceRequest, $request, $oldStatus);
-            }
-
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -760,115 +681,14 @@ class MonitoringController extends BaseApiController
             'request'    => $this->formatSingleRequest($serviceRequest),
             'technician' => $this->formatTechnicianDetails($serviceRequest->technician),
             'logs'       => $this->requestLogsArray($serviceRequest->id),
-            'message'    => $newStatus === 'completed'
-                ? 'Request marked as completed successfully! Technician stats updated.'
-                : 'Status updated successfully',
+            'message'    => 'Status updated successfully',
         ], 'Status updated successfully');
     }
 
-    public function completeRequest(Request $request, $id): JsonResponse
-    {
-        $this->checkPermission('monitoring.manage');
-        $this->checkMonitoringRole($request);
-
-        $validator = Validator::make($request->all(), [
-            'notes'  => 'nullable|string',
-            'rating' => 'nullable|numeric|min:1|max:5',
-        ]);
-
-        if ($validator->fails()) {
-            return $this->errorResponse($validator->errors()->first(), 422);
-        }
-
-        $serviceRequest = ServiceRequest::findOrFail($id);
-
-        if (!in_array($serviceRequest->status, ['accepted', 'on_the_way', 'arrived', 'in_progress'], true)) {
-            return $this->errorResponse(
-                'Only accepted, on_the_way, arrived, or in-progress requests can be marked as completed.',
-                422
-            );
-        }
-
-        $oldStatus = $serviceRequest->status;
-
-        DB::beginTransaction();
-        try {
-            $serviceRequest->status = 'completed';
-            $serviceRequest->save();
-
-            $this->logRequestAction(
-                $serviceRequest->id,
-                (int) $request->user()->id,
-                'completed',
-                $oldStatus,
-                'completed',
-                $request->input('notes') ?? 'Request completed by technician',
-                $request->ip()
-            );
-
-            $this->handleCompletedRequest($serviceRequest, $request, $oldStatus);
-
-            DB::commit();
-        } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error('Complete request error: ' . $e->getMessage(), ['request_id' => $id]);
-            return $this->serverError('Failed to complete request.');
-        }
-
-        $serviceRequest->refresh()->load(['technician.user', 'customer', 'service.categories']);
-
-        return $this->successResponse([
-            'request'    => $this->formatSingleRequest($serviceRequest),
-            'technician' => $this->formatTechnicianDetails($serviceRequest->technician),
-            'message'    => 'Request completed successfully!',
-        ], 'Request completed successfully');
-    }
-
     // ──────────────────────────────────────────────────────────
-    // Private handlers
+    // Private
     // ──────────────────────────────────────────────────────────
 
-    private function handleCompletedRequest(
-        ServiceRequest $request,
-        Request $httpRequest,
-        string $oldStatus
-    ): void {
-        $technician = $request->technician;
-        if (!$technician) {
-            Log::warning('No technician found for completed request', ['request_id' => $request->id]);
-            return;
-        }
-
-        // Recalculate the aggregate rating from reviews, and bump the count.
-        $technician->increment('completed_jobs_count');
-        $technician->recalculateRating();
-
-        if ($httpRequest->filled('rating')) {
-            $rating = (float) $httpRequest->input('rating');
-            // Store the customer-provided rating if you have a review table;
-            // otherwise keep the recalculated average. Do NOT hand-roll the
-            // average here — it drifts.
-            Log::info('Completed request with manual rating', [
-                'technician_id' => $technician->id,
-                'rating'        => $rating,
-            ]);
-        }
-
-        $this->logRequestAction(
-            $request->id,
-            (int) $httpRequest->user()->id,
-            'completed',
-            $oldStatus,
-            'completed',
-            $httpRequest->input('notes') ?? 'Request completed successfully',
-            $httpRequest->ip()
-        );
-    }
-
-    /**
-     * Same data as getRequestLogs(), but as a plain array (safe to embed
-     * inside another response).
-     */
     private function requestLogsArray(int $requestId): array
     {
         return RequestLog::with('user')
