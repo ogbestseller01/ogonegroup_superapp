@@ -13,7 +13,7 @@ export const usePortfolioManagement = () => {
         create,
         update,
         delete: remove,
-        updateStatus,      // NEW
+        updateStatus,
         clearError,
     } = usePortfolios();
 
@@ -37,7 +37,6 @@ export const usePortfolioManagement = () => {
         return await remove(id);
     }, [remove]);
 
-    // NEW — wraps PATCH /v3/portfolios/:id/status
     const updatePortfolioStatus = useCallback(async (id, status) => {
         return await updateStatus(id, status);
     }, [updateStatus]);
@@ -52,7 +51,7 @@ export const usePortfolioManagement = () => {
         createPortfolio,
         updatePortfolio,
         deletePortfolio,
-        updatePortfolioStatus,   // NEW
+        updatePortfolioStatus,
         clearError,
     };
 };

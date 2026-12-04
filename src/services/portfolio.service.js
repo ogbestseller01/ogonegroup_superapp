@@ -16,9 +16,11 @@ const toFormData = (data) => {
 };
 
 export const portfolioService = {
+    // ---------- PUBLIC (no auth — customer website) ----------
     getPublicPortfolios: (params) => api.get('/v1/portfolios', { params }),
     getPublicByTechnician: (technicianId) => api.get(`/v1/portfolios/${technicianId}`),
 
+    // ---------- AUTHENTICATED (admin + technician) ----------
     getPortfolios: (params) => api.get('/v3/portfolios', { params }),
     getPortfoliosByTechnician: (technicianId) =>
         api.get(`/v3/portfolios/technician/${technicianId}`),
@@ -35,6 +37,7 @@ export const portfolioService = {
     deletePortfolio: (id) => api.delete(`/v3/portfolios/${id}`),
     updateSocialLinks: (id, data) => api.put(`/v3/portfolios/${id}/social-links`, data),
 
+    // Status Route
     updatePortfolioStatus: (id, status) => api.patch(`/v3/portfolios/${id}/status`, { status }),
 
     deletePortfolioAdmin: (id) => api.delete(`/v3/admin/portfolios/${id}`),
