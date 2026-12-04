@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Jobs\NotifyChatMessage;
 use App\Models\Conversation;
 use App\Models\ConversationHistory;
 use App\Models\ConversationUserState;
@@ -10,7 +11,6 @@ use App\Models\Message;
 use App\Models\MessagePin;
 use App\Models\MessageReaction;
 use App\Models\MessageStar;
-use App\Models\Notification;
 use App\Models\User;
 use App\Services\ConversationPresenter;
 use App\Services\FcmService;
@@ -959,43 +959,19 @@ class ChatController extends BaseApiController
         }
     }
 
+    /**
+     * Push + in-app notification for the other person (customer or fundi).
+     * Same pattern as new posts: runs AFTER the response, so sending stays fast.
+     */
     private function notifyReceiver(Message $message, Conversation $conversation, User $sender, int $receiverId): void
     {
         try {
-            $receiver = User::find($receiverId);
-            if (!$receiver) {
-                return;
-            }
-
-            $this->fcmService->sendChatNotification($receiver, $sender, $message, $conversation->id);
+            NotifyChatMessage::dispatch((int) $message->id, $receiverId)->afterResponse();
         } catch (\Throwable $e) {
-            Log::warning('Chat FCM error: ' . $e->getMessage());
-        }
-
-        try {
-            $body = match ($message->message_type) {
-                'image' => '📷 Photo',
-                'video' => '🎬 Video',
-                'file'  => '📎 ' . ($message->file_name ?: 'File'),
-                default => $message->is_encrypted ? '🔒 New message' : ($message->content ?: 'New message'),
-            };
-
-            Notification::create([
-                'user_id' => $receiverId,
-                'title'   => "New message from {$sender->name}",
-                'body'    => $body,
-                'type'    => 'chat_message',
-                'data'    => [
-                    'conversation_id' => (string) $conversation->id,
-                    'message_id'      => (string) $message->id,
-                    'sender_id'       => (string) $sender->id,
-                    'sender_name'     => (string) $sender->name,
-                    'message_type'    => (string) $message->message_type,
-                ],
-                'is_read' => false,
+            Log::warning('Could not dispatch chat notification', [
+                'message_id' => $message->id,
+                'error'      => $e->getMessage(),
             ]);
-        } catch (\Throwable $e) {
-            Log::warning('Chat notification row error: ' . $e->getMessage());
         }
     }
 }

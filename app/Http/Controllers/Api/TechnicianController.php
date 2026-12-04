@@ -740,6 +740,7 @@ class TechnicianController extends BaseApiController
             );
         }
 
+        // NOTE: 'bio' must be in Technician::$fillable or it is silently ignored.
         $technician->update($request->only(['bio', 'hourly_rate']));
 
         $this->logAudit('update_technician_profile', 'technician', $technician->id, 'Profile updated');
@@ -986,7 +987,7 @@ class TechnicianController extends BaseApiController
     }
 
     // ═══════════════════════════════════════════════════════
-    // ADMIN — split lists
+    // ADMIN — split lists (with pending change-request counts)
     // ═══════════════════════════════════════════════════════
     public function adminPendingIndex(Request $request)
     {
@@ -999,6 +1000,7 @@ class TechnicianController extends BaseApiController
                   ->orWhereNull('verification_status');
             });
 
+        $this->withPendingChangeCounts($query);
         $this->applyAdminSearch($query, $request->input('search'));
 
         return $this->successResponse(
@@ -1014,6 +1016,7 @@ class TechnicianController extends BaseApiController
             ->where('verified', true)
             ->where('verification_status', 'approved');
 
+        $this->withPendingChangeCounts($query);
         $this->applyAdminSearch($query, $request->input('search'));
 
         return $this->successResponse(
@@ -1164,6 +1167,18 @@ class TechnicianController extends BaseApiController
                      ->orWhere('swahili_name', 'LIKE', "%{$search}%");
               });
         });
+    }
+
+    /**
+     * Adds pending_location_changes_count and pending_service_changes_count
+     * to each technician row (needs the two relations on the Technician model).
+     */
+    private function withPendingChangeCounts($query): void
+    {
+        $query->withCount([
+            'locationChangeRequests as pending_location_changes_count' => fn ($q) => $q->where('status', 'pending'),
+            'serviceChangeRequests as pending_service_changes_count'   => fn ($q) => $q->where('status', 'pending'),
+        ]);
     }
 
     // ═══════════════════════════════════════════════════════
@@ -1502,8 +1517,7 @@ class TechnicianController extends BaseApiController
         return $coords;
     }
 
-
-        private function fingerprintTakenResponse(): JsonResponse
+    private function fingerprintTakenResponse(): JsonResponse
     {
         return response()->json([
             'success' => false,

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\SocialAuthController;
 use App\Http\Controllers\Api\TechnicianController;
+use App\Http\Controllers\Api\AdminTechnicianProfileController;
 use App\Http\Controllers\Api\TechnicianPaymentAccountController;
 use App\Http\Controllers\Api\TechnicianServiceChangeController;
 use App\Http\Controllers\Api\TechnicianLocationChangeController;
@@ -625,6 +626,12 @@ Route::prefix('v20')->middleware(['auth:sanctum', 'active.session'])->group(func
     Route::get('admin/technicians', [TechnicianController::class, 'adminIndex'])
         ->middleware('permission:technicians.view');
     Route::get('admin/technicians/{id}/biometrics', [TechnicianController::class, 'adminBiometrics'])
+        ->whereNumber('id')
+        ->middleware('permission:technicians.view');
+
+    // NEW: one call for the admin Technician Details screen
+    // (technician + user + services + payout account + change requests)
+    Route::get('admin/technicians/{id}/overview', [AdminTechnicianProfileController::class, 'overview'])
         ->whereNumber('id')
         ->middleware('permission:technicians.view');
 

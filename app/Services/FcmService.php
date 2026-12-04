@@ -246,7 +246,11 @@ class FcmService
 
         $senderName = trim((string) ($sender->name ?? ''));
         $title      = $senderName !== '' ? $senderName : 'New Message';
-        $body       = trim($this->getNotificationBody($message));
+        $preview    = $this->chatPreview($message);
+        // Encrypted messages keep the original data body, so the app can decrypt it.
+        $body       = !empty($message->is_encrypted)
+            ? trim($this->getNotificationBody($message))
+            : $preview;
 
         $data = [
             'type'            => 'chat_message',
@@ -265,13 +269,36 @@ class FcmService
         // PUSH: routing metadata ($receiver is a User here, tokens were non-empty)
         $data = array_merge($data, PushRouting::meta($receiver, 'chat_message', $data));
 
+        // Visible push (pop-up), like new posts. Badge = unread alerts + unread messages.
+        $badge = $this->unreadCountFor($receiver) + (int) $receiver->getUnreadMessagesCount();
+
         $any = false;
         foreach ($tokens as $token) {
-            if ($this->sendSilentDataToDevice($token, $data)) {
+            if ($this->sendVisible($token, $title, $preview, $data, $badge)) {
                 $any = true;
             }
         }
         return $any;
+    }
+
+    /** Readable text for the pop-up. Never shows encrypted text. */
+    protected function chatPreview($message): string
+    {
+        if (!empty($message->is_encrypted)) {
+            return '🔒 New message';
+        }
+
+        $content = trim((string) ($message->content ?? ''));
+        if ($content !== '') {
+            return \Illuminate\Support\Str::limit($content, 140);
+        }
+
+        return match ($message->message_type ?? 'text') {
+            'image' => '📷 Photo',
+            'video' => '🎬 Video',
+            'file'  => '📎 ' . ($message->file_name ?: 'File'),
+            default => 'New message',
+        };
     }
 
     // ================================================================
