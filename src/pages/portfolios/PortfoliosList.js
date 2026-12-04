@@ -5,7 +5,7 @@ import {
     TableHead, TableRow, TablePagination, TableSortLabel, TextField,
     InputAdornment, IconButton, Chip, Menu, MenuItem, Dialog, DialogTitle,
     DialogContent, DialogActions, CircularProgress, useMediaQuery, useTheme,
-    Card, CardContent, Divider, Avatar, Stack, DialogContentText,
+    Card, CardContent, Divider, Avatar, Stack, DialogContentText, Tabs, Tab,
 } from '@mui/material';
 import {
     Search as SearchIcon, Refresh as RefreshIcon, MoreVert as MoreVertIcon,
@@ -14,8 +14,10 @@ import {
     Image as ImageIcon, CalendarToday as CalendarIcon, Clear as ClearIcon,
     PhotoCamera as PhotoCameraIcon, Collections as CollectionsIcon,
     Add as AddIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon,
+    Publish as PublishIcon, Drafts as DraftIcon,
 } from '@mui/icons-material';
 import { portfolioService } from 'services/portfolio.service';
+import { usePortfolioManagement } from 'hooks/usePortfolio';
 import { usePermissions } from 'hooks/usePermissions';
 import { useLanguage } from 'context/LanguageContext';
 import { showSnackbar } from 'utils/snackbar';
@@ -25,6 +27,8 @@ import appConfig from '../../config';
 
 const colors = appConfig.app.colors;
 const SEA = colors.sea || '#0f766e';
+
+const STATUS_TABS = ['all', 'published', 'draft'];
 
 /** CSS-grid helper (does not depend on the MUI Grid version). */
 const gridSx = (columns, gap = 2) => ({
@@ -111,6 +115,7 @@ const PortfoliosList = () => {
             { id: 'portfolio', label: tr('portfolio.table.col.portfolio', 'Portfolio'), disableSort: true },
             { id: 'technician', label: tr('portfolio.table.col.technician', 'Technician'), disableSort: true },
             { id: 'images', label: tr('portfolio.table.col.images', 'Images'), disableSort: true },
+            { id: 'status', label: tr('portfolio.table.col.status', 'Status'), disableSort: true },
             { id: 'created_at', label: tr('portfolio.table.col.created', 'Created') },
             { id: 'actions', label: tr('portfolio.table.col.actions', 'Actions'), disableSort: true },
         ],
@@ -121,6 +126,10 @@ const PortfoliosList = () => {
     const { can } = usePermissions();
     const canView = can('portfolios.view');
     const canDelete = can('portfolios.delete');
+    const canEdit = can('portfolios.edit');
+
+    // NEW — hook for status updates (route: PATCH /v3/portfolios/:id/status)
+    const { updatePortfolioStatus } = usePortfolioManagement();
 
     const [portfolios, setPortfolios] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -129,6 +138,7 @@ const PortfoliosList = () => {
     const [search, setSearch] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const [technicianFilter, setTechnicianFilter] = useState('all');
+    const [statusFilter, setStatusFilter] = useState('all');
     const [technicians, setTechnicians] = useState([]);
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -165,6 +175,17 @@ const PortfoliosList = () => {
     };
 
     const imagesOf = (p) => (Array.isArray(p?.images) ? p.images : []);
+    const statusOf = (p) => p?.status || 'published';
+
+    const StatusChip = ({ status }) => (
+        <Chip
+            size="small"
+            label={status === 'draft' ? t('portfolio.status.draft') : t('portfolio.status.published')}
+            color={status === 'draft' ? 'warning' : 'success'}
+            variant={status === 'draft' ? 'filled' : 'outlined'}
+            sx={{ fontWeight: 600 }}
+        />
+    );
 
     // ---- data loading ----
     useEffect(() => {
@@ -198,6 +219,7 @@ const PortfoliosList = () => {
         try {
             const params = { page: page + 1, per_page: rowsPerPage };
             if (technicianFilter !== 'all') params.technician_id = technicianFilter;
+            if (statusFilter !== 'all') params.status = statusFilter;
             if (debouncedSearch) params.search = debouncedSearch;
 
             const response = await portfolioService.getPortfolios(params);
@@ -238,11 +260,11 @@ const PortfoliosList = () => {
     useEffect(() => {
         if (canView) loadPortfolios();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page, rowsPerPage, debouncedSearch, technicianFilter, canView]);
+    }, [page, rowsPerPage, debouncedSearch, technicianFilter, statusFilter, canView]);
 
     const refreshAll = () => { loadPortfolios(); };
 
-    // ---- sorting + running number (1, 2, 3 ... instead of database id) ----
+    // ---- sorting + running number ----
     const handleRequestSort = (property) => {
         const isAsc = orderBy === property && order === 'asc';
         setOrder(isAsc ? 'desc' : 'asc');
@@ -296,6 +318,23 @@ const PortfoliosList = () => {
         }
     };
 
+    // FIXED — routed through the hook → adapter → PATCH /v3/portfolios/:id/status
+    const changeStatus = async (portfolio, status) => {
+        try {
+            await updatePortfolioStatus(portfolio.id, status);
+            showSnackbar({
+                type: 'success',
+                message: status === 'published' ? t('portfolio.toast.published') : t('portfolio.toast.unpublished'),
+            });
+            await loadPortfolios();
+        } catch (err) {
+            showSnackbar({
+                type: 'error',
+                message: err.response?.data?.message || t('portfolio.toast.statusFailed'),
+            });
+        }
+    };
+
     const openConfirmDialog = (title, message, actionFn) => {
         setConfirmDialog({ open: true, title, message, action: actionFn });
     };
@@ -323,11 +362,15 @@ const PortfoliosList = () => {
         handleMenuClose();
         if (actionType === 'view') {
             handleViewPortfolio(target);
+        } else if (actionType === 'publish') {
+            changeStatus(target, 'published');
+        } else if (actionType === 'unpublish') {
+            changeStatus(target, 'draft');
         } else if (actionType === 'delete') {
             openConfirmDialog(
                 t('portfolio.delete.title'),
                 t('portfolio.delete.message'),
-                () => handleDeletePortfolio(target.id) // real id is still used for the API call
+                () => handleDeletePortfolio(target.id)
             );
         }
     };
@@ -456,6 +499,22 @@ const PortfoliosList = () => {
                     </Stack>
                 </Box>
 
+                {/* STATUS TABS */}
+                <Tabs
+                    value={statusFilter}
+                    onChange={(e, v) => { setStatusFilter(v); setPage(0); }}
+                    sx={{ px: 2, borderBottom: '1px solid', borderColor: 'divider' }}
+                >
+                    {STATUS_TABS.map((s) => (
+                        <Tab
+                            key={s}
+                            value={s}
+                            sx={{ textTransform: 'none', fontWeight: 600 }}
+                            label={s === 'all' ? t('portfolio.filter.allStatus') : t(`portfolio.status.${s}`)}
+                        />
+                    ))}
+                </Tabs>
+
                 {/* SUMMARY CARDS */}
                 <Box sx={{ px: { xs: 2, sm: 3 }, pt: 2.5, pb: 1 }}>
                     <Box sx={gridSx({ xs: 'repeat(2, 1fr)', sm: 'repeat(2, 1fr)' })}>
@@ -572,7 +631,6 @@ const PortfoliosList = () => {
                                                     </Stack>
                                                 </TableCell>
 
-                                                {/* Only the top image + "+N" badge */}
                                                 <TableCell>
                                                     <Thumb
                                                         src={imgs[0]?.url}
@@ -580,6 +638,10 @@ const PortfoliosList = () => {
                                                         extra={Math.max(0, imgs.length - 1)}
                                                         onClick={() => handleViewPortfolio(portfolio)}
                                                     />
+                                                </TableCell>
+
+                                                <TableCell>
+                                                    <StatusChip status={statusOf(portfolio)} />
                                                 </TableCell>
 
                                                 <TableCell>
@@ -686,10 +748,13 @@ const PortfoliosList = () => {
                                                     </IconButton>
                                                 </Stack>
 
-                                                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                                    {itemLabel(portfolio._no)}
-                                                    {imgs.length > 0 && ` · ${imgs.length} photo${imgs.length !== 1 ? 's' : ''}`}
-                                                </Typography>
+                                                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
+                                                    <Typography variant="body2" color="text.secondary">
+                                                        {itemLabel(portfolio._no)}
+                                                        {imgs.length > 0 && ` · ${imgs.length} photo${imgs.length !== 1 ? 's' : ''}`}
+                                                    </Typography>
+                                                    <StatusChip status={statusOf(portfolio)} />
+                                                </Stack>
 
                                                 <Divider sx={{ mb: 2 }} />
 
@@ -760,12 +825,24 @@ const PortfoliosList = () => {
                 onClose={handleMenuClose}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-                PaperProps={{ elevation: 8, sx: { borderRadius: 2, minWidth: 180, mt: 0.5, bgcolor: 'background.paper' } }}
+                PaperProps={{ elevation: 8, sx: { borderRadius: 2, minWidth: 190, mt: 0.5, bgcolor: 'background.paper' } }}
             >
                 <MenuItem onClick={() => handleAction('view')} sx={{ fontWeight: 500 }}>
                     <ViewIcon sx={{ mr: 1.5, fontSize: 20, color: SEA }} />
                     {t('portfolio.menu.viewPortfolio')}
                 </MenuItem>
+                {canEdit && selectedPortfolioForMenu && statusOf(selectedPortfolioForMenu) === 'draft' && (
+                    <MenuItem onClick={() => handleAction('publish')} sx={{ fontWeight: 500 }}>
+                        <PublishIcon sx={{ mr: 1.5, fontSize: 20, color: 'success.main' }} />
+                        {t('portfolio.menu.publish')}
+                    </MenuItem>
+                )}
+                {canEdit && selectedPortfolioForMenu && statusOf(selectedPortfolioForMenu) === 'published' && (
+                    <MenuItem onClick={() => handleAction('unpublish')} sx={{ fontWeight: 500 }}>
+                        <DraftIcon sx={{ mr: 1.5, fontSize: 20, color: 'warning.main' }} />
+                        {t('portfolio.menu.unpublish')}
+                    </MenuItem>
+                )}
                 {canDelete && (
                     <MenuItem onClick={() => handleAction('delete')} sx={{ color: 'error.main', fontWeight: 500 }}>
                         <DeleteIcon sx={{ mr: 1.5, fontSize: 20 }} />
@@ -774,7 +851,7 @@ const PortfoliosList = () => {
                 )}
             </Menu>
 
-            {/* PORTFOLIO DETAIL DIALOG — shows ALL images */}
+            {/* PORTFOLIO DETAIL DIALOG */}
             <Dialog
                 open={openViewDialog}
                 onClose={handleCloseDialog}
@@ -789,9 +866,12 @@ const PortfoliosList = () => {
                         <DialogTitle sx={{ pb: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}>
                             <Box display="flex" justifyContent="space-between" alignItems="flex-start">
                                 <Box flex={1} minWidth={0}>
-                                    <Typography variant="h6" fontWeight={700} color="text.primary">
-                                        {t('portfolio.dialog.title')} · {itemLabel(selectedPortfolio._no)}
-                                    </Typography>
+                                    <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+                                        <Typography variant="h6" fontWeight={700} color="text.primary">
+                                            {t('portfolio.dialog.title')} · {itemLabel(selectedPortfolio._no)}
+                                        </Typography>
+                                        <StatusChip status={statusOf(selectedPortfolio)} />
+                                    </Stack>
                                     <Stack direction="row" spacing={2} alignItems="center" mt={1} flexWrap="wrap" useFlexGap>
                                         <Stack direction="row" spacing={1} alignItems="center">
                                             <Avatar
@@ -834,12 +914,7 @@ const PortfoliosList = () => {
                                     <Typography variant="subtitle2" fontWeight={600} gutterBottom color="text.primary">
                                         {tr('portfolio.dialog.images', 'Images')} ({dialogImages.length})
                                     </Typography>
-                                    <Box
-                                        sx={gridSx(
-                                            { xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)' },
-                                            1.5
-                                        )}
-                                    >
+                                    <Box sx={gridSx({ xs: 'repeat(2, 1fr)', sm: 'repeat(3, 1fr)' }, 1.5)}>
                                         {dialogImages.map((img, idx) => (
                                             <Box
                                                 key={img.id ?? idx}
@@ -942,7 +1017,7 @@ const PortfoliosList = () => {
                 )}
             </Dialog>
 
-            {/* LIGHTBOX — full size image with prev / next */}
+            {/* LIGHTBOX */}
             <Dialog
                 open={lightboxImage !== null && lightboxImage !== undefined}
                 onClose={() => setLightboxIndex(null)}

@@ -34,6 +34,9 @@ const adapter = {
     create: (data) => portfolioService.createPortfolio(data),
     update: (id, data) => portfolioService.updatePortfolio(id, data),
     delete: (id) => portfolioService.deletePortfolio(id),
+
+    // NEW — exposes PATCH /v3/portfolios/:id/status
+    updateStatus: (id, status) => portfolioService.updatePortfolioStatus(id, status),
 };
 
 export const {

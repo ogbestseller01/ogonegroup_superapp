@@ -16,6 +16,10 @@ export const portfoliosTranslations = {
         'portfolio.common.noDescription': 'No description',
         'portfolio.common.noDescriptionProvided': 'No description provided',
 
+        // ── Status ────────────────────────────────────────────────
+        'portfolio.status.published': 'Published',
+        'portfolio.status.draft': 'Draft',
+
         // ── Access ────────────────────────────────────────────────
         'portfolio.accessDenied': 'You do not have permission to view portfolios.',
 
@@ -26,6 +30,7 @@ export const portfoliosTranslations = {
         // ── Filters ───────────────────────────────────────────────
         'portfolio.filter.technician': 'Technician',
         'portfolio.filter.searchPlaceholder': 'Search portfolios...',
+        'portfolio.filter.allStatus': 'All',
 
         // ── Summary cards ─────────────────────────────────────────
         'portfolio.stats.totalPortfolios': 'Total Portfolios',
@@ -36,14 +41,19 @@ export const portfoliosTranslations = {
         // ── Table ─────────────────────────────────────────────────
         'portfolio.table.col.portfolio': 'Portfolio',
         'portfolio.table.col.technician': 'Technician',
+        'portfolio.table.col.images': 'Images',
+        'portfolio.table.col.status': 'Status',
         'portfolio.table.col.description': 'Description',
         'portfolio.table.col.created': 'Created',
         'portfolio.table.col.actions': 'Actions',
         'portfolio.table.noFound': 'No portfolios found',
         'portfolio.table.itemLabel': 'Portfolio #{id}',
+        'portfolio.table.itemPrefix': 'Portfolio',
 
         // ── Action menu ───────────────────────────────────────────
         'portfolio.menu.viewPortfolio': 'View Portfolio',
+        'portfolio.menu.publish': 'Publish',
+        'portfolio.menu.unpublish': 'Move to Draft',
         'portfolio.menu.delete': 'Delete',
 
         // ── Delete confirm ────────────────────────────────────────
@@ -55,6 +65,8 @@ export const portfoliosTranslations = {
         'portfolio.dialog.description': 'Description',
         'portfolio.dialog.technicianInfo': 'Technician Information',
         'portfolio.dialog.details': 'Details',
+        'portfolio.dialog.images': 'Images',
+        'portfolio.dialog.photos': 'photos',
         'portfolio.dialog.created': 'Created: {date}',
         'portfolio.dialog.portfolioLabel': 'Portfolio #{id}',
 
@@ -62,6 +74,9 @@ export const portfoliosTranslations = {
         'portfolio.toast.loadFailed': 'Failed to load portfolios',
         'portfolio.toast.deleteSuccess': 'Portfolio deleted successfully',
         'portfolio.toast.deleteFailed': 'Failed to delete portfolio',
+        'portfolio.toast.published': 'Portfolio published',
+        'portfolio.toast.unpublished': 'Portfolio moved to drafts',
+        'portfolio.toast.statusFailed': 'Failed to update portfolio status',
     },
 
     sw: {
@@ -79,6 +94,10 @@ export const portfoliosTranslations = {
         'portfolio.common.noDescription': 'Hakuna maelezo',
         'portfolio.common.noDescriptionProvided': 'Hakuna maelezo yaliyotolewa',
 
+        // ── Status ────────────────────────────────────────────────
+        'portfolio.status.published': 'Imechapishwa',
+        'portfolio.status.draft': 'Rasimu',
+
         // ── Access ────────────────────────────────────────────────
         'portfolio.accessDenied': 'Huna ruhusa kuona portfolios.',
 
@@ -89,6 +108,7 @@ export const portfoliosTranslations = {
         // ── Filters ───────────────────────────────────────────────
         'portfolio.filter.technician': 'Fundi',
         'portfolio.filter.searchPlaceholder': 'Tafuta portfolios...',
+        'portfolio.filter.allStatus': 'Zote',
 
         // ── Summary cards ─────────────────────────────────────────
         'portfolio.stats.totalPortfolios': 'Jumla ya Portfolio',
@@ -99,14 +119,19 @@ export const portfoliosTranslations = {
         // ── Table ─────────────────────────────────────────────────
         'portfolio.table.col.portfolio': 'Portfolio',
         'portfolio.table.col.technician': 'Fundi',
+        'portfolio.table.col.images': 'Picha',
+        'portfolio.table.col.status': 'Hali',
         'portfolio.table.col.description': 'Maelezo',
         'portfolio.table.col.created': 'Imeundwa',
         'portfolio.table.col.actions': 'Vitendo',
         'portfolio.table.noFound': 'Hakuna portfolios zilizopatikana',
         'portfolio.table.itemLabel': 'Portfolio #{id}',
+        'portfolio.table.itemPrefix': 'Portfolio',
 
         // ── Action menu ───────────────────────────────────────────
         'portfolio.menu.viewPortfolio': 'Ona Portfolio',
+        'portfolio.menu.publish': 'Chapisha',
+        'portfolio.menu.unpublish': 'Rudisha kwenye Rasimu',
         'portfolio.menu.delete': 'Futa',
 
         // ── Delete confirm ────────────────────────────────────────
@@ -118,6 +143,8 @@ export const portfoliosTranslations = {
         'portfolio.dialog.description': 'Maelezo',
         'portfolio.dialog.technicianInfo': 'Taarifa za Fundi',
         'portfolio.dialog.details': 'Maelezo',
+        'portfolio.dialog.images': 'Picha',
+        'portfolio.dialog.photos': 'picha',
         'portfolio.dialog.created': 'Imeundwa: {date}',
         'portfolio.dialog.portfolioLabel': 'Portfolio #{id}',
 
@@ -125,6 +152,9 @@ export const portfoliosTranslations = {
         'portfolio.toast.loadFailed': 'Imeshindwa kupakia portfolios',
         'portfolio.toast.deleteSuccess': 'Portfolio imefutwa kwa mafanikio',
         'portfolio.toast.deleteFailed': 'Imeshindwa kufuta portfolio',
+        'portfolio.toast.published': 'Portfolio imechapishwa',
+        'portfolio.toast.unpublished': 'Portfolio imerudishwa kwenye rasimu',
+        'portfolio.toast.statusFailed': 'Imeshindwa kubadilisha hali ya portfolio',
     },
 };
 
