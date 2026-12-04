@@ -1,5 +1,5 @@
 // src/pages/technicians/TechniciansList.js
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
     Box, Paper, Typography, Button, Table, TableBody, TableCell, TableContainer,
     TableHead, TableRow, TablePagination, TableSortLabel, TextField,
@@ -20,7 +20,10 @@ import { useLanguage } from 'context/LanguageContext';
 import { tTech } from './technicianslang';
 import appConfig from '../../config';
 
-const colors = appConfig.app.colors;
+// Import the shared utility
+import { getImageUrl } from 'utils/imageUtils';
+
+const colors = appConfig?.app?.colors || {};
 
 /** CSS-grid helper (does not depend on the MUI Grid version). */
 const gridSx = (columns, gap = 2) => ({
@@ -81,9 +84,11 @@ const TechniciansList = () => {
     const navigate = useNavigate();
 
     const { language } = useLanguage();
-    const t = (key, replacements) => tTech(language, key, replacements);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    const headCells = useMemo(() => getHeadCells(t), [language]);
+
+    // Wrap t in useCallback to avoid re-creating it on every render
+    const t = useCallback((key, replacements) => tTech(language, key, replacements), [language]);
+
+    const headCells = useMemo(() => getHeadCells(t), [t]);
 
     const { can } = usePermissions();
     const canViewAll = can('technicians.view');
@@ -104,7 +109,7 @@ const TechniciansList = () => {
     // counts for tab badges — fetched once, refreshed with the list
     const [counts, setCounts] = useState({ pending: 0, approved: 0 });
 
-    const loadCounts = async () => {
+    const loadCounts = useCallback(async () => {
         try {
             const [pRes, aRes] = await Promise.all([
                 technicianService.getPendingTechnicians({ per_page: 1 }),
@@ -114,12 +119,12 @@ const TechniciansList = () => {
                 pending:  pRes?.data?.data?.total  ?? 0,
                 approved: aRes?.data?.data?.total ?? 0,
             });
-        } catch {
-            // non-fatal
+        } catch (err) {
+            console.error("Failed to load counts:", err?.response?.data || err.message);
         }
-    };
+    }, []);
 
-    const loadTechnicians = async () => {
+    const loadTechnicians = useCallback(async () => {
         setLoading(true);
         setError(null);
         try {
@@ -139,19 +144,26 @@ const TechniciansList = () => {
                 last_page:    payload.last_page    ?? 1,
             });
         } catch (err) {
-            setError(err?.message || 'Failed to load technicians.');
+            const message = err?.response?.data?.message || err?.message || 'Failed to load technicians.';
+            setError(message);
             setTechnicians([]);
         } finally {
             setLoading(false);
         }
-    };
+    }, [page, rowsPerPage, search, serviceFilter, tab]);
 
-    useEffect(() => { loadCounts(); }, []);
-    useEffect(() => { loadTechnicians(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ },
-        [tab, page, rowsPerPage, search, serviceFilter]);
+    useEffect(() => {
+        loadCounts();
+    }, [loadCounts]);
+
+    useEffect(() => {
+        loadTechnicians();
+    }, [loadTechnicians]);
 
     // reset paging on filter change
-    useEffect(() => { setPage(0); }, [tab, search, serviceFilter]);
+    useEffect(() => {
+        setPage(0);
+    }, [tab, search, serviceFilter]);
 
     const handleTabChange = (_, v) => setTab(v);
 
@@ -180,13 +192,6 @@ const TechniciansList = () => {
             if (aValue > bValue) return order === 'asc' ? 1 : -1;
             return 0;
         });
-    };
-
-    const getImageUrl = (path) => {
-        if (!path) return null;
-        if (path.startsWith('http://') || path.startsWith('https://')) return path;
-        const baseUrl = process.env.REACT_APP_API_URL || 'http://192.168.100.144:8000';
-        return `${baseUrl}/storage/${path.replace(/^\/+/, '')}`;
     };
 
     const isVerifiedTech = (tc) => tc.verified && tc.verification_status === 'approved';
