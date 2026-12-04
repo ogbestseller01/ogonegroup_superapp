@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\PortfolioController;
 use App\Http\Controllers\Api\RequestController;
 use App\Http\Controllers\Api\JobController;
+use App\Http\Controllers\Api\JobReassignmentController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\PostController;
 use App\Http\Controllers\Api\CommentController;
@@ -211,6 +212,16 @@ Route::prefix('v4')->middleware(['auth:sanctum', 'active.session'])->group(funct
     Route::get('admin/jobs/chart-data', [JobController::class, 'chartData']);
     Route::get('admin/jobs', [JobController::class, 'index']);
     Route::get('admin/jobs/{id}', [JobController::class, 'show'])->whereNumber('id');
+
+    // Job reassignment (permissions are checked inside the controller)
+    Route::get('admin/job-reassignments', [JobReassignmentController::class, 'index']);
+    Route::get('admin/job-reassignments/technicians', [JobReassignmentController::class, 'technicians']);
+    Route::get('admin/job-reassignments/{id}/attachments/{index}', [JobReassignmentController::class, 'download'])
+        ->whereNumber(['id', 'index']);
+    Route::post('admin/jobs/{id}/reassign', [JobReassignmentController::class, 'reassign'])
+        ->whereNumber('id')->middleware('throttle:20,1');
+    Route::get('admin/jobs/{id}/reassignments', [JobReassignmentController::class, 'history'])
+        ->whereNumber('id');
 
     Route::post('jobs/{id}/review', [ReviewController::class, 'store'])
         ->whereNumber('id')->middleware('throttle:10,1');
