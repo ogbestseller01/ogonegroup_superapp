@@ -38,7 +38,6 @@ const SALAT = colors.salat || '#10b981';
 const DARK = colors.dark || '#047857';
 
 // ── Local helpers ───────────────────────────────────────────
-/** Turn `key=value|key=value` into [[k, v], ...] (skips empty parts). */
 const parseFingerprintMetadata = (str) => {
     if (!str || typeof str !== 'string') return [];
     return str
@@ -50,7 +49,6 @@ const parseFingerprintMetadata = (str) => {
         .filter(([k]) => k.length > 0);
 };
 
-/** Extract `verified_at=...` from fingerprint data and format it safely. */
 const extractVerifiedAt = (fingerprintData) => {
     if (!fingerprintData || typeof fingerprintData !== 'string') return null;
     const match = fingerprintData.match(/verified_at=([^|]+)/);
@@ -66,7 +64,6 @@ const extractVerifiedAt = (fingerprintData) => {
     }
 };
 
-/** Safe date formatter — never throws. */
 const safeFormatDate = (input, fallback = '-') => {
     if (!input) return fallback;
     try {
@@ -78,7 +75,6 @@ const safeFormatDate = (input, fallback = '-') => {
     }
 };
 
-/** Copy helper (with silent fallback for old browsers). */
 const copyToClipboard = async (text) => {
     try {
         if (navigator?.clipboard?.writeText) {
@@ -89,7 +85,6 @@ const copyToClipboard = async (text) => {
     return false;
 };
 
-/** Raw base64 (jpeg) or an existing data URI → usable <img src>. */
 const toDataUri = (b64) => {
     if (!b64 || typeof b64 !== 'string') return null;
     return b64.startsWith('data:') ? b64 : `data:image/jpeg;base64,${b64}`;
@@ -149,7 +144,6 @@ const TechnicianDetails = () => {
             Object.entries(replacements || {}).map(([k, v]) => [k, v ?? ''])
         ));
 
-    // Overview payload: { technician, payment_account, location_changes, service_changes, blocked_services }
     const [overview, setOverview] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
@@ -175,7 +169,7 @@ const TechnicianDetails = () => {
     const [approveProgress, setApproveProgress] = useState(0);
     const [approveFeedback, setApproveFeedback] = useState(null);
 
-    // Change-request review dialog: { kind: 'service'|'location', action: 'approve'|'reject'|'unblock', item, reason, processing, error }
+    // Change-request review dialog
     const [review, setReview] = useState(null);
 
     // Biometrics
@@ -201,7 +195,7 @@ const TechnicianDetails = () => {
         } finally {
             setLoading(false);
         }
-    }, [id, language]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [id, language]);
 
     // ── Fetch biometrics ────────────────────────────────────
     const fetchBiometrics = useCallback(async () => {
@@ -220,7 +214,7 @@ const TechnicianDetails = () => {
         } finally {
             setBiometricsLoading(false);
         }
-    }, [id, language]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [id, language]);
 
     useEffect(() => {
         if (!canView) {
@@ -230,7 +224,7 @@ const TechnicianDetails = () => {
         }
         fetchOverview();
         fetchBiometrics();
-    }, [id, canView, language, fetchOverview, fetchBiometrics]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [id, canView, language, fetchOverview, fetchBiometrics]);
 
     const toggleBiometrics = () => setShowBiometrics((v) => !v);
 
@@ -295,7 +289,7 @@ const TechnicianDetails = () => {
         );
     };
 
-    // ── Approve technician ──────────────────────────────────
+    // ── Approve technician (main account only) ──────────────
     const openApproveDialog = () => {
         setApproveDialogOpen(true);
         setApproveProgress(0);
@@ -348,7 +342,7 @@ const TechnicianDetails = () => {
         }
     };
 
-    // ── Review change requests (approve / reject / unblock) ─
+    // ── Review change requests (independent logic) ──────────
     const openReview = (kind, action, item) =>
         setReview({ kind, action, item, reason: '', processing: false, error: null });
 
@@ -444,15 +438,18 @@ const TechnicianDetails = () => {
     if (!technician) return null;
 
     const payment = overview?.payment_account || null;
-    const locationChanges = Array.isArray(overview?.location_changes) ? overview.location_changes : null;
-    const serviceChanges = Array.isArray(overview?.service_changes) ? overview.service_changes : null;
+    const locationChanges = Array.isArray(overview?.location_changes) ? overview.location_changes : [];
+    const serviceChanges = Array.isArray(overview?.service_changes) ? overview.service_changes : [];
     const blockedServices = Array.isArray(overview?.blocked_services) ? overview.blocked_services : [];
 
     const user = technician.user || {};
     const profilePhotoUrl = technician.profile_photo ? getImageUrl(technician.profile_photo) : null;
     const idDocumentUrl = technician.id_document_image ? getImageUrl(technician.id_document_image) : null;
     const hasIdDocument = Boolean(technician.id_document_type || technician.id_document_image);
+
+    // Main account approval status
     const isVerified = technician.verified === true && technician.verification_status === 'approved';
+    const canShowApproveButton = canApprove && !isVerified;
 
     // Defensive arrays
     const services = Array.isArray(technician.services) ? technician.services.filter(Boolean) : [];
@@ -460,8 +457,8 @@ const TechnicianDetails = () => {
     const subscriptions = Array.isArray(user.subscriptions) ? user.subscriptions.filter(Boolean) : [];
 
     const pendingCount =
-        (locationChanges || []).filter((c) => c.status === 'pending').length +
-        (serviceChanges || []).filter((c) => c.status === 'pending').length;
+        serviceChanges.filter((c) => c.status === 'pending').length +
+        locationChanges.filter((c) => c.status === 'pending').length;
 
     // Biometric derivations
     const bio = biometrics || {};
@@ -475,7 +472,6 @@ const TechnicianDetails = () => {
 
     const faceIsImage = isBase64Image(bio.face_data);
 
-    // Next of kin: biometrics endpoint first, overview technician as fallback
     const kin = {
         name:         bio.next_of_kin_name         || technician.next_of_kin_name,
         phone:        bio.next_of_kin_phone        || technician.next_of_kin_phone,
@@ -490,7 +486,7 @@ const TechnicianDetails = () => {
 
     const hasLive = technician.live_latitude != null && technician.live_longitude != null;
 
-    // ── Change request renderers ────────────────────────────
+    // ── Change request renderers (independent) ──────────────
     const reviewedLine = (c) => c.reviewed_at && (
         <Typography variant="caption" color="text.secondary" display="block">
             {t('tech.change.reviewedOn')} {safeFormatDate(c.reviewed_at)}
@@ -670,7 +666,9 @@ const TechnicianDetails = () => {
                         >
                             {t('tech.common.refresh')}
                         </Button>
-                        {canApprove && !isVerified && (
+
+                        {/* MAIN APPROVE BUTTON — only when NOT yet approved */}
+                        {canShowApproveButton && (
                             <Button
                                 variant="contained" startIcon={<ApproveIcon />}
                                 onClick={openApproveDialog}
@@ -889,7 +887,7 @@ const TechnicianDetails = () => {
                                     )}
                                 </SectionCard>
 
-                                {/* ═══ Biometric Verification ═══ */}
+                                {/* Biometric Verification */}
                                 <SectionCard
                                     icon={<FingerprintIcon />}
                                     title={t('tech.section.biometrics')}
@@ -935,7 +933,6 @@ const TechnicianDetails = () => {
 
                                     {showBiometrics && biometrics && hasAnyBiometric && (
                                         <Stack spacing={2}>
-                                            {/* Enrollment summary */}
                                             <Grid container spacing={1.5}>
                                                 <Grid item xs={6}>
                                                     <Box sx={{ p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}>
@@ -965,7 +962,6 @@ const TechnicianDetails = () => {
                                                 </Grid>
                                             </Grid>
 
-                                            {/* ══ FINGERPRINT DATA (metadata) ══ */}
                                             {fingerprintIsMetadata && (
                                                 <Box>
                                                     <Stack direction="row" alignItems="center" justifyContent="space-between" mb={0.5}>
@@ -1022,7 +1018,6 @@ const TechnicianDetails = () => {
                                                 </Box>
                                             )}
 
-                                            {/* Fingerprint as image (legacy) */}
                                             {fingerprintIsImage && (
                                                 <Box>
                                                     <Typography variant="caption" fontWeight={700} color="text.secondary">
@@ -1041,7 +1036,6 @@ const TechnicianDetails = () => {
                                                 </Box>
                                             )}
 
-                                            {/* ══ THUMB PHOTO (new registration flow) ══ */}
                                             {thumbSrc && (
                                                 <Box>
                                                     <Typography variant="caption" fontWeight={700} color="text.secondary">
@@ -1060,7 +1054,6 @@ const TechnicianDetails = () => {
                                                 </Box>
                                             )}
 
-                                            {/* ══ FACE CAPTURE ══ */}
                                             {faceIsImage && (
                                                 <Box>
                                                     <Typography variant="caption" fontWeight={700} color="text.secondary">
@@ -1079,7 +1072,6 @@ const TechnicianDetails = () => {
                                                 </Box>
                                             )}
 
-                                            {/* ══ LIVENESS FRAMES (one per action) ══ */}
                                             {livenessFrames.length > 0 && (
                                                 <Box>
                                                     <Typography variant="caption" fontWeight={700} color="text.secondary">
@@ -1118,7 +1110,6 @@ const TechnicianDetails = () => {
                                         </Stack>
                                     )}
 
-                                    {/* Next of kin (shown even if biometrics are hidden) */}
                                     {hasNextOfKin && (
                                         <Box mt={2}>
                                             <Typography variant="caption" fontWeight={700} color="text.secondary">
@@ -1152,15 +1143,6 @@ const TechnicianDetails = () => {
                                                             <Typography variant="caption" color="text.secondary" display="block">
                                                                 {service.swahili_name}
                                                             </Typography>
-                                                        )}
-                                                        {Array.isArray(service.categories) && service.categories.length > 0 && (
-                                                            <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap mt={0.75}>
-                                                                {service.categories.map((c) => (
-                                                                    <Chip key={c.service_categoryID ?? c.id ?? c.category_name}
-                                                                          size="small" variant="outlined"
-                                                                          label={language === 'sw' && c.swahili_name ? c.swahili_name : c.category_name} />
-                                                                ))}
-                                                            </Stack>
                                                         )}
                                                     </Box>
                                                 </Grid>
@@ -1241,15 +1223,6 @@ const TechnicianDetails = () => {
                                         </Row>
                                         <Row label={t('tech.account.joined')}>{safeFormatDate(user.created_at)}</Row>
                                         <Row label={t('tech.account.lastLogin')}>{safeFormatDate(user.last_login_at)}</Row>
-                                        {user.last_login_device && (
-                                            <Row label={t('tech.account.lastDevice')}>{user.last_login_device}</Row>
-                                        )}
-                                        {user.last_login_ip && (
-                                            <Row label={t('tech.account.lastIp')}>{user.last_login_ip}</Row>
-                                        )}
-                                        {user.locked_until && (
-                                            <Row label={t('tech.account.locked')}>{safeFormatDate(user.locked_until)}</Row>
-                                        )}
                                     </Stack>
                                 </SectionCard>
 
@@ -1293,44 +1266,40 @@ const TechnicianDetails = () => {
                                     )}
                                 </SectionCard>
 
-                                {/* Service change requests */}
-                                {serviceChanges && (
-                                    <SectionCard icon={<ChangeIcon />} title={t('tech.section.serviceChanges')}>
-                                        {blockedServices.length > 0 && (
-                                            <Box mb={1.5}>
-                                                <Typography variant="body2" fontWeight={700} mb={0.5}>
-                                                    {t('tech.change.blockedServices')}
-                                                </Typography>
-                                                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-                                                    {blockedServices.map((s) => (
-                                                        <Chip key={s.id} size="small" color="error" variant="outlined"
-                                                              label={language === 'sw' && s.swahili_name ? s.swahili_name : s.name} />
-                                                    ))}
-                                                </Stack>
-                                            </Box>
-                                        )}
-                                        {serviceChanges.length > 0 ? (
-                                            <Stack spacing={1.5}>{serviceChanges.map(renderServiceRequest)}</Stack>
-                                        ) : (
-                                            <Typography variant="body2" color="text.secondary">
-                                                {t('tech.change.none')}
+                                {/* Service Change Requests — independent */}
+                                <SectionCard icon={<ChangeIcon />} title={t('tech.section.serviceChanges')}>
+                                    {blockedServices.length > 0 && (
+                                        <Box mb={1.5}>
+                                            <Typography variant="body2" fontWeight={700} mb={0.5}>
+                                                {t('tech.change.blockedServices')}
                                             </Typography>
-                                        )}
-                                    </SectionCard>
-                                )}
+                                            <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                                                {blockedServices.map((s) => (
+                                                    <Chip key={s.id} size="small" color="error" variant="outlined"
+                                                          label={language === 'sw' && s.swahili_name ? s.swahili_name : s.name} />
+                                                ))}
+                                            </Stack>
+                                        </Box>
+                                    )}
+                                    {serviceChanges.length > 0 ? (
+                                        <Stack spacing={1.5}>{serviceChanges.map(renderServiceRequest)}</Stack>
+                                    ) : (
+                                        <Typography variant="body2" color="text.secondary">
+                                            {t('tech.change.none')}
+                                        </Typography>
+                                    )}
+                                </SectionCard>
 
-                                {/* Location change requests */}
-                                {locationChanges && (
-                                    <SectionCard icon={<LocationIcon />} title={t('tech.section.locationChanges')}>
-                                        {locationChanges.length > 0 ? (
-                                            <Stack spacing={1.5}>{locationChanges.map(renderLocationRequest)}</Stack>
-                                        ) : (
-                                            <Typography variant="body2" color="text.secondary">
-                                                {t('tech.change.none')}
-                                            </Typography>
-                                        )}
-                                    </SectionCard>
-                                )}
+                                {/* Location Change Requests — independent */}
+                                <SectionCard icon={<LocationIcon />} title={t('tech.section.locationChanges')}>
+                                    {locationChanges.length > 0 ? (
+                                        <Stack spacing={1.5}>{locationChanges.map(renderLocationRequest)}</Stack>
+                                    ) : (
+                                        <Typography variant="body2" color="text.secondary">
+                                            {t('tech.change.none')}
+                                        </Typography>
+                                    )}
+                                </SectionCard>
 
                                 {/* Portfolio */}
                                 {portfolios.length > 0 && (

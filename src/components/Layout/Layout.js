@@ -82,7 +82,7 @@ function Layout() {
                   target="_blank"
                   className={classes.link}
               >
-                Og One-Group
+                OG-ONE GROUP
               </Link>
             </div>
             <div>

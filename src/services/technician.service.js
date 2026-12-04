@@ -14,20 +14,19 @@ export const technicianService = {
     getApprovedTechnicians: (params) => api.get('/v20/admin/technicians/approved', { params }),
 
     // ===== ADMIN — DETAILS =====
-    // technician + user + services + payout account + service/location change requests
     getTechnicianOverview:   (id) => api.get(`/v20/admin/technicians/${id}/overview`),
     getTechnicianBiometrics: (id) => api.get(`/v20/admin/technicians/${id}/biometrics`),
 
-    // ===== ADMIN — APPROVE TECHNICIAN =====
+    // ===== ADMIN — APPROVE TECHNICIAN (main account) =====
     approveTechnician: (id) => api.post(`/v19/admin/technicians/${id}/approve`),
 
-    // ===== ADMIN — SERVICE CHANGE REQUESTS =====
+    // ===== ADMIN — SERVICE CHANGE REQUESTS (independent) =====
     approveServiceChange: (id) =>
         api.post(`/v20/admin/service-changes/${id}/approve`),
     rejectServiceChange: (id, rejection_reason) =>
         api.post(`/v20/admin/service-changes/${id}/reject`, { rejection_reason }),
 
-    // ===== ADMIN — LOCATION CHANGE REQUESTS =====
+    // ===== ADMIN — LOCATION CHANGE REQUESTS (independent) =====
     approveLocationChange: (id) =>
         api.post(`/v20/admin/location-changes/${id}/approve`),
     rejectLocationChange: (id, rejection_reason) =>
