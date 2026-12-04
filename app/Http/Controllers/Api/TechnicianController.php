@@ -347,8 +347,6 @@ class TechnicianController extends BaseApiController
 
     // ═══════════════════════════════════════════════════════
     // STEP 4b — Face: selfie + one frame per action
-    // The server checks freshness, single use and distinct images.
-    // It does NOT analyse the face: admin must review the frames.
     // ═══════════════════════════════════════════════════════
     public function registerStep4(Request $request)
     {
@@ -365,7 +363,6 @@ class TechnicianController extends BaseApiController
             'frames.*'     => $image,
         ]);
 
-        // pull() = one use only, even when a check below fails.
         $challenge = Cache::pull("liveness:{$draft->id}");
 
         if (!$challenge || !hash_equals($challenge['id'], (string) $request->input('challenge_id'))) {
@@ -442,7 +439,6 @@ class TechnicianController extends BaseApiController
 
     // ═══════════════════════════════════════════════════════
     // STEP 6 — Creates User + Technician + services atomically
-    //          then emails every ADMINISTRATOR (EMAIL ONLY)
     // ═══════════════════════════════════════════════════════
     public function registerStep6(Request $request)
     {
@@ -533,11 +529,8 @@ class TechnicianController extends BaseApiController
 
             $technician->services()->sync($draft->service_ids);
 
-            // Optional payout account saved during registration (may be none).
             $hasPaymentAccount = TechnicianPaymentAccount::attachDraftToTechnician($draft->id, $technician->id);
 
-            // Do NOT issue a full session token for a pending Fundi.
-            // The app should show the "waiting for approval" screen instead of treating the user as logged in.
             $draft->tokens()->delete();
             $draft->forceDelete();
 
@@ -574,13 +567,11 @@ class TechnicianController extends BaseApiController
             Log::warning('Post-registration audit failed', ['error' => $e->getMessage()]);
         }
 
-        // Admin notification: EMAIL ONLY (never throws)
         FundiRegistrationNotifier::notifyAdministrators($technician);
 
         return $this->successResponse([
             'user'           => $user->only(['id', 'name', 'email', 'phone', 'status']),
             'technician_id'  => $technician->id,
-            // 'token'       => removed on purpose
             'status'         => 'pending_verification',
             'phone_verified' => true,
             'fcm_registered' => !empty($fcmToken),
@@ -731,8 +722,6 @@ class TechnicianController extends BaseApiController
             'longitude'   => 'nullable|numeric|between:-180,180',
         ]);
 
-        // Location changes only through the approval flow. Old app versions
-        // still send the unchanged location, so only a DIFFERENT one fails.
         if ($this->changesLocation($request, $technician)) {
             return $this->errorResponse(
                 'A location change needs admin approval. Update the app and use "Change location".',
@@ -740,7 +729,6 @@ class TechnicianController extends BaseApiController
             );
         }
 
-        // NOTE: 'bio' must be in Technician::$fillable or it is silently ignored.
         $technician->update($request->only(['bio', 'hourly_rate']));
 
         $this->logAudit('update_technician_profile', 'technician', $technician->id, 'Profile updated');
@@ -836,10 +824,6 @@ class TechnicianController extends BaseApiController
         return $this->successResponse(null, 'Heartbeat recorded.');
     }
 
-    /**
-     * Runs recordHeartbeat() and keeps the approved location, whatever
-     * that method writes. The row lock stops a clash with admin approval.
-     */
     private function recordHeartbeatKeepingLocation(Technician $technician): void
     {
         DB::transaction(function () use ($technician) {
@@ -855,11 +839,9 @@ class TechnicianController extends BaseApiController
             ]);
         }, 3);
 
-        // Drops any unsaved coordinates left on the model.
         $technician->refresh();
     }
 
-    /** Live GPS only. latitude/longitude change through admin approval. */
     private function saveLiveLocation(Technician $technician, float $lat, float $lng): void
     {
         $technician->forceFill([
@@ -945,7 +927,6 @@ class TechnicianController extends BaseApiController
             return $this->notFound('Technician or Customer not found.');
         }
 
-        // Live GPS first; the approved location is the fallback.
         $hasLive = $technician->live_latitude !== null && $technician->live_longitude !== null;
         $techLat = $hasLive ? $technician->live_latitude : $technician->latitude;
         $techLng = $hasLive ? $technician->live_longitude : $technician->longitude;
@@ -1071,7 +1052,6 @@ class TechnicianController extends BaseApiController
             'face_data'        => $technician->face_data,
             'face_captured_at' => $technician->face_captured_at,
 
-            // New evidence: admin compares these with the ID document.
             'fingerprint_hand' => $technician->fingerprint_hand,
             'thumb_image'      => $technician->fingerprint_image,
             'liveness_frames'  => json_decode((string) $technician->face_liveness, true) ?: [],
@@ -1169,10 +1149,6 @@ class TechnicianController extends BaseApiController
         });
     }
 
-    /**
-     * Adds pending_location_changes_count and pending_service_changes_count
-     * to each technician row (needs the two relations on the Technician model).
-     */
     private function withPendingChangeCounts($query): void
     {
         $query->withCount([

@@ -48,7 +48,7 @@ class Technician extends Model
 
         // Biometrics
         'fingerprint_enrolled',
-         'face_enrolled',
+        'face_enrolled',
         'fingerprint_data',
         'face_data',
         'fingerprint_template',
@@ -85,9 +85,9 @@ class Technician extends Model
     {
         return [
             // tolerate plaintext AND encrypted reads; always write encrypted
-            'nida'             => EncryptedOrPlaintext::class,
-            'fingerprint_data' => EncryptedOrPlaintext::class,
-            'face_data'        => EncryptedOrPlaintext::class,
+            'nida'              => EncryptedOrPlaintext::class,
+            'fingerprint_data'  => EncryptedOrPlaintext::class,
+            'face_data'         => EncryptedOrPlaintext::class,
             'fingerprint_image' => EncryptedOrPlaintext::class,
             'face_liveness'     => EncryptedOrPlaintext::class,
 
@@ -137,7 +137,7 @@ class Technician extends Model
         return hash('sha256', trim($plain));
     }
 
-        /**
+    /**
      * Stable hash of the device the fingerprint was captured on.
      * Reads "device=<id>" from fingerprint_data; null if absent.
      */
@@ -184,6 +184,17 @@ class Technician extends Model
     public function jobs(): HasMany
     {
         return $this->hasMany(Job::class, 'technician_id');
+    }
+
+    // ── ADDED: These were missing and causing the 500 error ──
+    public function locationChangeRequests(): HasMany
+    {
+        return $this->hasMany(TechnicianLocationChangeRequest::class);
+    }
+
+    public function serviceChangeRequests(): HasMany
+    {
+        return $this->hasMany(TechnicianServiceChangeRequest::class);
     }
 
     // ── Rating ────────────────────────────────────────────
