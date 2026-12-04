@@ -1,16 +1,62 @@
 // src/pages/jobs/JobReassignments.js
 import React, { useEffect, useState } from 'react';
 import {
-    Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, Table, TableBody,
-    TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+    Box, Button, Chip, CircularProgress, IconButton, MenuItem, Paper, Stack, Table, TableBody,
+    TableCell, TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { Search as SearchIcon } from '@mui/icons-material';
+import {
+    Search as SearchIcon,
+    Visibility as VisibilityIcon,
+    VisibilityOff as VisibilityOffIcon,
+} from '@mui/icons-material';
 import { toast } from 'react-toastify';
 
 import { useLanguage } from 'context/LanguageContext';
 import { usePermissions } from 'hooks/usePermissions';
 import { useJobReassignment } from 'hooks/useJobReassignment';
 import { tReassign } from './reassignlang';
+
+const PREVIEW_WORDS = 10;
+const PREVIEW_CHARS = 80; // also cuts very long text that has few spaces
+
+/** Short description with an eye icon to show more or less (one row at a time). */
+function DescriptionCell({ text }) {
+    const [open, setOpen] = useState(false);
+    const full = (text || '').trim();
+
+    if (!full) return '-';
+
+    const words = full.split(/\s+/);
+    let preview = words.slice(0, PREVIEW_WORDS).join(' ');
+    if (preview.length > PREVIEW_CHARS) preview = preview.slice(0, PREVIEW_CHARS).trimEnd();
+    const isLong = words.length > PREVIEW_WORDS || full.length > PREVIEW_CHARS;
+    const label = open ? 'Show less' : 'Show more';
+
+    return (
+        <Stack direction="row" spacing={0.5} alignItems="flex-start">
+            <Typography
+                variant="body2"
+                sx={{
+                    flexGrow: 1,
+                    fontSize: 12,
+                    lineHeight: 1.5,
+                    wordBreak: 'break-word',
+                    whiteSpace: open ? 'pre-wrap' : 'normal',
+                    ...(open && { maxHeight: 180, overflowY: 'auto', pr: 0.5 }),
+                }}
+            >
+                {!isLong || open ? full : `${preview}…`}
+            </Typography>
+            {isLong && (
+                <Tooltip title={label}>
+                    <IconButton size="small" color="primary" aria-label={label} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+                        {open ? <VisibilityOffIcon fontSize="small" /> : <VisibilityIcon fontSize="small" />}
+                    </IconButton>
+                </Tooltip>
+            )}
+        </Stack>
+    );
+}
 
 export default function JobReassignments() {
     const { language } = useLanguage();
@@ -67,7 +113,9 @@ export default function JobReassignments() {
                                     <TableCell>{r.to?.name || '-'}</TableCell>
                                     <TableCell><b>{r.current_owner?.name || '-'}</b></TableCell>
                                     <TableCell><Chip size="small" label={r.current_status || r.job_status} /></TableCell>
-                                    <TableCell sx={{ maxWidth: 260, whiteSpace: 'pre-wrap' }}>{r.description}</TableCell>
+                                    <TableCell sx={{ minWidth: 280, maxWidth: 320 }}>
+                                        <DescriptionCell text={r.description} />
+                                    </TableCell>
                                     <TableCell>
                                         {r.attachments?.length
                                             ? r.attachments.map((f) => <Chip key={f.index} size="small" variant="outlined" label={f.name} onClick={() => download(r.id, f)} sx={{ m: 0.25 }} />)
