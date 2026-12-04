@@ -21,7 +21,7 @@ import {
     ContentCopy as CopyIcon, Payments as PaymentsIcon,
     SwapHoriz as ChangeIcon, Map as MapIcon, Cancel as RejectIcon,
     LockOpen as UnblockIcon, ManageAccounts as AccountIcon,
-    FiberManualRecord as DotIcon, MyLocation as LiveIcon,
+    MyLocation as LiveIcon,
 } from '@mui/icons-material';
 import { technicianService } from 'services/technician.service';
 import { usePermissions } from 'hooks/usePermissions';
@@ -261,7 +261,10 @@ const TechnicianDetails = () => {
 
     const getStatusChip = (technician) => {
         if (!technician) return null;
-        const isVerified = technician.verified === true && technician.verification_status === 'approved';
+
+        // Robust check – handles true / 1 / "1" / "true"
+        const isVerified = Boolean(technician.verified) &&
+            String(technician.verification_status || '').toLowerCase() === 'approved';
 
         if (isVerified) {
             return (
@@ -277,10 +280,15 @@ const TechnicianDetails = () => {
             );
         }
 
-        const s = STATUS_STYLE[technician.verification_status] || STATUS_STYLE.pending;
+        const statusKey = STATUS_STYLE[technician.verification_status]
+            ? technician.verification_status
+            : 'pending';
+
+        const s = STATUS_STYLE[statusKey] || STATUS_STYLE.pending;
+
         return (
             <Chip
-                label={t(`tech.status.${STATUS_STYLE[technician.verification_status] ? technician.verification_status : 'pending'}`)}
+                label={t(`tech.status.${statusKey}`)}
                 sx={{
                     fontWeight: 700, bgcolor: s.bg, color: s.color,
                     border: '1.5px solid', borderColor: s.border, height: 32,
@@ -447,8 +455,10 @@ const TechnicianDetails = () => {
     const idDocumentUrl = technician.id_document_image ? getImageUrl(technician.id_document_image) : null;
     const hasIdDocument = Boolean(technician.id_document_type || technician.id_document_image);
 
-    // Main account approval status
-    const isVerified = technician.verified === true && technician.verification_status === 'approved';
+    // ── ROBUST verification check (handles true / 1 / "1") ──
+    const isVerified = Boolean(technician.verified) &&
+        String(technician.verification_status || '').toLowerCase() === 'approved';
+
     const canShowApproveButton = canApprove && !isVerified;
 
     // Defensive arrays
@@ -778,15 +788,7 @@ const TechnicianDetails = () => {
                                 size="small"
                                 sx={{ fontWeight: 600, bgcolor: 'action.hover' }}
                             />
-                            <Chip
-                                size="small"
-                                icon={<DotIcon sx={{ fontSize: 12 }} />}
-                                label={technician.is_online ? t('tech.location.online') : t('tech.location.offline')}
-                                sx={{
-                                    fontWeight: 600, bgcolor: 'action.hover',
-                                    '& .MuiChip-icon': { color: technician.is_online ? 'success.main' : 'text.disabled' },
-                                }}
-                            />
+                            {/* Presence / Offline chip REMOVED as requested */}
                         </Stack>
 
                         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} flexWrap="wrap" useFlexGap
@@ -1184,9 +1186,6 @@ const TechnicianDetails = () => {
                                                 )}
                                             </>
                                         )}
-                                        <Row label={t('tech.location.presence')}>
-                                            {technician.is_online ? t('tech.location.online') : t('tech.location.offline')}
-                                        </Row>
                                         {technician.last_activity_at && (
                                             <Typography variant="body2" display="flex" alignItems="center" gap={1}>
                                                 <CalendarIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
