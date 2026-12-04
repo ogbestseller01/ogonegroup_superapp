@@ -183,8 +183,13 @@ class PortfolioController extends BaseApiController
         $user      = $request->user();
 
         $isOwner = $user->technician && $user->technician->id == $portfolio->technician_id;
-        if (!($isOwner || $user->hasAnyRole(['ADMINISTRATOR', 'MANAGER']))) {
-            return $this->forbidden('Unauthorized.');
+        
+        // FIXED: Check Spatie permissions to match React frontend `can('portfolios.edit')`
+        $isAdmin = $user->hasAnyRole(['ADMINISTRATOR', 'MANAGER', 'ADMIN', 'SUPER_ADMIN']) 
+                   || $user->can('portfolios.edit');
+
+        if (!($isOwner || $isAdmin)) {
+            return $this->forbidden('Unauthorized. You do not have permission to change status.');
         }
 
         $status = $request->input('status');
