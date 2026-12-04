@@ -179,6 +179,7 @@ Route::prefix('v2')->middleware(['auth:sanctum', 'active.session'])->group(funct
 Route::prefix('v3')->middleware(['auth:sanctum', 'active.session'])->group(function () {
     Route::post('portfolios', [PortfolioController::class, 'store']);
     Route::put('portfolios/{id}', [PortfolioController::class, 'update']);
+    Route::patch('portfolios/{id}/status', [PortfolioController::class, 'setStatus']);
     Route::delete('portfolios/{id}', [PortfolioController::class, 'destroy']);
     Route::get('portfolios', [PortfolioController::class, 'index']);
     Route::get('portfolios/technician/{technicianId}', [PortfolioController::class, 'getByTechnician']);
