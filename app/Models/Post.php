@@ -2,19 +2,41 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 class Post extends Model
 {
+    public const STATUS_DRAFT     = 'draft';
+    public const STATUS_PUBLISHED = 'published';
+
     protected $fillable = [
         'technician_id',
         'images',
+        'status',
+        'published_at',
     ];
 
     protected $casts = [
-        'images' => 'array',
+        'images'       => 'array',
+        'published_at' => 'datetime',
     ];
+
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_PUBLISHED);
+    }
+
+    public function scopeDrafts(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_DRAFT);
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->status === self::STATUS_PUBLISHED;
+    }
 
     // Full public URLs for all images
     public function getImageUrlsAttribute(): array
@@ -22,7 +44,7 @@ class Post extends Model
         if (empty($this->images) || !is_array($this->images)) {
             return [];
         }
-        return array_map(fn($path) => $path ? url('storage/' . $path) : null, $this->images);
+        return array_map(fn ($path) => $path ? url('storage/' . $path) : null, $this->images);
     }
 
     // Delete physical files when post is deleted
