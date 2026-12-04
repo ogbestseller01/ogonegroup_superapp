@@ -36,6 +36,7 @@ import {
   Notifications as NotificationsIcon,
   Feedback as FeedbackIcon,
   Apps as AppsIcon,
+  SwapHoriz as ReassignIcon,
 } from '@mui/icons-material';
 
 import { identityT, sidebarTranslations } from './sidebarTranslations';
@@ -222,6 +223,15 @@ export function getSidebarStructure(hasPermission, globalT = identityT, lang = '
             label: t('sidebar.jobs'),
             link: '/app/finance/jobs',
             icon: <WorkIcon />,
+            ...THEME_TOKENS,
+          }
+      ),
+      ...addIf(
+          hasPermission('jobs.reassignments.view'),
+          {
+            label: t('sidebar.jobReassignments'),
+            link: '/app/finance/job-reassignments',
+            icon: <ReassignIcon />,
             ...THEME_TOKENS,
           }
       ),

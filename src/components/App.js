@@ -47,6 +47,7 @@ import FinanceTechnicians from 'pages/finance/FinanceTechnicians';
 import FinanceCustomers from 'pages/finance/FinanceCustomers';
 import FinanceRequests from 'pages/finance/FinanceRequests';
 import JobsList from 'pages/jobs/JobsList';
+import JobReassignments from 'pages/jobs/JobReassignments';
 
 // Reports Page (NEW)
 import PrintReport from 'pages/print_report/PrintReport';
@@ -83,6 +84,7 @@ import { CommentProvider } from 'context/CommentContext';
 import { LikeProvider } from 'context/LikeContext';
 import { RequestProvider } from 'context/RequestContext';
 import { JobProvider } from 'context/JobContext';
+import { JobReassignmentProvider } from 'context/JobReassignmentContext';
 import { PrintReportProvider } from 'context/PrintReportContext'; // NEW
 import { ReportProvider } from 'context/ReportContext';
 import {
@@ -203,6 +205,7 @@ function AppContent() {
                     <Route path="customers" element={<FinanceCustomers />} />
                     <Route path="requests" element={<FinanceRequests />} />
                     <Route path="jobs" element={<JobsList />} />
+                    <Route path="job-reassignments" element={<JobReassignments />} />
                     <Route path="*" element={<Navigate to="/app/finance/subscriptions" replace />} />
                 </Route>
 
@@ -240,6 +243,7 @@ const PROVIDERS = [
     LikeProvider,
     RequestProvider,
     JobProvider,
+    JobReassignmentProvider,
     PrintReportProvider, // NEW
     ReportProvider,
     RateCardProvider,

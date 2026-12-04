@@ -23,6 +23,7 @@ import {
     Notes as NotesIcon,
     Print as PrintIcon,
     Search as SearchIcon,
+    SwapHoriz as SwapIcon,
 } from '@mui/icons-material';
 import {
     LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer
@@ -34,6 +35,8 @@ import { useLanguage } from 'context/LanguageContext';
 import { usePermissions } from 'hooks/usePermissions';
 import { jobService } from 'services/job.service';
 import { tJobs } from './jobslang';
+import { tReassign } from './reassignlang';
+import ReassignDialog from './ReassignDialog';
 import { format } from 'date-fns';
 import appConfig from '../../config';
 
@@ -79,6 +82,7 @@ export default function JobsList() {
     const [loadingDetails, setLoadingDetails] = useState(false);
     const [review, setReview] = useState({ rating: 5, comment: '' });
     const [busy, setBusy] = useState(false);
+    const [reassignJob, setReassignJob] = useState(null);
 
     // ── Fetch Chart Data ──
     const loadChartData = async () => {
@@ -273,6 +277,13 @@ export default function JobsList() {
         setTimeout(() => w.print(), 250);
     };
 
+    // ── After a reassignment: refresh table and close details ──
+    const handleReassigned = () => {
+        setReassignJob(null);
+        setSelected(null);
+        load();
+    };
+
     const formatDate = (dateStr) => {
         if (!dateStr) return '-';
         try { return format(new Date(dateStr), 'MMM d, yyyy'); } catch { return '-'; }
@@ -439,6 +450,11 @@ export default function JobsList() {
                                                             {language === 'sw' ? 'Tazama' : 'View'}
                                                         </Button>
                                                     </Tooltip>
+                                                    {job.status === 'on-progress' && can('jobs.reassign') && (
+                                                        <Button size="small" variant="contained" color="warning" startIcon={<SwapIcon />} onClick={() => setReassignJob(job)} sx={{ ml: 1 }}>
+                                                            {tReassign(language, 'reassign')}
+                                                        </Button>
+                                                    )}
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -563,6 +579,12 @@ export default function JobsList() {
                                 {t('printTicket')}
                             </Button>
 
+                            {selected.status === 'on-progress' && can('jobs.reassign') && (
+                                <Button startIcon={<SwapIcon />} onClick={() => setReassignJob(selected)} variant="outlined" color="warning">
+                                    {tReassign(language, 'reassign')}
+                                </Button>
+                            )}
+
                             <Button onClick={() => setSelected(null)} variant="contained" sx={{ backgroundColor: colors.sea, '&:hover': { backgroundColor: colors.dark }, px: 4 }}>
                                 {t('close')}
                             </Button>
@@ -570,6 +592,8 @@ export default function JobsList() {
                     </>
                 )}
             </Dialog>
+
+            <ReassignDialog job={reassignJob} onClose={() => setReassignJob(null)} onSuccess={handleReassigned} />
         </Box>
     );
 }

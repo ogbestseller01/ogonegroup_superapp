@@ -44,6 +44,7 @@ export const sidebarTranslations = {
         'sidebar.customers': 'Customers',
         'sidebar.requests': 'Requests',
         'sidebar.jobs': 'Jobs', // ← ADDED
+        'sidebar.jobReassignments': 'Job Reassignments',
         'sidebar.allSubscriptions': 'All Subscriptions',
         'sidebar.rateCards': 'Rate Cards',
         'sidebar.paymentMethods': 'Payment Methods',
@@ -111,6 +112,7 @@ export const sidebarTranslations = {
         'sidebar.customers': 'Wateja',
         'sidebar.requests': 'Maombi',
         'sidebar.jobs': 'Kazi', // ← ADDED
+        'sidebar.jobReassignments': 'Kazi Zilizohamishwa',
         'sidebar.allSubscriptions': 'Usajili Wote',
         'sidebar.rateCards': 'Kadi za Viwango',
         'sidebar.paymentMethods': 'Njia za Malipo',
