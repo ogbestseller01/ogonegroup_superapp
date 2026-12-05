@@ -116,6 +116,11 @@ class HomeTabState extends State<HomeTab> {
     FocusScope.of(context).unfocus();
   }
 
+  void _scan() {
+    FocusScope.of(context).unfocus();
+    AppLauncher.scan(context);
+  }
+
   List<MiniApp> _filtered(AppLocalizations t) {
     final q = _query.trim().toLowerCase();
     final sorted = availableFirst(MiniAppService.instance.apps);
@@ -123,9 +128,10 @@ class HomeTabState extends State<HomeTab> {
     return sorted
         .where(
           (a) =>
-      t.serviceTitle(a.slug).toLowerCase().contains(q) ||
+      t.appTitle(a.slug, a.name).toLowerCase().contains(q) ||
           a.slug.toLowerCase().contains(q) ||
-          a.name.toLowerCase().contains(q),
+          a.name.toLowerCase().contains(q) ||
+          a.subtitle.toLowerCase().contains(q),
     )
         .toList();
   }
@@ -163,7 +169,7 @@ class HomeTabState extends State<HomeTab> {
                 hasText: _query.isNotEmpty,
                 onChanged: (v) => setState(() => _query = v),
                 onClear: _clearSearch,
-                onScan: () => AppLauncher.scan(context),
+                onScan: _scan,
               ),
             ),
           ),

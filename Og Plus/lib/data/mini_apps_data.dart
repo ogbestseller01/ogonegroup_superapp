@@ -1,4 +1,3 @@
-
 import '../models/mini_app.dart';
 
 const List<MiniApp> miniApps = [
@@ -12,6 +11,18 @@ const List<MiniApp> miniApps = [
     color: '#1E6BFF',
     isComingSoon: false,
     imageAsset: 'assets/images/apps/nearbyfundi.png',
+  ),
+
+  // Needed so the FundiApp QR code (slug "fundiapp") is accepted.
+  // No imageAsset yet; add one once the PNG is in pubspec.
+  MiniApp(
+    id: 14,
+    slug: 'fundiapp',
+    name: 'Fundi App',
+    subtitle: 'For fundis & technicians',
+    icon: 'build',
+    color: '#1E6BFF',
+    isComingSoon: false,
   ),
 
   // ── Demo tile ──────────────────────────────────
@@ -104,5 +115,15 @@ const List<MiniApp> miniApps = [
     color: '#0277BD',
     isComingSoon: true,
     imageAsset: 'assets/images/apps/laundry.png',
+  ),
+
+  MiniApp(
+    id: 15,
+    slug: 'nimepoteza',
+    name: 'Nimepoteza App',
+    subtitle: 'Report & find lost items',
+    icon: 'touch_app',
+    color: '#D84315',
+    isComingSoon: true,
   ),
 ];

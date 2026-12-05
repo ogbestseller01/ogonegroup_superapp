@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../config/app_theme.dart';
+import '../config/app_theme.dart'; // was ../../config/app_theme.dart
 import '../screens/dashboard/core/dash_theme.dart';
 
 /// Search field with the QR scan button inside it.
@@ -60,7 +60,7 @@ class DashSearchBox extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle:
-              TextStyle(color: dashMuted(isDark), fontWeight: FontWeight.w500),
+          TextStyle(color: dashMuted(isDark), fontWeight: FontWeight.w500),
           prefixIcon: Icon(Icons.search_rounded, color: textColor, size: 21),
           suffixIcon: Row(
             mainAxisSize: MainAxisSize.min,

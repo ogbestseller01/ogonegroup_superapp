@@ -9,8 +9,8 @@ extension AppL10n on BuildContext {
   AppLocalizations get t => AppLocalizations.of(this)!;
 }
 
-/// `t.serviceTitle(slug)`
 extension ServiceTitles on AppLocalizations {
+  /// Translated title for known slugs, "Coming soon" otherwise.
   String serviceTitle(String slug) {
     switch (slug) {
       case 'nearbyfundi':
@@ -32,8 +32,28 @@ extension ServiceTitles on AppLocalizations {
       case 'dalali':
         return dalaliOnline;
       case 'coming_soon':
+        return comingSoon;
       default:
         return comingSoon;
+    }
+  }
+
+  /// Title for display and search. Slugs without a translation
+  /// (demo, fundiapp, ...) use the app's own name instead of "Coming soon".
+  String appTitle(String slug, String fallbackName) {
+    switch (slug) {
+      case 'nearbyfundi':
+      case 'msosi':
+      case 'laundry':
+      case 'osha':
+      case 'hama':
+      case 'nimepoteza':
+      case 'safaripoa':
+      case 'duma':
+      case 'dalali':
+        return serviceTitle(slug);
+      default:
+        return fallbackName;
     }
   }
 }
