@@ -17,7 +17,6 @@ import {
     Publish as PublishIcon, Drafts as DraftIcon,
 } from '@mui/icons-material';
 import { portfolioService } from 'services/portfolio.service';
-import { usePortfolioManagement } from 'hooks/usePortfolio';
 import { usePermissions } from 'hooks/usePermissions';
 import { useLanguage } from 'context/LanguageContext';
 import { showSnackbar } from 'utils/snackbar';
@@ -29,6 +28,16 @@ const colors = appConfig.app.colors;
 const SEA = colors.sea || '#0f766e';
 
 const STATUS_TABS = ['all', 'published', 'draft'];
+
+// ───────────── DEBUG ─────────────
+// Set to false when you are done debugging.
+const DEBUG_STATUS = true;
+const dbg = (step, ...args) => {
+    if (DEBUG_STATUS) console.log(`[PORTFOLIO-STATUS][${step}]`, ...args);
+};
+const dbgError = (step, ...args) => {
+    if (DEBUG_STATUS) console.error(`[PORTFOLIO-STATUS][${step}]`, ...args);
+};
 
 /** CSS-grid helper (does not depend on the MUI Grid version). */
 const gridSx = (columns, gap = 2) => ({
@@ -128,9 +137,6 @@ const PortfoliosList = () => {
     const canDelete = can('portfolios.delete');
     const canEdit = can('portfolios.edit');
 
-    // NEW — hook for status updates (route: PATCH /v3/portfolios/:id/status)
-    const { updatePortfolioStatus } = usePortfolioManagement();
-
     const [portfolios, setPortfolios] = useState([]);
     const [loading, setLoading] = useState(false);
     const [pagination, setPagination] = useState({ total: 0, per_page: 10, current_page: 1, last_page: 1 });
@@ -154,6 +160,11 @@ const PortfoliosList = () => {
     const [confirmDialog, setConfirmDialog] = useState({
         open: false, title: '', message: '', action: null,
     });
+
+    // DEBUG: log permissions once so you can see if canEdit is false
+    useEffect(() => {
+        dbg('0-permissions', { canView, canEdit, canDelete });
+    }, [canView, canEdit, canDelete]);
 
     // ---- helpers ----
     const getTechnicianName = (tech) =>
@@ -318,19 +329,81 @@ const PortfoliosList = () => {
         }
     };
 
-    // FIXED — routed through the hook → adapter → PATCH /v3/portfolios/:id/status
+    // Calls the service directly: PATCH /v3/portfolios/:id/status
+    // Every step is logged with the prefix [PORTFOLIO-STATUS] so you can
+    // filter the browser console and see exactly where it stops.
     const changeStatus = async (portfolio, status) => {
+        dbg('2-changeStatus called', { id: portfolio?.id, from: portfolio?.status, to: status });
+
+        // Guard: service function must exist
+        if (typeof portfolioService.updatePortfolioStatus !== 'function') {
+            dbgError('2a-SERVICE MISSING', 'portfolioService.updatePortfolioStatus is not a function. Check src/services/portfolio.service.js');
+            showSnackbar({ type: 'error', message: 'updatePortfolioStatus is missing in portfolio.service.js' });
+            return;
+        }
+
         try {
-            await updatePortfolioStatus(portfolio.id, status);
+            dbg('3-sending request', `PATCH /v3/portfolios/${portfolio.id}/status`, { status });
+
+            const response = await portfolioService.updatePortfolioStatus(portfolio.id, status);
+
+            dbg('4-response received', {
+                httpStatus: response?.status,
+                body: response?.data,
+            });
+
+            // Backend returns { status: 'success', message, data } on success
+            if (response?.data?.status && response.data.status !== 'success') {
+                dbgError('4a-BODY NOT SUCCESS', response.data);
+                showSnackbar({
+                    type: 'error',
+                    message: response.data.message || t('portfolio.toast.statusFailed'),
+                });
+                return;
+            }
+
             showSnackbar({
                 type: 'success',
                 message: status === 'published' ? t('portfolio.toast.published') : t('portfolio.toast.unpublished'),
             });
+
+            dbg('5-reloading list');
             await loadPortfolios();
+            dbg('6-done');
         } catch (err) {
+            // This block tells you WHY it failed
+            dbgError('E-FAILED', {
+                kind: err.response
+                    ? 'SERVER RESPONDED WITH ERROR'
+                    : err.request
+                        ? 'NO RESPONSE (network / CORS / server down)'
+                        : 'CODE ERROR BEFORE REQUEST',
+                message: err.message,
+                httpStatus: err.response?.status,
+                responseBody: err.response?.data,
+                requestUrl: err.config?.url,
+                baseURL: err.config?.baseURL,
+                method: err.config?.method,
+                sentData: err.config?.data,
+            });
+            console.error('[PORTFOLIO-STATUS] full error object:', err);
+
+            const httpStatus = err.response?.status;
+            const hints = {
+                401: 'Not logged in or session expired (401).',
+                403: 'No permission (403). User needs a role or the portfolios.edit permission.',
+                404: 'Route or portfolio not found (404).',
+                422: err.response?.data?.message || 'Validation failed (422).',
+                500: 'Server error (500). Check storage/logs/laravel.log.',
+            };
+
             showSnackbar({
                 type: 'error',
-                message: err.response?.data?.message || t('portfolio.toast.statusFailed'),
+                message:
+                    err.response?.data?.message ||
+                    hints[httpStatus] ||
+                    err.message ||
+                    t('portfolio.toast.statusFailed'),
             });
         }
     };
@@ -358,7 +431,11 @@ const PortfoliosList = () => {
 
     const handleAction = (actionType) => {
         const target = selectedPortfolioForMenu;
-        if (!target) return;
+        dbg('1-menu click', { actionType, targetId: target?.id, targetStatus: target?.status });
+        if (!target) {
+            dbgError('1a-NO TARGET', 'selectedPortfolioForMenu is null');
+            return;
+        }
         handleMenuClose();
         if (actionType === 'view') {
             handleViewPortfolio(target);
