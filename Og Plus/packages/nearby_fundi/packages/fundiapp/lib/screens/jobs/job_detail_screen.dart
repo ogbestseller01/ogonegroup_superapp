@@ -95,6 +95,7 @@ class _JobDetailDialogState extends State<JobDetailDialog> {
     final l10n = AppLocalizations.of(context)!;
     final primaryText = isDark ? Colors.white : AppTheme.primary;
     final color = workStatusColor(_job.status);
+    final labelColor = primaryText.withValues(alpha: 0.6);
 
     return Dialog(
       backgroundColor: isDark
@@ -145,41 +146,100 @@ class _JobDetailDialogState extends State<JobDetailDialog> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(16),
                   children: [
-                    // ── Header ──────────────────────────────
+                    // ── Header (Job ID & Service) ──────────────────────────────
                     WorkCard(
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              color: color.withOpacity(0.13),
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Icon(
-                              workStatusIcon(_job.status),
-                              color: color,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _job.jobNumber,
-                                  style: TextStyle(
-                                    inherit: true,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: primaryText,
-                                  ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: color.withOpacity(0.13),
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
-                                const SizedBox(height: 6),
-                                JobStatusBadge(status: _job.status),
-                              ],
-                            ),
+                                child: Icon(
+                                  workStatusIcon(_job.status),
+                                  color: color,
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Job Number
+                                    RichText(
+                                      text: TextSpan(
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontFamily: 'Roboto',
+                                          color: primaryText,
+                                        ),
+                                        children: [
+                                          TextSpan(
+                                            text: '${l10n.jobNumberLabel}: ',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: labelColor,
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: _job.jobNumber,
+                                            style: const TextStyle(fontWeight: FontWeight.w800),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    // Service
+                                    RichText(
+                                      text: TextSpan(
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontFamily: 'Roboto',
+                                          color: primaryText,
+                                        ),
+                                        children: [
+                                          TextSpan(
+                                            text: '${l10n.serviceLabel}: ',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              color: labelColor,
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: _job.serviceName ?? '—',
+                                            style: const TextStyle(fontWeight: FontWeight.w700),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Divider(color: labelColor.withOpacity(0.2), height: 1),
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                l10n.jobStatus,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: labelColor,
+                                ),
+                              ),
+                              JobStatusBadge(status: _job.status),
+                            ],
                           ),
                         ],
                       ),
@@ -191,50 +251,35 @@ class _JobDetailDialogState extends State<JobDetailDialog> {
                       child: Column(
                         children: [
                           WorkInfoRow(
-                            icon: Icons.tag_rounded,
-                            label: l10n.jobNumber,
-                            value: _job.jobNumber,
-                          ),
-                          WorkInfoRow(
                             icon: Icons.person_outline_rounded,
-                            label: l10n.customer,
+                            label: l10n.customerLabel,
                             value: _job.customerName ?? '—',
-                          ),
-                          WorkInfoRow(
-                            icon: Icons.build_outlined,
-                            label: l10n.service,
-                            value: _job.serviceName ?? '—',
                           ),
                           if (_job.categoryName != null)
                             WorkInfoRow(
                               icon: Icons.category_outlined,
-                              label: l10n.category,
+                              label: l10n.categoryLabel,
                               value: _job.categoryName!,
                             ),
                           if (_job.description != null)
                             WorkInfoRow(
                               icon: Icons.description_outlined,
-                              label: l10n.requestDescription,
+                              label: l10n.descriptionLabel,
                               value: _job.description!,
                             ),
                           WorkInfoRow(
-                            icon: Icons.flag_outlined,
-                            label: l10n.jobStatus,
-                            value: jobStatusText(_job.status, l10n) ?? _job.status,
-                          ),
-                          WorkInfoRow(
                             icon: Icons.access_time_rounded,
-                            label: l10n.created,
+                            label: l10n.createdOn,
                             value: formatEAT(_job.createdAt),
                           ),
                           WorkInfoRow(
                             icon: Icons.play_circle_outline_rounded,
-                            label: l10n.started,
+                            label: l10n.startedOn,
                             value: formatEAT(_job.startedAt),
                           ),
                           WorkInfoRow(
                             icon: Icons.check_circle_outline_rounded,
-                            label: l10n.completedLabel,
+                            label: l10n.completedOnLabel,
                             value: formatEAT(_job.completedAt),
                           ),
                           if (_job.notes != null)

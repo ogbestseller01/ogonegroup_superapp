@@ -9,7 +9,7 @@ class AppLocalizationsSw extends AppLocalizations {
   AppLocalizationsSw([String locale = 'sw']) : super(locale);
 
   @override
-  String get appTitle => ' FUNDI APP';
+  String get appTitle => 'FUNDI APP';
 
   @override
   String get fundiAppTitle => 'FUNDI APP';
@@ -69,7 +69,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get confirm => 'Thibitisha';
 
   @override
-  String get retry => 'Jaribu Tena';
+  String get retry => 'Jaribu tena';
 
   @override
   String get password => 'Nenosiri';
@@ -269,7 +269,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get payPasswordHint => 'Nenosiri';
 
   @override
-  String get locTitle => 'Weka eneo lako';
+  String get locTitle => 'Badili eneo';
 
   @override
   String get locCurrent => 'Eneo la sasa';
@@ -357,9 +357,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get didntReceiveCode => 'Hukupokea msimbo?';
 
   @override
-  String sending(Object percent) {
-    return 'Inatuma… $percent%';
-  }
+  String get sending => 'Inatuma...';
 
   @override
   String get wait => 'Subiri...';
@@ -516,7 +514,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get svcTitle => 'Huduma zangu';
+  String get svcTitle => 'Chagua huduma zako';
 
   @override
   String get svcSubtitle => 'Utatoa huduma gani kama fundi?';
@@ -528,6 +526,110 @@ class AppLocalizationsSw extends AppLocalizations {
   String svcContinueCount(int count) {
     return 'Endelea · $count';
   }
+
+  @override
+  String get svcSearchHint => 'Tafuta huduma au aina';
+
+  @override
+  String get svcOtherCategory => 'Huduma nyingine';
+
+  @override
+  String get svcNoResults => 'Hakuna huduma iliyopatikana';
+
+  @override
+  String get svcCurrent => 'Ipo kwenye wasifu wako';
+
+  @override
+  String get svcToAdd => 'Za kuongeza';
+
+  @override
+  String get svcToRemove => 'Za kuondoa';
+
+  @override
+  String get svcBlocked => 'Ilikataliwa: huwezi kuongeza huduma hii';
+
+  @override
+  String get svcSelectOne => 'Chagua angalau huduma moja';
+
+  @override
+  String svcSelectedCount(Object count) {
+    return 'Huduma zilizochaguliwa: $count';
+  }
+
+  @override
+  String get svcReviewChanges => 'Kagua mabadiliko';
+
+  @override
+  String get svcConfirmTitle => 'Thibitisha mabadiliko ya huduma';
+
+  @override
+  String get svcConfirmBody => 'Msimamizi lazima aidhinishe mabadiliko haya kabla wasifu wako kubadilika.';
+
+  @override
+  String get svcReasonLabel => 'Sababu ya mabadiliko';
+
+  @override
+  String get svcReasonHint => 'Eleza kwa nini unabadilisha huduma zako';
+
+  @override
+  String get svcReasonMin => 'Andika angalau herufi 10';
+
+  @override
+  String get svcCancel => 'Ghairi';
+
+  @override
+  String get svcSubmit => 'Tuma kwa idhini';
+
+  @override
+  String get svcSubmitted => 'Ombi lako limetumwa kwa idhini';
+
+  @override
+  String get svcSubmitFailed => 'Imeshindikana kutuma ombi lako. Tafadhali jaribu tena.';
+
+  @override
+  String get svcLoadFailed => 'Imeshindikana kupakia huduma. Tafadhali jaribu tena.';
+
+  @override
+  String get svcRetry => 'Jaribu tena';
+
+  @override
+  String get svcPendingTitle => 'Inasubiri idhini';
+
+  @override
+  String get svcPendingBody => 'Huduma zako za sasa hazijabadilika. Unaweza kutuma ombi jingine baada ya hili kupitiwa.';
+
+  @override
+  String get svcYourReason => 'Sababu yako';
+
+  @override
+  String get svcRejectedTitle => 'Ombi lako la mwisho lilikataliwa';
+
+  @override
+  String get svcRejectionReason => 'Sababu';
+
+  @override
+  String get svcSubmitting => 'Inawasilisha mabadiliko...';
+
+  @override
+  String get svcBack => 'Rudi';
+
+  @override
+  String get svcClearSearch => 'Futa utafutaji';
+
+  @override
+  String get svcDiscardTitle => 'Ghairi mabadiliko?';
+
+  @override
+  String get svcDiscardBody => 'Uchaguzi wako haujatumwa na utapotea.';
+
+  @override
+  String get svcDiscard => 'Ghairi';
+
+  @override
+  String get svcKeepEditing => 'Endelea kuhariri';
+
+  @override
+  String get locTitleStep => 'Weka eneo lako';
 
   @override
   String get locSubtitle => 'Tunatumia hili kukuunganisha na wateja walio karibu. Chaguo-msingi ni ulipo sasa.';
@@ -929,6 +1031,33 @@ class AppLocalizationsSw extends AppLocalizations {
   String get portfolioDeleteFailed => 'Imeshindwa kufuta chapisho';
 
   @override
+  String get serviceLabel => 'Huduma';
+
+  @override
+  String get customerLabel => 'Mteja';
+
+  @override
+  String get descriptionLabel => 'Maelezo';
+
+  @override
+  String get jobNumberLabel => 'Namba ya Kazi';
+
+  @override
+  String get categoryLabel => 'Kategoria';
+
+  @override
+  String get ticketLabel => 'Tiketi';
+
+  @override
+  String get createdOn => 'Iliundwa';
+
+  @override
+  String get startedOn => 'Ilianza';
+
+  @override
+  String get completedOnLabel => 'Ilikamilika';
+
+  @override
   String get requests => 'Maombi';
 
   @override
@@ -1215,6 +1344,11 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get yesterday => 'Jana';
+
+  @override
+  String sendingPercent(Object percent) {
+    return 'Inatuma… $percent%';
+  }
 
   @override
   String get photoEmoji => '📷 Picha';
@@ -1616,107 +1750,6 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get homeNotificationFallback => 'Arifa';
-
-  @override
-  String get svcSearchHint => 'Tafuta huduma au aina';
-
-  @override
-  String get svcOtherCategory => 'Huduma nyingine';
-
-  @override
-  String get svcNoResults => 'Hakuna huduma iliyopatikana';
-
-  @override
-  String get svcCurrent => 'Ipo kwenye wasifu wako';
-
-  @override
-  String get svcToAdd => 'Za kuongeza';
-
-  @override
-  String get svcToRemove => 'Za kuondoa';
-
-  @override
-  String get svcBlocked => 'Ilikataliwa: huwezi kuongeza huduma hii';
-
-  @override
-  String get svcSelectOne => 'Chagua angalau huduma moja';
-
-  @override
-  String svcSelectedCount(Object count) {
-    return 'Huduma zilizochaguliwa: $count';
-  }
-
-  @override
-  String get svcReviewChanges => 'Kagua mabadiliko';
-
-  @override
-  String get svcConfirmTitle => 'Thibitisha mabadiliko ya huduma';
-
-  @override
-  String get svcConfirmBody => 'Msimamizi lazima aidhinishe mabadiliko haya kabla wasifu wako kubadilika.';
-
-  @override
-  String get svcReasonLabel => 'Sababu ya mabadiliko';
-
-  @override
-  String get svcReasonHint => 'Eleza kwa nini unabadilisha huduma zako';
-
-  @override
-  String get svcReasonMin => 'Andika angalau herufi 10';
-
-  @override
-  String get svcCancel => 'Ghairi';
-
-  @override
-  String get svcSubmit => 'Tuma kwa idhini';
-
-  @override
-  String get svcSubmitted => 'Ombi lako limetumwa kwa idhini';
-
-  @override
-  String get svcSubmitFailed => 'Imeshindikana kutuma ombi lako. Tafadhali jaribu tena.';
-
-  @override
-  String get svcLoadFailed => 'Imeshindikana kupakia huduma. Tafadhali jaribu tena.';
-
-  @override
-  String get svcRetry => 'Jaribu tena';
-
-  @override
-  String get svcPendingTitle => 'Inasubiri idhini';
-
-  @override
-  String get svcPendingBody => 'Huduma zako za sasa hazijabadilika. Unaweza kutuma ombi jingine baada ya hili kupitiwa.';
-
-  @override
-  String get svcYourReason => 'Sababu yako';
-
-  @override
-  String get svcRejectedTitle => 'Ombi lako la mwisho lilikataliwa';
-
-  @override
-  String get svcRejectionReason => 'Sababu';
-
-  @override
-  String get svcSubmitting => 'Inawasilisha mabadiliko...';
-
-  @override
-  String get svcBack => 'Rudi';
-
-  @override
-  String get svcClearSearch => 'Futa utafutaji';
-
-  @override
-  String get svcDiscardTitle => 'Ghairi mabadiliko?';
-
-  @override
-  String get svcDiscardBody => 'Uchaguzi wako haujatumwa na utapotea.';
-
-  @override
-  String get svcDiscard => 'Ghairi';
-
-  @override
-  String get svcKeepEditing => 'Endelea kuhariri';
 
   @override
   String get viewJobDetails => 'Tazama maelezo ya kazi';
@@ -2154,12 +2187,12 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String startedOn(Object date) {
+  String startedOnDate(Object date) {
     return 'Ilianza: $date';
   }
 
   @override
-  String createdOn(Object date) {
+  String createdOnDate(Object date) {
     return 'Iliundwa: $date';
   }
 

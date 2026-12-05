@@ -17,47 +17,36 @@
   "soon": "Soon",
   "becomeFundi": "Become a Fundi",
 
-    "notifBlockedByOs": "Notifications are blocked in your phone settings. Allow them for this app, then try again.",
-    "languageEnglish": "English",
-    "languageSwahili": "Kiswahili",
+  "notifBlockedByOs": "Notifications are blocked in your phone settings. Allow them for this app, then try again.",
+  "languageEnglish": "English 🇬🇧",
+  "languageSwahili": "Kiswahili 🇹🇿",
 
   "profileSelectedService": "Selected",
   "profileClearSelection": "Remove selected service",
   "profileTapToSelectService": "Tap a service to select it for your request.",
   "profileNoFixedPrice": "No fixed price",
   "profileServiceNotListed": "This fundi does not list {service}. Choose another service or go back.",
-  "@profileServiceNotListed": {
-    "placeholders": {
-      "service": {
-        "type": "String"
-      }
-    }
-  },
+  "@profileServiceNotListed": { "placeholders": { "service": { "type": "String" } } },
   "profileRequestService": "Request {service}",
-  "@profileRequestService": {
-    "placeholders": {
-      "service": {
-        "type": "String"
-      }
-    }
-  },
+  "@profileRequestService": { "placeholders": { "service": { "type": "String" } } },
+
+  "payJobTitle": "Pay for Job",
+  "payJobSubtitle": "Choose how you want to continue.",
+  "payNewJob": "Pay for a new job",
+  "payNewJobDesc": "Make a new payment for this job.",
+  "assignFundiPaidJob": "Adjust fundi for the paid job",
+  "assignFundiPaidJobDesc": "Choose a fundi for a job you have already paid for.",
+  "payBeforeComplete": "Pay for this job before you confirm completion.",
+  "confirmCompletionAfterPay": "Confirm completion is available after payment.",
 
   "requestSignInMessage": "Sign in to send a request.",
   "requestNoJobLocation": "No job location set",
   "requestJobLocation": "Job location: {place}",
-  "@requestJobLocation": {
-    "placeholders": {
-      "place": { "type": "String" }
-    }
-  },
+  "@requestJobLocation": { "placeholders": { "place": { "type": "String" } } },
   "requestMyCurrentLocation": "My current location",
   "requestUseMine": "Use mine",
   "requestFundiNotified": "{name} was notified by SMS and email.",
-  "@requestFundiNotified": {
-    "placeholders": {
-      "name": { "type": "String" }
-    }
-  },
+  "@requestFundiNotified": { "placeholders": { "name": { "type": "String" } } },
 
   "loginRequiredTitle": "Login required",
   "loginChooseContinue": "Choose how you want to continue",
@@ -78,13 +67,15 @@
   "secureChatGotIt": "Got it",
   "secureChatSafety": "Your payment safety matters",
   "secureChatDepositInfo": "Your deposit is protected through the platform.",
+  "secureChatMarkComplete": "After the job is finished, mark it as complete in the app.",
+  "secureChatOtpToFundi": "The system sends an OTP to the fundi for confirmation.",
+  "secureChatFundiConfirm": "The fundi confirms the job is complete using the OTP.",
+  "secureChatAutoPay": "Once confirmed, the system automatically pays the fundi.",
 
   "otpDigitRequired": "Enter 6-digit OTP",
   "passwordMinLength": "Password must be at least 8 characters",
   "repeatPassword": "Repeat your password",
   "passwordsDoNotMatch": "Passwords do not match",
-  "languageEnglish": "English 🇬🇧",
-  "languageSwahili": "Kiswahili 🇹🇿",
   "themeLight": "Light ☀️",
   "themeDark": "Dark 🌙",
   "themeSystem": "System ⚙️",
@@ -159,51 +150,27 @@
   "blogEmptySubtitle": "Check back later for updates from our technicians.",
   "retry": "Retry",
   "blogNoResults": "No posts match \"{query}\"",
-  "@blogNoResults": {
-    "placeholders": {
-      "query": { "type": "String" }
-    }
-  },
+  "@blogNoResults": { "placeholders": { "query": { "type": "String" } } },
   "loadMorePosts": "Load more posts",
   "imageNotAvailable": "Image not available",
   "viewProfile": "View Profile",
   "timeJustNow": "Just now",
   "timeMinutesAgo": "{count}m ago",
-  "@timeMinutesAgo": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
+  "@timeMinutesAgo": { "placeholders": { "count": { "type": "int" } } },
   "timeHoursAgo": "{count}h ago",
-  "@timeHoursAgo": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
+  "@timeHoursAgo": { "placeholders": { "count": { "type": "int" } } },
   "timeDaysAgo": "{count}d ago",
-  "@timeDaysAgo": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
+  "@timeDaysAgo": { "placeholders": { "count": { "type": "int" } } },
 
   "cancel": "Cancel",
   "sendSmsCode": "Send SMS Code",
-  "confirmCompletionBody": "Would you like to send the 6-digit verification code via SMS to complete this job?",
+  "confirmCompletionBody": "Confirm that the fundi has finished this job. For your security, you'll then enter a short verification code to finish.",
   "comingSoon": "Coming Soon",
   "yourReview": "Your review",
   "howWasTheJob": "How was the job? Rate {name} and leave a remark.",
-  "@howWasTheJob": {
-    "placeholders": {
-      "name": { "type": "String" }
-    }
-  },
+  "@howWasTheJob": { "placeholders": { "name": { "type": "String" } } },
   "rateJobTitle": "Rate {name}",
-  "@rateJobTitle": {
-    "placeholders": {
-      "name": { "type": "String" }
-    }
-  },
+  "@rateJobTitle": { "placeholders": { "name": { "type": "String" } } },
   "tapStarToRate": "Tap a star to rate",
   "ratingPoor": "Poor",
   "ratingFair": "Fair",
@@ -252,9 +219,7 @@
   "oopsSomethingWentWrong": "Oops! Something went wrong",
   "pleaseTryAgain": "Please try again",
   "noResultsFor": "No Fundis for {service}",
-  "@noResultsFor": {
-    "placeholders": { "service": { "type": "String" } }
-  },
+  "@noResultsFor": { "placeholders": { "service": { "type": "String" } } },
   "noResultsForServiceCategory": "No Fundis for {service} ({category})",
   "@noResultsForServiceCategory": {
     "placeholders": {
@@ -489,9 +454,7 @@
   "typingEllipsis": "typing…",
   "pinnedMessage": "Pinned message",
   "pinnedCount": "Pinned {count} of {total}",
-  "@pinnedCount": {
-    "placeholders": { "count": { "type": "int" }, "total": { "type": "int" } }
-  },
+  "@pinnedCount": { "placeholders": { "count": { "type": "int" }, "total": { "type": "int" } } },
   "msgDeleted": "This message was deleted",
   "tapToRetry": "Tap to retry",
   "notSent": "Not sent",
@@ -636,9 +599,7 @@
   "pleaseEnterLocation": "Please enter a location",
   "searchServiceHint": "Search for services (e.g. plumbing, electrician...)",
   "noFundisForService": "No fundis for {service}",
-  "@noFundisForService": {
-    "placeholders": { "service": { "type": "String" } }
-  },
+  "@noFundisForService": { "placeholders": { "service": { "type": "String" } } },
   "refreshed": "Refreshed successfully",
   "refreshFailed": "Failed to refresh data",
   "pullToRefresh": "Pull to refresh",
@@ -780,21 +741,24 @@
   "descriptionLabel": "Description",
   "ticketLabel": "Ticket",
   "payForJob": "Pay for Job",
-  "confirmCompletion": "Confirm Completion",
-  "sendingSmsCode": "Sending SMS Code…",
-  "jobCompletedSuccess": "Job completed successfully!",
+
+  "jobCompleteConfirmTitle": "Confirm job completion",
+  "jobCompleteConfirmBody": "Confirm that the fundi has finished this job. For your security, you'll then enter a short verification code to finish.",
+  "jobCompleteConfirmAction": "Yes, it's done",
+  "jobCompleteNotYet": "Not yet",
+  "confirmCompletion": "Confirm job completion",
+  "confirmCompletionTitle": "Verify job completion",
+  "sendingSmsCode": "Sending code…",
+  "jobCompletedSuccess": "Job completed and the fundi has been paid automatically. Thank you!",
   "jobNotFound": "Job not found",
-  "couldNotSendSms": "Could not send verification code via SMS.",
-  "enterSixDigitCode": "Enter the 6-digit code received via SMS.",
-  "invalidCodeTryAgain": "Invalid code. Check SMS and try again.",
-  "couldNotResendSms": "Could not resend SMS code.",
-  "enterSmsCodeHint": "Enter the 6-digit code sent by SMS to your phone to confirm completion.",
-  "verifyAndComplete": "Verify & Complete",
+  "couldNotSendSms": "We couldn't send the code. Please try again.",
+  "enterSixDigitCode": "Enter the 6-digit code",
+  "invalidCodeTryAgain": "Invalid code. Please try again.",
+  "couldNotResendSms": "We couldn't resend the code. Please try again.",
+  "enterSmsCodeHint": "Enter the 6-digit code sent to your phone by SMS.",
+  "verifyAndComplete": "Verify & complete",
   "resendIn": "Resend in {seconds}s",
-  "@resendIn": {
-    "placeholders": { "seconds": { "type": "int" } }
-  },
-  "confirmCompletionTitle": "Confirm Completion",
+  "@resendIn": { "placeholders": { "seconds": { "type": "int" } } },
   "completionCodeHint": "------",
 
   "filterByFundiOrService": "Filter by fundi or service...",
@@ -815,9 +779,7 @@
   "couldNotCancelRequest": "Could not cancel request.",
   "markAsJob": "Mark as job",
   "markAsJobConfirm": "Start this job with {name}? A ticket will be created.",
-  "@markAsJobConfirm": {
-    "placeholders": { "name": { "type": "String" } }
-  },
+  "@markAsJobConfirm": { "placeholders": { "name": { "type": "String" } } },
   "couldNotCreateJob": "Could not create the job.",
   "timeAgoJustNow": "Just now",
   "timeAgoMinutes": "{count}m ago",
@@ -836,7 +798,6 @@
   "fieldStatus": "Status",
   "closeAction": "Close",
 
-  "appTitle": "NearbyFundi",
   "gateTitle": "Login required",
   "gateSubtitle": "Choose how you want to continue",
   "gateCustomerTitle": "Login as Customer",
@@ -847,11 +808,6 @@
   "chatRetry": "Retry",
   "chatSignInAgain": "Please sign in again.",
   "chatOpenFailed": "Could not open the chat. Please try again.",
-
-  "secureChatMarkComplete": "After the job is finished, mark it as complete in the app.",
-  "secureChatOtpToFundi": "The system sends an OTP to the fundi for confirmation.",
-  "secureChatFundiConfirm": "The fundi confirms the job is complete using the OTP.",
-  "secureChatAutoPay": "Once confirmed, the system automatically pays the fundi.",
 
   "signInToReadBlog": "Sign in or create an account to read our blog and tips.",
   "signInToRequests": "Sign in or create an account to send and track your service requests.",
@@ -870,6 +826,30 @@
   "requestAcceptedLabel": "Request Accepted",
   "requestRejectedLabel": "Request Rejected",
   "notificationLabel": "Notification",
+
+     "serviceLabel": "Service",
+     "jobNumberLabel": "JobNumber",
+     "fundiNameLabel": "Fundi",
+     "placeLabel": "Place",
+     "statusLabel": "Status",
+       "descriptionLabel": "Description",
+
+       "fundiNameLabel": "Fundi",
+       "placeLabel": "Place",
+       "statusLabel": "Status",
+       "categoryLabel": "Category",
+       "timeLabel": "Time",
+
+  "completeJobTitle": "Confirm Job Completion",
+  "completeJobBody": "You are now marking this job as complete. Continue only if the fundi has finished the work.",
+  "completeJobSmsNote": "We will send a 6-digit code by SMS. Enter it to finish.",
+  "completeJobAction": "Yes, Complete Job",
+  "otpAskFundiForCode": "Ask {name} for the 6-digit code and enter it here to close job {jobNumber}.",
+  "@otpAskFundiForCode": { "placeholders": { "name": { "type": "String" }, "jobNumber": { "type": "String" } } },
+  "otpLater": "Later",
+  "otpConfirm": "Confirm",
+
+    "completeJobAutoPayNote": "After marking the job as complete, the fundi will be paid automatically by the app.",
 
   "unreadNotifications": "unread notifications"
 }

@@ -546,12 +546,30 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        r.serviceName,
-                        style: TextStyle(
+                      // ── SERVICE with Label ──
+                      RichText(
+                        text: TextSpan(
+                          style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: colors.onSurface),
+                            fontFamily: 'Roboto', // Ensure this matches your app font
+                            color: colors.onSurface,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '${l10n.serviceLabel}: ',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: colors.onSurface.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            TextSpan(
+                              text: r.serviceName,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       if (category != null && category.isNotEmpty)
                         Text(
@@ -586,20 +604,36 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
             const SizedBox(height: 14),
 
+            // ── FUNDI with Label ──
             Row(
               children: [
                 Icon(Icons.person_outline_rounded,
                     size: 16, color: colors.onSurfaceVariant),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    r.technicianName,
-                    style: TextStyle(
+                  child: RichText(
+                    text: TextSpan(
+                      style: TextStyle(
                         fontSize: 13.5,
+                        fontFamily: 'Roboto', // Ensure this matches your app font
                         color: colors.onSurface,
-                        fontWeight: FontWeight.w500),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '${l10n.fundiNameLabel}: ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        TextSpan(
+                          text: r.technicianName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -607,18 +641,32 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
             if (area != null && area.isNotEmpty) ...[
               const SizedBox(height: 6),
+              // ── PLACE with Label ──
               Row(
                 children: [
                   Icon(Icons.location_on_outlined,
                       size: 15, color: colors.onSurfaceVariant),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      area,
-                      style: TextStyle(
-                          fontSize: 13, color: colors.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: RichText(
+                      text: TextSpan(
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontFamily: 'Roboto', // Ensure this matches your app font
+                          color: colors.onSurfaceVariant,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '${l10n.placeLabel}: ',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          TextSpan(
+                            text: area,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -626,6 +674,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             ],
 
             const SizedBox(height: 12),
+
+            // ── DESCRIPTION with Label ──
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -633,14 +683,28 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 color: colors.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Text(
-                r.description,
-                style: TextStyle(
-                    fontSize: 13.5,
-                    color: colors.onSurfaceVariant,
-                    height: 1.4),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${l10n.descriptionLabel}:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    r.description,
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        color: colors.onSurfaceVariant,
+                        height: 1.4),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
 
@@ -650,10 +714,26 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                 Icon(Icons.access_time_rounded,
                     size: 14, color: colors.onSurfaceVariant),
                 const SizedBox(width: 5),
-                Text(
-                  _formatAgo(r.createdAt, l10n),
-                  style:
-                  TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
+                // ── TIME with Label ──
+                RichText(
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontFamily: 'Roboto', // Ensure this matches your app font
+                      color: colors.onSurfaceVariant,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: '${l10n.timeLabel}: ',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      TextSpan(
+                        text: _formatAgo(r.createdAt, l10n),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

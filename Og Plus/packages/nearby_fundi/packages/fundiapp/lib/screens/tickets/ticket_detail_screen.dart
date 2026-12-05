@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../models/job.dart';
-import '../../utils/ticket_pdf_generator.dart'; // <-- Added import
+import '../../utils/ticket_pdf_generator.dart';
 import '../../widgets/work_status_widgets.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -119,7 +119,7 @@ class TicketDetailScreen extends StatelessWidget {
               children: [
                 WorkInfoRow(
                   icon: Icons.tag_rounded,
-                  label: l10n.ticketNumber,
+                  label: l10n.ticketLabel,
                   value: ticket.ticketNumber,
                 ),
                 WorkInfoRow(
@@ -130,12 +130,12 @@ class TicketDetailScreen extends StatelessWidget {
                 if (ticket.description != null)
                   WorkInfoRow(
                     icon: Icons.description_outlined,
-                    label: l10n.description,
+                    label: l10n.descriptionLabel,
                     value: ticket.description!,
                   ),
                 WorkInfoRow(
                   icon: Icons.work_outline_rounded,
-                  label: l10n.jobs,
+                  label: l10n.jobNumberLabel,
                   value: ticket.jobNumber ?? '—',
                 ),
                 if (ticket.jobStatus != null)
@@ -146,12 +146,12 @@ class TicketDetailScreen extends StatelessWidget {
                   ),
                 WorkInfoRow(
                   icon: Icons.person_outline_rounded,
-                  label: l10n.customer,
+                  label: l10n.customerLabel,
                   value: ticket.customerName ?? '—',
                 ),
                 WorkInfoRow(
                   icon: Icons.build_outlined,
-                  label: l10n.service,
+                  label: l10n.serviceLabel,
                   value: ticket.serviceName ?? '—',
                 ),
                 WorkInfoRow(
@@ -163,13 +163,13 @@ class TicketDetailScreen extends StatelessWidget {
                 if (ticket.createdAt != null)
                   WorkInfoRow(
                     icon: Icons.access_time_rounded,
-                    label: l10n.created,
+                    label: l10n.createdOn,
                     value: formatEAT(ticket.createdAt),
                   ),
                 if (ticket.completedAt != null)
                   WorkInfoRow(
                     icon: Icons.check_circle_outline_rounded,
-                    label: l10n.completedLabel,
+                    label: l10n.completedOnLabel,
                     value: formatEAT(ticket.completedAt),
                   ),
               ],

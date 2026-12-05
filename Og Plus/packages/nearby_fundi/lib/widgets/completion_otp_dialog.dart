@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../config/app_theme.dart';
+import '../l10n/app_localizations.dart';
 import '../models/job.dart';
 import '../providers/job_provider.dart';
 
@@ -17,6 +18,8 @@ Future<bool> showCompletionOtpDialog(BuildContext context, Job job) async {
   final ok = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
+    // Stay under the navigator that has AppLocalizations.
+    useRootNavigator: false,
     builder: (_) => _CompletionOtpDialog(job: job),
   );
   return ok == true;
@@ -63,9 +66,10 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
   }
 
   Future<void> _verify() async {
+    final l10n = AppLocalizations.of(context)!;
     final code = _controller.text.trim();
     if (code.length != 6) {
-      setState(() => _error = 'Enter the 6-digit code.');
+      setState(() => _error = l10n.enterSixDigitCode);
       return;
     }
 
@@ -83,12 +87,13 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
     } else {
       setState(() {
         _submitting = false;
-        _error = provider.error ?? 'Could not verify the code.';
+        _error = provider.error ?? l10n.invalidCodeTryAgain;
       });
     }
   }
 
   Future<void> _resend() async {
+    final l10n = AppLocalizations.of(context)!;
     final provider = context.read<JobProvider>();
     final ok = await provider.requestCompletion(widget.job.id);
     if (!mounted) return;
@@ -97,15 +102,17 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
       setState(() => _error = null);
       _startCooldown();
     } else {
-      setState(() => _error = provider.error ?? 'Could not send a new code.');
+      setState(() => _error = provider.error ?? l10n.couldNotResendSms);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -113,14 +120,15 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
             const Icon(Icons.verified_user_rounded,
                 size: 40, color: AppTheme.primary),
             const SizedBox(height: 12),
-            const Text(
-              'Confirm completion',
+            Text(
+              l10n.completeJobTitle,
+              textAlign: TextAlign.center,
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
-              'Ask ${widget.job.technicianName} for the 6-digit code and enter '
-              'it here to close job ${widget.job.jobNumber}.',
+              l10n.otpAskFundiForCode(
+                  widget.job.technicianName, widget.job.jobNumber),
               textAlign: TextAlign.center,
               style: TextStyle(
                   fontSize: 13.5, height: 1.4, color: Colors.grey.shade700),
@@ -148,7 +156,7 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
             TextButton(
               onPressed: (_cooldown > 0 || _submitting) ? null : _resend,
               child: Text(
-                _cooldown > 0 ? 'Resend code in ${_cooldown}s' : 'Send a new code',
+                _cooldown > 0 ? l10n.resendIn(_cooldown) : l10n.resendCode,
               ),
             ),
             const SizedBox(height: 4),
@@ -157,13 +165,13 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed:
-                        _submitting ? null : () => Navigator.of(context).pop(false),
+                    _submitting ? null : () => Navigator.of(context).pop(false),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text('Later'),
+                    child: Text(l10n.otpLater),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -180,12 +188,12 @@ class _CompletionOtpDialogState extends State<_CompletionOtpDialog> {
                     ),
                     child: _submitting
                         ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text('Confirm'),
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                        : Text(l10n.otpConfirm),
                   ),
                 ),
               ],

@@ -269,7 +269,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payPasswordHint => 'Password';
 
   @override
-  String get locTitle => 'Set your location';
+  String get locTitle => 'Change location';
 
   @override
   String get locCurrent => 'Current location';
@@ -357,9 +357,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get didntReceiveCode => 'Didn\'t receive the code?';
 
   @override
-  String sending(Object percent) {
-    return 'Sending… $percent%';
-  }
+  String get sending => 'Sending...';
 
   @override
   String get wait => 'Wait...';
@@ -516,7 +514,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get svcTitle => 'My services';
+  String get svcTitle => 'Choose your services';
 
   @override
   String get svcSubtitle => 'Which services will you offer as a fundi?';
@@ -528,6 +526,110 @@ class AppLocalizationsEn extends AppLocalizations {
   String svcContinueCount(int count) {
     return 'Continue · $count';
   }
+
+  @override
+  String get svcSearchHint => 'Search services or categories';
+
+  @override
+  String get svcOtherCategory => 'Other services';
+
+  @override
+  String get svcNoResults => 'No services found';
+
+  @override
+  String get svcCurrent => 'On your profile';
+
+  @override
+  String get svcToAdd => 'To add';
+
+  @override
+  String get svcToRemove => 'To remove';
+
+  @override
+  String get svcBlocked => 'Rejected: you cannot add this service';
+
+  @override
+  String get svcSelectOne => 'Select at least one service';
+
+  @override
+  String svcSelectedCount(Object count) {
+    return 'Selected services: $count';
+  }
+
+  @override
+  String get svcReviewChanges => 'Review changes';
+
+  @override
+  String get svcConfirmTitle => 'Confirm service change';
+
+  @override
+  String get svcConfirmBody => 'An admin must approve these changes before your profile is updated.';
+
+  @override
+  String get svcReasonLabel => 'Reason for change';
+
+  @override
+  String get svcReasonHint => 'Explain why you are changing your services';
+
+  @override
+  String get svcReasonMin => 'Enter at least 10 characters';
+
+  @override
+  String get svcCancel => 'Cancel';
+
+  @override
+  String get svcSubmit => 'Submit for approval';
+
+  @override
+  String get svcSubmitted => 'Your request was submitted for approval';
+
+  @override
+  String get svcSubmitFailed => 'Could not submit your request. Please try again.';
+
+  @override
+  String get svcLoadFailed => 'Could not load services. Please try again.';
+
+  @override
+  String get svcRetry => 'Try again';
+
+  @override
+  String get svcPendingTitle => 'Waiting for approval';
+
+  @override
+  String get svcPendingBody => 'Your current services stay unchanged. You can send another change after this one is reviewed.';
+
+  @override
+  String get svcYourReason => 'Your reason';
+
+  @override
+  String get svcRejectedTitle => 'Your last request was rejected';
+
+  @override
+  String get svcRejectionReason => 'Reason';
+
+  @override
+  String get svcSubmitting => 'Submitting changes...';
+
+  @override
+  String get svcBack => 'Back';
+
+  @override
+  String get svcClearSearch => 'Clear search';
+
+  @override
+  String get svcDiscardTitle => 'Discard changes?';
+
+  @override
+  String get svcDiscardBody => 'Your selection has not been submitted and will be lost.';
+
+  @override
+  String get svcDiscard => 'Discard';
+
+  @override
+  String get svcKeepEditing => 'Keep editing';
+
+  @override
+  String get locTitleStep => 'Set your location';
 
   @override
   String get locSubtitle => 'We use this to match you with nearby customers. Defaults to where you are now.';
@@ -929,6 +1031,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get portfolioDeleteFailed => 'Failed to delete post';
 
   @override
+  String get serviceLabel => 'Service';
+
+  @override
+  String get customerLabel => 'Customer';
+
+  @override
+  String get descriptionLabel => 'Description';
+
+  @override
+  String get jobNumberLabel => 'Job ID';
+
+  @override
+  String get categoryLabel => 'Category';
+
+  @override
+  String get ticketLabel => 'Ticket';
+
+  @override
+  String get createdOn => 'Created';
+
+  @override
+  String get startedOn => 'Started';
+
+  @override
+  String get completedOnLabel => 'Completed';
+
+  @override
   String get requests => 'Requests';
 
   @override
@@ -1215,6 +1344,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get yesterday => 'Yesterday';
+
+  @override
+  String sendingPercent(Object percent) {
+    return 'Sending… $percent%';
+  }
 
   @override
   String get photoEmoji => '📷 Photo';
@@ -1616,107 +1750,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeNotificationFallback => 'Notification';
-
-  @override
-  String get svcSearchHint => 'Search services or categories';
-
-  @override
-  String get svcOtherCategory => 'Other services';
-
-  @override
-  String get svcNoResults => 'No services found';
-
-  @override
-  String get svcCurrent => 'On your profile';
-
-  @override
-  String get svcToAdd => 'To add';
-
-  @override
-  String get svcToRemove => 'To remove';
-
-  @override
-  String get svcBlocked => 'Rejected: you cannot add this service';
-
-  @override
-  String get svcSelectOne => 'Select at least one service';
-
-  @override
-  String svcSelectedCount(Object count) {
-    return 'Selected services: $count';
-  }
-
-  @override
-  String get svcReviewChanges => 'Review changes';
-
-  @override
-  String get svcConfirmTitle => 'Confirm service change';
-
-  @override
-  String get svcConfirmBody => 'An admin must approve these changes before your profile is updated.';
-
-  @override
-  String get svcReasonLabel => 'Reason for change';
-
-  @override
-  String get svcReasonHint => 'Explain why you are changing your services';
-
-  @override
-  String get svcReasonMin => 'Enter at least 10 characters';
-
-  @override
-  String get svcCancel => 'Cancel';
-
-  @override
-  String get svcSubmit => 'Submit for approval';
-
-  @override
-  String get svcSubmitted => 'Your request was submitted for approval';
-
-  @override
-  String get svcSubmitFailed => 'Could not submit your request. Please try again.';
-
-  @override
-  String get svcLoadFailed => 'Could not load services. Please try again.';
-
-  @override
-  String get svcRetry => 'Try again';
-
-  @override
-  String get svcPendingTitle => 'Waiting for approval';
-
-  @override
-  String get svcPendingBody => 'Your current services stay unchanged. You can send another change after this one is reviewed.';
-
-  @override
-  String get svcYourReason => 'Your reason';
-
-  @override
-  String get svcRejectedTitle => 'Your last request was rejected';
-
-  @override
-  String get svcRejectionReason => 'Reason';
-
-  @override
-  String get svcSubmitting => 'Submitting changes...';
-
-  @override
-  String get svcBack => 'Back';
-
-  @override
-  String get svcClearSearch => 'Clear search';
-
-  @override
-  String get svcDiscardTitle => 'Discard changes?';
-
-  @override
-  String get svcDiscardBody => 'Your selection has not been submitted and will be lost.';
-
-  @override
-  String get svcDiscard => 'Discard';
-
-  @override
-  String get svcKeepEditing => 'Keep editing';
 
   @override
   String get viewJobDetails => 'View job details';
@@ -2154,12 +2187,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String startedOn(Object date) {
+  String startedOnDate(Object date) {
     return 'Started: $date';
   }
 
   @override
-  String createdOn(Object date) {
+  String createdOnDate(Object date) {
     return 'Created: $date';
   }
 

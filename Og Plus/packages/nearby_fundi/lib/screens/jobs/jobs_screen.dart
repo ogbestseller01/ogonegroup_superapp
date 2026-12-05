@@ -7,14 +7,11 @@ import '../../config/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/job.dart';
 import '../../providers/job_provider.dart';
+import '../../widgets/pay_job_dialog.dart';
+import 'confirm_completion_modal.dart';
+import 'confirm_completion_prompt_modal.dart';
+import 'job_card.dart';
 import 'job_review_sheet.dart';
-
-String _formatDate(DateTime? d) {
-  if (d == null) return '—';
-  final l = d.toLocal();
-  return '${l.day.toString().padLeft(2, '0')}/'
-      '${l.month.toString().padLeft(2, '0')}/${l.year}';
-}
 
 class JobsScreen extends StatefulWidget {
   const JobsScreen({super.key});
@@ -25,6 +22,7 @@ class JobsScreen extends StatefulWidget {
 
 class _JobsScreenState extends State<JobsScreen> {
   bool _initialLoadDone = false;
+  int? _sendingJobId; // job whose SMS code is being sent
 
   // ── Filter state ──────────────────────────────────────────
   final TextEditingController _searchController = TextEditingController();
@@ -50,18 +48,12 @@ class _JobsScreenState extends State<JobsScreen> {
     super.dispose();
   }
 
-  // ============================================================
-  // FIXED BACK HANDLER
-  // ============================================================
   void _handleBack() {
     final navigator = Navigator.of(context);
 
     if (navigator.canPop()) {
-      // Normal case: Chat → Jobs, Home → Jobs (with stack), etc.
       navigator.pop();
     } else {
-      // Jobs is the only route on the stack (common with bottom-nav /
-      // drawer or mini-app entry). Go cleanly to Home.
       navigator.pushNamedAndRemoveUntil(
         AppRoutes.home,
             (route) => false,
@@ -86,6 +78,56 @@ class _JobsScreenState extends State<JobsScreen> {
     final submitted = await showJobReviewSheet(context, job);
     if (submitted == true && mounted) {
       await context.read<JobProvider>().refreshJob(job.id);
+    }
+  }
+
+  void _snack(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        backgroundColor: error ? AppTheme.error : AppTheme.success,
+      ));
+  }
+
+  // Same flow as JobDetailScreen: prompt → send SMS → enter code → review.
+  Future<void> _markComplete(Job job) async {
+    if (_sendingJobId != null) return;
+    final l10n = AppLocalizations.of(context)!;
+
+    final shouldSend = await ConfirmCompletionPromptModal.show(context);
+    if (shouldSend != true || !mounted || _sendingJobId != null) return;
+
+    final provider = context.read<JobProvider>();
+    setState(() => _sendingJobId = job.id);
+
+    final sent = await provider.requestCompletion(job.id);
+    if (!mounted) return;
+    setState(() => _sendingJobId = null);
+
+    if (!sent) {
+      _snack(provider.error ?? l10n.couldNotSendSms, error: true);
+      return;
+    }
+
+    final done = await ConfirmCompletionModal.show(context, job.id);
+    if (done != true || !mounted) return;
+
+    // ─────────────────────────────────────────────────────────
+    // AUTOMATIC PAYMENT LOGIC
+    // ─────────────────────────────────────────────────────────
+    // Once the OTP is verified, the job is marked as completed.
+    // We then show the message that payment was released automatically.
+    _snack(l10n.jobCompletedSuccess);
+
+    // Optional: If you have a provider method to trigger the automatic payout,
+    // call it here before refreshing.
+    // await provider.releasePayment(job.id);
+
+    // Refresh the job to get its updated state (Completed + Paid)
+    final updated = provider.getJobById(job.id);
+    if (updated != null && updated.canReview) {
+      await _rate(updated);
     }
   }
 
@@ -118,7 +160,6 @@ class _JobsScreenState extends State<JobsScreen> {
     final hPad = MediaQuery.of(context).size.width > 600 ? 28.0 : 16.0;
 
     return PopScope(
-      // Let the system back button also go through our logic
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) {
@@ -295,13 +336,13 @@ class _JobsScreenState extends State<JobsScreen> {
         if (active.isNotEmpty) ...[
           _sectionTitle(l10n.activeJobs, active.length, theme),
           const SizedBox(height: 10),
-          ...active.map((j) => _jobCard(j, l10n, theme)),
+          ...active.map((j) => _jobCard(j)),
         ],
         if (done.isNotEmpty) ...[
           if (active.isNotEmpty) const SizedBox(height: 8),
           _sectionTitle(l10n.completedJobs, done.length, theme),
           const SizedBox(height: 10),
-          ...done.map((j) => _jobCard(j, l10n, theme)),
+          ...done.map((j) => _jobCard(j)),
         ],
       ],
     );
@@ -467,359 +508,16 @@ class _JobsScreenState extends State<JobsScreen> {
     );
   }
 
-  Widget _jobCard(Job job, AppLocalizations l10n, ThemeData theme) {
-    final subColor = theme.colorScheme.onSurface.withValues(alpha: 0.65);
-    final softColor = theme.colorScheme.onSurface.withValues(alpha: 0.5);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => _openJob(job),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        job.serviceName,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _StatusPill(label: job.statusLabel, color: job.statusColor),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                Row(
-                  children: [
-                    Icon(Icons.handyman_rounded, size: 16, color: softColor),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        job.technicianName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: subColor,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (job.technicianArea != null &&
-                    job.technicianArea!.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 15,
-                        color: softColor,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          job.technicianArea!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13, color: subColor),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-
-                if (job.description.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      job.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: subColor,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-
-                if (job.startedAt != null || job.isCompleted) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      if (job.startedAt != null)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.play_circle_outline_rounded,
-                              size: 14,
-                              color: softColor,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${l10n.startedOn} ${_formatDate(job.startedAt)}',
-                              style: TextStyle(fontSize: 12.5, color: subColor),
-                            ),
-                          ],
-                        ),
-                      if (job.isCompleted)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.check_circle_outline_rounded,
-                              size: 14,
-                              color: AppTheme.success,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${l10n.completedOnLabel} ${_formatDate(job.completedAt)}',
-                              style: TextStyle(fontSize: 12.5, color: subColor),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
-                ],
-
-                if (job.isCompleted) ...[
-                  const SizedBox(height: 12),
-                  if (job.review != null)
-                    Row(
-                      children: [
-                        RatingStars(rating: job.review!.rating, size: 18),
-                        const SizedBox(width: 8),
-                        if (job.review!.comment != null)
-                          Expanded(
-                            child: Text(
-                              job.review!.comment!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12.5, color: subColor),
-                            ),
-                          ),
-                      ],
-                    )
-                  else
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _rate(job),
-                        icon: const Icon(Icons.star_rounded, size: 18),
-                        label: Text(
-                          l10n.rateThisJob,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.secondary,
-                          side: const BorderSide(color: AppTheme.secondary),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                      ),
-                    ),
-                ],
-
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _openJob(job),
-                        icon: const Icon(Icons.visibility_outlined, size: 18),
-                        label: Text(
-                          l10n.viewDetails,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.primary,
-                          side: BorderSide(
-                            color: AppTheme.primary.withValues(alpha: 0.4),
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                    if (job.technicianUserId != 0) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _openChat(job),
-                          icon: const Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            l10n.chatToGetContact,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-                // ── Coming Soon Contact Fundi Button ──
-                IgnorePointer(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: null,
-                          icon: const Icon(Icons.contact_phone_rounded, size: 18),
-                          label: Text(
-                            l10n.contactFundi,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            disabledForegroundColor:
-                            AppTheme.primary.withValues(alpha: 0.4),
-                            side: BorderSide(
-                              color: AppTheme.primary.withValues(alpha: 0.15),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.secondary,
-                            borderRadius: BorderRadius.circular(6),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.15),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            l10n.comingSoon,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _StatusPill({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
-      ),
+  Widget _jobCard(Job job) {
+    return JobCard(
+      key: ValueKey(job.id),
+      job: job,
+      sending: _sendingJobId == job.id,
+      onOpen: () => _openJob(job),
+      onChat: () => _openChat(job),
+      onRate: () => _rate(job),
+      onConfirm: _sendingJobId == null ? () => _markComplete(job) : null,
+      onPay: () => showPayJobDialog(context),
     );
   }
 }

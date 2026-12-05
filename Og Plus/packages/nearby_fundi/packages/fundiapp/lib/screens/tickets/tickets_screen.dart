@@ -201,6 +201,9 @@ class _TicketCard extends StatelessWidget {
     final primary = isDark ? Colors.white : AppTheme.primary;
     final color = workStatusColor(ticket.status);
 
+    // Label Color Helper
+    final labelColor = primary.withValues(alpha: 0.6);
+
     return WorkCard(
       onTap: () => Navigator.push(
         context,
@@ -227,18 +230,34 @@ class _TicketCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Header: Ticket ID and Status
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        ticket.ticketNumber,
+                      child: RichText(
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          inherit: true,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: primary,
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontFamily: 'Roboto', // Ensure this matches your app font
+                            color: primary,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '${l10n.ticketLabel}: ',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: labelColor,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ticket.ticketNumber,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -247,35 +266,118 @@ class _TicketCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
+
+                // Title
                 Text(
                   ticket.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     inherit: true,
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                WorkMetaLine(
+
+                const SizedBox(height: 8),
+
+                // Job Number
+                _LabelRow(
                   icon: Icons.work_outline_rounded,
-                  text: ticket.jobNumber ?? '—',
+                  label: l10n.jobNumberLabel,
+                  value: ticket.jobNumber ?? '—',
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
-                WorkMetaLine(
+
+                // Customer
+                _LabelRow(
                   icon: Icons.person_outline_rounded,
-                  text: ticket.customerName ?? '—',
+                  label: l10n.customerLabel,
+                  value: ticket.customerName ?? '—',
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
-                WorkMetaLine(
+
+                // Service
+                _LabelRow(
                   icon: Icons.build_outlined,
-                  text: ticket.serviceName ?? '—',
+                  label: l10n.serviceLabel,
+                  value: ticket.serviceName ?? '—',
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
+
+                // Date
                 if (ticket.createdAt != null)
-                  WorkMetaLine(
+                  _LabelRow(
                     icon: Icons.access_time_rounded,
-                    text:
-                    '${l10n.created} ${formatEAT(ticket.createdAt)}',
+                    label: l10n.createdOn,
+                    value: formatEAT(ticket.createdAt),
+                    primary: primary,
+                    labelColor: labelColor,
                   ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Helper widget to render labels cleanly using RichText
+class _LabelRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color primary;
+  final Color labelColor;
+
+  const _LabelRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.primary,
+    required this.labelColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 14, color: labelColor),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: RichText(
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: 13,
+                  fontFamily: 'Roboto', // Ensure this matches your app font
+                  color: primary,
+                ),
+                children: [
+                  TextSpan(
+                    text: '$label: ',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: labelColor,
+                    ),
+                  ),
+                  TextSpan(
+                    text: value,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

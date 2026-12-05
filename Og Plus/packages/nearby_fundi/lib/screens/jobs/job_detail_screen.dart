@@ -26,9 +26,17 @@ String _formatDateTime(DateTime? d) {
 }
 
 class JobDetailScreen extends StatefulWidget {
-  const JobDetailScreen({super.key, required this.jobId});
+  const JobDetailScreen({
+    super.key,
+    required this.jobId,
+    this.onPay, // NEW: optional, keeps existing callers compiling.
+  });
 
   final int jobId;
+
+  /// Optional callback to open the payment flow.
+  /// When null, the pay button is hidden (backward compatible).
+  final VoidCallback? onPay;
 
   @override
   State<JobDetailScreen> createState() => _JobDetailScreenState();
@@ -107,7 +115,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
     final done = await ConfirmCompletionModal.show(context, job.id);
     if (done == true && mounted) {
+      // AUTOMATIC PAYMENT LOGIC TRIGGER
       _snack(l10n.jobCompletedSuccess);
+
       final updated = context.read<JobProvider>().getJobById(job.id);
       if (updated != null && updated.canReview) {
         await _openReview(updated);
@@ -156,6 +166,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     }
 
     final ticket = job.ticket;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -182,268 +193,302 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
       body: RefreshIndicator(
         onRefresh: () => provider.refreshJob(widget.jobId),
         color: AppTheme.primary,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            _card(
-              theme: theme,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+        child: Center(
+          child: ConstrainedBox(
+            // Adaptive: cap content width on tablets/desktop.
+            constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
+                _card(
+                  theme: theme,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          job.serviceName,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      _pill(job.statusLabel, job.statusColor),
-                    ],
-                  ),
-                  if (job.jobNumber.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    _row(Icons.tag_rounded, job.jobNumber, theme),
-                  ],
-                  const SizedBox(height: 10),
-                  _row(Icons.handyman_rounded, job.technicianName, theme),
-                  if (job.technicianArea != null &&
-                      job.technicianArea!.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    _row(Icons.location_on_outlined, job.technicianArea!, theme),
-                  ],
-                  if (job.startedAt != null) ...[
-                    const SizedBox(height: 8),
-                    _row(
-                      Icons.play_circle_outline_rounded,
-                      '${l10n.startedOn} ${_formatDate(job.startedAt)}',
-                      theme,
-                    ),
-                  ],
-                  if (job.isCompleted) ...[
-                    const SizedBox(height: 8),
-                    _row(
-                      Icons.check_circle_outline_rounded,
-                      '${l10n.completedOnLabel} ${_formatDate(job.completedAt)}',
-                      theme,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 14),
-            _card(
-              theme: theme,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.descriptionLabel,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    job.description.isEmpty ? '—' : job.description,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      height: 1.5,
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            if (ticket != null) ...[
-              const SizedBox(height: 14),
-              _card(
-                theme: theme,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.ticketLabel,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.55),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              job.serviceName,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.onSurface,
+                              ),
                             ),
                           ),
-                        ),
-                        _pill(ticket.statusLabel, ticket.statusColor),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    if (ticket.ticketNumber.isNotEmpty) ...[
-                      _row(Icons.confirmation_number_outlined,
-                          ticket.ticketNumber, theme),
-                      const SizedBox(height: 8),
-                    ],
-                    _row(Icons.handyman_rounded,
-                        ticket.technicianName ?? job.technicianName, theme),
-                    const SizedBox(height: 8),
-                    _row(
-                      Icons.schedule_rounded,
-                      '${l10n.createdOn} ${_formatDateTime(ticket.createdAt)}',
-                      theme,
-                    ),
-                    if (ticket.isCompleted) ...[
-                      const SizedBox(height: 8),
-                      _row(
-                        Icons.check_circle_outline_rounded,
-                        '${l10n.completedOnLabel} ${_formatDateTime(ticket.completedAt)}',
-                        theme,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-
-            if (job.isCompleted) ...[
-              const SizedBox(height: 14),
-              _card(
-                theme: theme,
-                child: job.review != null
-                    ? JobReviewCard(review: job.review!)
-                    : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.yourReview,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.55),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.howWasTheJob(job.technicianName),
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.45,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-
-            const SizedBox(height: 20),
-
-            if (job.isOnProgress) ...[
-              // ── Coming Soon Pay Button ──
-              Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: null,
-                      icon: const Icon(Icons.payment_rounded),
-                      label: Text(l10n.payForJob),
-                      style: _btnStyle(AppTheme.primary).copyWith(
-                        backgroundColor: WidgetStatePropertyAll(
-                          AppTheme.primary.withValues(alpha: 0.30),
-                        ),
-                        foregroundColor:
-                        const WidgetStatePropertyAll(Colors.white70),
-                        iconColor: const WidgetStatePropertyAll(Colors.white70),
-                      ),
-                    ),
-                  ),
-                  // 👇 Exactly on top of the text
-                  Positioned(
-                    top: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppTheme.secondary,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
+                          // ── STATUS with Label ──
+                          Row(
+                            children: [
+                              Text(
+                                '${l10n.statusLabel}: ',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                                ),
+                              ),
+                              _pill(job.statusLabel, job.statusColor),
+                            ],
                           ),
                         ],
                       ),
-                      child: Text(
-                        l10n.comingSoon,
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                          color: AppTheme.primary,
+
+                      const SizedBox(height: 10),
+
+                      // ── SERVICE with Label ──
+                      _row(
+                        Icons.handyman_outlined,
+                        job.serviceName,
+                        theme,
+                        label: l10n.serviceLabel,
+                      ),
+
+                      if (job.jobNumber.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        // ── JOB NUMBER with Label ──
+                        _row(
+                          Icons.tag_rounded,
+                          job.jobNumber,
+                          theme,
+                          label: l10n.jobNumberLabel,
+                        ),
+                      ],
+
+                      const SizedBox(height: 8),
+
+                      // ── FUNDI NAME with Label ──
+                      _row(
+                        Icons.handyman_rounded,
+                        job.technicianName,
+                        theme,
+                        label: l10n.fundiNameLabel,
+                      ),
+
+                      if (job.technicianArea != null &&
+                          job.technicianArea!.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+
+                        // ── PLACE with Label ──
+                        _row(
+                          Icons.location_on_outlined,
+                          job.technicianArea!,
+                          theme,
+                          label: l10n.placeLabel,
+                        ),
+                      ],
+                      if (job.startedAt != null) ...[
+                        const SizedBox(height: 8),
+                        _row(
+                          Icons.play_circle_outline_rounded,
+                          '${l10n.startedOn} ${_formatDate(job.startedAt)}',
+                          theme,
+                        ),
+                      ],
+                      if (job.isCompleted) ...[
+                        const SizedBox(height: 8),
+                        _row(
+                          Icons.check_circle_outline_rounded,
+                          '${l10n.completedOnLabel} ${_formatDate(job.completedAt)}',
+                          theme,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+                _card(
+                  theme: theme,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.descriptionLabel,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.55),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      Text(
+                        job.description.isEmpty ? '—' : job.description,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.5,
+                          color:
+                          theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                if (ticket != null) ...[
+                  const SizedBox(height: 14),
+                  _card(
+                    theme: theme,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l10n.ticketLabel,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ),
+                            _pill(ticket.statusLabel, ticket.statusColor),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        if (ticket.ticketNumber.isNotEmpty) ...[
+                          _row(
+                            Icons.confirmation_number_outlined,
+                            ticket.ticketNumber,
+                            theme,
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        _row(
+                          Icons.handyman_rounded,
+                          ticket.technicianName ?? job.technicianName,
+                          theme,
+                        ),
+                        const SizedBox(height: 8),
+                        _row(
+                          Icons.schedule_rounded,
+                          '${l10n.createdOn} ${_formatDateTime(ticket.createdAt)}',
+                          theme,
+                        ),
+                        if (ticket.isCompleted) ...[
+                          const SizedBox(height: 8),
+                          _row(
+                            Icons.check_circle_outline_rounded,
+                            '${l10n.completedOnLabel} ${_formatDateTime(ticket.completedAt)}',
+                            theme,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton.icon(
-                onPressed: _sendingCode ? null : () => _markComplete(job),
-                icon: _sendingCode
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
-                )
-                    : const Icon(Icons.verified_user_rounded),
-                label: Text(
-                    _sendingCode ? l10n.sendingSmsCode : l10n.confirmCompletion),
-                style: _btnStyle(AppTheme.success),
-              ),
-              const SizedBox(height: 10),
-            ],
 
-            if (job.canReview) ...[
-              ElevatedButton.icon(
-                onPressed: () => _openReview(job),
-                icon: const Icon(Icons.star_rounded),
-                label: Text(l10n.rateThisJob),
-                style: _btnStyle(AppTheme.secondary).copyWith(
-                  foregroundColor: const WidgetStatePropertyAll(AppTheme.primary),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
+                if (job.isCompleted) ...[
+                  const SizedBox(height: 14),
+                  _card(
+                    theme: theme,
+                    child: job.review != null
+                        ? JobReviewCard(review: job.review!)
+                        : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.yourReview,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.55),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.howWasTheJob(job.technicianName),
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.45,
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
-            if (job.technicianUserId != 0)
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pushNamed(context, AppRoutes.chatScreen,
-                      arguments: job.technicianUserId);
-                },
-                icon: const Icon(Icons.chat_bubble_outline_rounded),
-                label: Text(
-                  l10n.chatToGetContact,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                style: _btnStyle(AppTheme.accent),
-              ),
-          ],
+                const SizedBox(height: 20),
+
+                // ─────────────────────────────────────────────────
+                // NEW ORDER: Pay for Job → Confirm Completion
+                // ─────────────────────────────────────────────────
+                if (job.isOnProgress) ...[
+                  if (widget.onPay != null) ...[
+                    ElevatedButton.icon(
+                      onPressed: widget.onPay,
+                      icon: const Icon(Icons.account_balance_wallet_rounded),
+                      label: Text(l10n.payForJob),
+                      style: _btnStyle(AppTheme.secondary).copyWith(
+                        foregroundColor:
+                        const WidgetStatePropertyAll(AppTheme.primary),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  ElevatedButton.icon(
+                    onPressed: _sendingCode ? null : () => _markComplete(job),
+                    icon: _sendingCode
+                        ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                        : const Icon(Icons.verified_user_rounded),
+                    label: Text(
+                      _sendingCode
+                          ? l10n.sendingSmsCode
+                          : l10n.confirmCompletion,
+                    ),
+                    style: _btnStyle(AppTheme.success),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                if (job.canReview) ...[
+                  ElevatedButton.icon(
+                    onPressed: () => _openReview(job),
+                    icon: const Icon(Icons.star_rounded),
+                    label: Text(l10n.rateThisJob),
+                    style: _btnStyle(AppTheme.secondary).copyWith(
+                      foregroundColor:
+                      const WidgetStatePropertyAll(AppTheme.primary),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Hide chat button if the job is completed
+                if (!job.isCompleted && job.technicianUserId != 0)
+                  ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pushNamed(
+                        context,
+                        AppRoutes.chatScreen,
+                        arguments: job.technicianUserId,
+                      );
+                    },
+                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                    label: Text(
+                      l10n.chatToGetContact,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    style: _btnStyle(AppTheme.accent),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -454,7 +499,9 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     foregroundColor: Colors.white,
     elevation: 0,
     padding: const EdgeInsets.symmetric(vertical: 14),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    ),
   );
 
   Widget _card({required Widget child, required ThemeData theme}) => Container(
@@ -474,18 +521,35 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     child: child,
   );
 
-  Widget _row(IconData icon, String text, ThemeData theme) => Row(
+  // Updated to support an optional label prefix with distinct styling
+  Widget _row(IconData icon, String text, ThemeData theme, {String? label}) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(icon,
-          size: 16,
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.55)),
+      Icon(
+        icon,
+        size: 16,
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+      ),
       const SizedBox(width: 8),
       Expanded(
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 13.5,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+        child: RichText(
+          text: TextSpan(
+            style: TextStyle(
+              fontSize: 13.5,
+              fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+            ),
+            children: [
+              if (label != null)
+                TextSpan(
+                  text: '$label: ',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+              TextSpan(text: text),
+            ],
           ),
         ),
       ),

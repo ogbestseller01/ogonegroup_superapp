@@ -239,6 +239,54 @@ abstract class AppLocalizations {
   /// **'Request {service}'**
   String profileRequestService(String service);
 
+  /// No description provided for @payJobTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay for Job'**
+  String get payJobTitle;
+
+  /// No description provided for @payJobSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how you want to continue.'**
+  String get payJobSubtitle;
+
+  /// No description provided for @payNewJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay for a new job'**
+  String get payNewJob;
+
+  /// No description provided for @payNewJobDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new payment for this job.'**
+  String get payNewJobDesc;
+
+  /// No description provided for @assignFundiPaidJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust fundi for the paid job'**
+  String get assignFundiPaidJob;
+
+  /// No description provided for @assignFundiPaidJobDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a fundi for a job you have already paid for.'**
+  String get assignFundiPaidJobDesc;
+
+  /// No description provided for @payBeforeComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay for this job before you confirm completion.'**
+  String get payBeforeComplete;
+
+  /// No description provided for @confirmCompletionAfterPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm completion is available after payment.'**
+  String get confirmCompletionAfterPay;
+
   /// No description provided for @requestSignInMessage.
   ///
   /// In en, this message translates to:
@@ -382,6 +430,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your deposit is protected through the platform.'**
   String get secureChatDepositInfo;
+
+  /// No description provided for @secureChatMarkComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'After the job is finished, mark it as complete in the app.'**
+  String get secureChatMarkComplete;
+
+  /// No description provided for @secureChatOtpToFundi.
+  ///
+  /// In en, this message translates to:
+  /// **'The system sends an OTP to the fundi for confirmation.'**
+  String get secureChatOtpToFundi;
+
+  /// No description provided for @secureChatFundiConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The fundi confirms the job is complete using the OTP.'**
+  String get secureChatFundiConfirm;
+
+  /// No description provided for @secureChatAutoPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Once confirmed, the system automatically pays the fundi.'**
+  String get secureChatAutoPay;
 
   /// No description provided for @otpDigitRequired.
   ///
@@ -848,7 +920,7 @@ abstract class AppLocalizations {
   /// No description provided for @confirmCompletionBody.
   ///
   /// In en, this message translates to:
-  /// **'Would you like to send the 6-digit verification code via SMS to complete this job?'**
+  /// **'Confirm that the fundi has finished this job. For your security, you\'ll then enter a short verification code to finish.'**
   String get confirmCompletionBody;
 
   /// No description provided for @comingSoon.
@@ -3881,22 +3953,52 @@ abstract class AppLocalizations {
   /// **'Pay for Job'**
   String get payForJob;
 
+  /// No description provided for @jobCompleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm job completion'**
+  String get jobCompleteConfirmTitle;
+
+  /// No description provided for @jobCompleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm that the fundi has finished this job. For your security, you\'ll then enter a short verification code to finish.'**
+  String get jobCompleteConfirmBody;
+
+  /// No description provided for @jobCompleteConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, it\'s done'**
+  String get jobCompleteConfirmAction;
+
+  /// No description provided for @jobCompleteNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not yet'**
+  String get jobCompleteNotYet;
+
   /// No description provided for @confirmCompletion.
   ///
   /// In en, this message translates to:
-  /// **'Confirm Completion'**
+  /// **'Confirm job completion'**
   String get confirmCompletion;
+
+  /// No description provided for @confirmCompletionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify job completion'**
+  String get confirmCompletionTitle;
 
   /// No description provided for @sendingSmsCode.
   ///
   /// In en, this message translates to:
-  /// **'Sending SMS Code…'**
+  /// **'Sending code…'**
   String get sendingSmsCode;
 
   /// No description provided for @jobCompletedSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Job completed successfully!'**
+  /// **'Job completed and the fundi has been paid automatically. Thank you!'**
   String get jobCompletedSuccess;
 
   /// No description provided for @jobNotFound.
@@ -3908,37 +4010,37 @@ abstract class AppLocalizations {
   /// No description provided for @couldNotSendSms.
   ///
   /// In en, this message translates to:
-  /// **'Could not send verification code via SMS.'**
+  /// **'We couldn\'t send the code. Please try again.'**
   String get couldNotSendSms;
 
   /// No description provided for @enterSixDigitCode.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 6-digit code received via SMS.'**
+  /// **'Enter the 6-digit code'**
   String get enterSixDigitCode;
 
   /// No description provided for @invalidCodeTryAgain.
   ///
   /// In en, this message translates to:
-  /// **'Invalid code. Check SMS and try again.'**
+  /// **'Invalid code. Please try again.'**
   String get invalidCodeTryAgain;
 
   /// No description provided for @couldNotResendSms.
   ///
   /// In en, this message translates to:
-  /// **'Could not resend SMS code.'**
+  /// **'We couldn\'t resend the code. Please try again.'**
   String get couldNotResendSms;
 
   /// No description provided for @enterSmsCodeHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 6-digit code sent by SMS to your phone to confirm completion.'**
+  /// **'Enter the 6-digit code sent to your phone by SMS.'**
   String get enterSmsCodeHint;
 
   /// No description provided for @verifyAndComplete.
   ///
   /// In en, this message translates to:
-  /// **'Verify & Complete'**
+  /// **'Verify & complete'**
   String get verifyAndComplete;
 
   /// No description provided for @resendIn.
@@ -3946,12 +4048,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resend in {seconds}s'**
   String resendIn(int seconds);
-
-  /// No description provided for @confirmCompletionTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Completion'**
-  String get confirmCompletionTitle;
 
   /// No description provided for @completionCodeHint.
   ///
@@ -4211,30 +4307,6 @@ abstract class AppLocalizations {
   /// **'Could not open the chat. Please try again.'**
   String get chatOpenFailed;
 
-  /// No description provided for @secureChatMarkComplete.
-  ///
-  /// In en, this message translates to:
-  /// **'After the job is finished, mark it as complete in the app.'**
-  String get secureChatMarkComplete;
-
-  /// No description provided for @secureChatOtpToFundi.
-  ///
-  /// In en, this message translates to:
-  /// **'The system sends an OTP to the fundi for confirmation.'**
-  String get secureChatOtpToFundi;
-
-  /// No description provided for @secureChatFundiConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'The fundi confirms the job is complete using the OTP.'**
-  String get secureChatFundiConfirm;
-
-  /// No description provided for @secureChatAutoPay.
-  ///
-  /// In en, this message translates to:
-  /// **'Once confirmed, the system automatically pays the fundi.'**
-  String get secureChatAutoPay;
-
   /// No description provided for @signInToReadBlog.
   ///
   /// In en, this message translates to:
@@ -4336,6 +4408,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notification'**
   String get notificationLabel;
+
+  /// No description provided for @serviceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Service'**
+  String get serviceLabel;
+
+  /// No description provided for @jobNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'JobNumber'**
+  String get jobNumberLabel;
+
+  /// No description provided for @fundiNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fundi'**
+  String get fundiNameLabel;
+
+  /// No description provided for @placeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Place'**
+  String get placeLabel;
+
+  /// No description provided for @statusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get statusLabel;
+
+  /// No description provided for @categoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get categoryLabel;
+
+  /// No description provided for @timeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get timeLabel;
+
+  /// No description provided for @completeJobTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Job Completion'**
+  String get completeJobTitle;
+
+  /// No description provided for @completeJobBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You are now marking this job as complete. Continue only if the fundi has finished the work.'**
+  String get completeJobBody;
+
+  /// No description provided for @completeJobSmsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'We will send a 6-digit code by SMS. Enter it to finish.'**
+  String get completeJobSmsNote;
+
+  /// No description provided for @completeJobAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, Complete Job'**
+  String get completeJobAction;
+
+  /// No description provided for @otpAskFundiForCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask {name} for the 6-digit code and enter it here to close job {jobNumber}.'**
+  String otpAskFundiForCode(String name, String jobNumber);
+
+  /// No description provided for @otpLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get otpLater;
+
+  /// No description provided for @otpConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get otpConfirm;
+
+  /// No description provided for @completeJobAutoPayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'After marking the job as complete, the fundi will be paid automatically by the app.'**
+  String get completeJobAutoPayNote;
 
   /// No description provided for @unreadNotifications.
   ///

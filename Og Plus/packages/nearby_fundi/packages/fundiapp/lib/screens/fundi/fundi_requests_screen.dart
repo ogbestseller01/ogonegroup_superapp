@@ -672,17 +672,32 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    request.serviceName,
-                    style: TextStyle(
-                      inherit: true,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                      color: _ink(isDark),
-                    ),
+                  child: RichText(
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: 'Roboto', // Ensure this matches your app font
+                        color: _ink(isDark),
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '${l10n.serviceLabel}: ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _ink(isDark).withOpacity(0.6),
+                          ),
+                        ),
+                        TextSpan(
+                          text: request.serviceName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -716,16 +731,31 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
                     size: 16, color: _muted(isDark)),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(
-                    request.customerName,
-                    style: TextStyle(
-                      inherit: true,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: _ink(isDark),
-                    ),
+                  child: RichText(
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontFamily: 'Roboto', // Ensure this matches your app font
+                        color: _ink(isDark),
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '${l10n.customerLabel}: ',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: _ink(isDark).withOpacity(0.6),
+                          ),
+                        ),
+                        TextSpan(
+                          text: request.customerName,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -744,18 +774,32 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
                     : AppTheme.navy50.withOpacity(0.6),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Text(
-                request.description,
-                style: TextStyle(
-                  inherit: true,
-                  fontSize: 13,
-                  color: isDark
-                      ? Colors.white.withOpacity(0.78)
-                      : AppTheme.primary.withOpacity(0.78),
-                  height: 1.4,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${l10n.descriptionLabel}:',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: _muted(isDark),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    request.description,
+                    style: TextStyle(
+                      inherit: true,
+                      fontSize: 13,
+                      color: isDark
+                          ? Colors.white.withOpacity(0.78)
+                          : AppTheme.primary.withOpacity(0.78),
+                      height: 1.4,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
 
@@ -788,18 +832,32 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
                       size: 14, color: _accent(isDark)),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      request.jobStatus != null
-                          ? l10n.jobWithStatus(
-                          request.jobNumber!, request.jobStatus!)
-                          : l10n.jobLabel(request.jobNumber!),
+                    child: RichText(
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        inherit: true,
-                        color: _accent(isDark),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                      text: TextSpan(
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontFamily: 'Roboto', // Ensure this matches your app font
+                          color: _accent(isDark),
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '${l10n.jobNumberLabel}: ',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(
+                            text: request.jobNumber!,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          if (request.jobStatus != null) ...[
+                            const TextSpan(text: ' • '),
+                            TextSpan(
+                              text: request.jobStatus!,
+                              style: const TextStyle(fontWeight: FontWeight.w500),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ),

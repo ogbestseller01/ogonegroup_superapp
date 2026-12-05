@@ -85,6 +85,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get payJobTitle => 'Pay for Job';
+
+  @override
+  String get payJobSubtitle => 'Choose how you want to continue.';
+
+  @override
+  String get payNewJob => 'Pay for a new job';
+
+  @override
+  String get payNewJobDesc => 'Make a new payment for this job.';
+
+  @override
+  String get assignFundiPaidJob => 'Adjust fundi for the paid job';
+
+  @override
+  String get assignFundiPaidJobDesc => 'Choose a fundi for a job you have already paid for.';
+
+  @override
+  String get payBeforeComplete => 'Pay for this job before you confirm completion.';
+
+  @override
+  String get confirmCompletionAfterPay => 'Confirm completion is available after payment.';
+
+  @override
   String get requestSignInMessage => 'Sign in to send a request.';
 
   @override
@@ -159,6 +183,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get secureChatDepositInfo => 'Your deposit is protected through the platform.';
+
+  @override
+  String get secureChatMarkComplete => 'After the job is finished, mark it as complete in the app.';
+
+  @override
+  String get secureChatOtpToFundi => 'The system sends an OTP to the fundi for confirmation.';
+
+  @override
+  String get secureChatFundiConfirm => 'The fundi confirms the job is complete using the OTP.';
+
+  @override
+  String get secureChatAutoPay => 'Once confirmed, the system automatically pays the fundi.';
 
   @override
   String get otpDigitRequired => 'Enter 6-digit OTP';
@@ -408,7 +444,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendSmsCode => 'Send SMS Code';
 
   @override
-  String get confirmCompletionBody => 'Would you like to send the 6-digit verification code via SMS to complete this job?';
+  String get confirmCompletionBody => 'Confirm that the fundi has finished this job. For your security, you\'ll then enter a short verification code to finish.';
 
   @override
   String get comingSoon => 'Coming Soon';
@@ -2004,42 +2040,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payForJob => 'Pay for Job';
 
   @override
-  String get confirmCompletion => 'Confirm Completion';
+  String get jobCompleteConfirmTitle => 'Confirm job completion';
 
   @override
-  String get sendingSmsCode => 'Sending SMS Code…';
+  String get jobCompleteConfirmBody => 'Confirm that the fundi has finished this job. For your security, you\'ll then enter a short verification code to finish.';
 
   @override
-  String get jobCompletedSuccess => 'Job completed successfully!';
+  String get jobCompleteConfirmAction => 'Yes, it\'s done';
+
+  @override
+  String get jobCompleteNotYet => 'Not yet';
+
+  @override
+  String get confirmCompletion => 'Confirm job completion';
+
+  @override
+  String get confirmCompletionTitle => 'Verify job completion';
+
+  @override
+  String get sendingSmsCode => 'Sending code…';
+
+  @override
+  String get jobCompletedSuccess => 'Job completed and the fundi has been paid automatically. Thank you!';
 
   @override
   String get jobNotFound => 'Job not found';
 
   @override
-  String get couldNotSendSms => 'Could not send verification code via SMS.';
+  String get couldNotSendSms => 'We couldn\'t send the code. Please try again.';
 
   @override
-  String get enterSixDigitCode => 'Enter the 6-digit code received via SMS.';
+  String get enterSixDigitCode => 'Enter the 6-digit code';
 
   @override
-  String get invalidCodeTryAgain => 'Invalid code. Check SMS and try again.';
+  String get invalidCodeTryAgain => 'Invalid code. Please try again.';
 
   @override
-  String get couldNotResendSms => 'Could not resend SMS code.';
+  String get couldNotResendSms => 'We couldn\'t resend the code. Please try again.';
 
   @override
-  String get enterSmsCodeHint => 'Enter the 6-digit code sent by SMS to your phone to confirm completion.';
+  String get enterSmsCodeHint => 'Enter the 6-digit code sent to your phone by SMS.';
 
   @override
-  String get verifyAndComplete => 'Verify & Complete';
+  String get verifyAndComplete => 'Verify & complete';
 
   @override
   String resendIn(int seconds) {
     return 'Resend in ${seconds}s';
   }
-
-  @override
-  String get confirmCompletionTitle => 'Confirm Completion';
 
   @override
   String get completionCodeHint => '------';
@@ -2179,18 +2227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatOpenFailed => 'Could not open the chat. Please try again.';
 
   @override
-  String get secureChatMarkComplete => 'After the job is finished, mark it as complete in the app.';
-
-  @override
-  String get secureChatOtpToFundi => 'The system sends an OTP to the fundi for confirmation.';
-
-  @override
-  String get secureChatFundiConfirm => 'The fundi confirms the job is complete using the OTP.';
-
-  @override
-  String get secureChatAutoPay => 'Once confirmed, the system automatically pays the fundi.';
-
-  @override
   String get signInToReadBlog => 'Sign in or create an account to read our blog and tips.';
 
   @override
@@ -2240,6 +2276,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationLabel => 'Notification';
+
+  @override
+  String get serviceLabel => 'Service';
+
+  @override
+  String get jobNumberLabel => 'JobNumber';
+
+  @override
+  String get fundiNameLabel => 'Fundi';
+
+  @override
+  String get placeLabel => 'Place';
+
+  @override
+  String get statusLabel => 'Status';
+
+  @override
+  String get categoryLabel => 'Category';
+
+  @override
+  String get timeLabel => 'Time';
+
+  @override
+  String get completeJobTitle => 'Confirm Job Completion';
+
+  @override
+  String get completeJobBody => 'You are now marking this job as complete. Continue only if the fundi has finished the work.';
+
+  @override
+  String get completeJobSmsNote => 'We will send a 6-digit code by SMS. Enter it to finish.';
+
+  @override
+  String get completeJobAction => 'Yes, Complete Job';
+
+  @override
+  String otpAskFundiForCode(String name, String jobNumber) {
+    return 'Ask $name for the 6-digit code and enter it here to close job $jobNumber.';
+  }
+
+  @override
+  String get otpLater => 'Later';
+
+  @override
+  String get otpConfirm => 'Confirm';
+
+  @override
+  String get completeJobAutoPayNote => 'After marking the job as complete, the fundi will be paid automatically by the app.';
 
   @override
   String get unreadNotifications => 'unread notifications';

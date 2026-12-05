@@ -206,6 +206,9 @@ class _JobCard extends StatelessWidget {
     final primary = isDark ? Colors.white : AppTheme.primary;
     final color = workStatusColor(job.status);
 
+    // Label Color Helper
+    final labelColor = primary.withValues(alpha: 0.6);
+
     return WorkCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,18 +227,34 @@ class _JobCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // Header: Job ID and Status
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        job.jobNumber,
+                      child: RichText(
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          inherit: true,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14.5,
-                          color: primary,
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontFamily: 'Roboto', // Ensure this matches your app font
+                            color: primary,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '${l10n.jobNumberLabel}: ',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: labelColor,
+                              ),
+                            ),
+                            TextSpan(
+                              text: job.jobNumber,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -243,24 +262,46 @@ class _JobCard extends StatelessWidget {
                     JobStatusBadge(status: job.status),
                   ],
                 ),
-                WorkMetaLine(
+                const SizedBox(height: 10),
+
+                // Customer Info
+                _LabelRow(
                   icon: Icons.person_outline_rounded,
-                  text: job.customerName ?? '—',
+                  label: l10n.customerLabel,
+                  value: job.customerName ?? '—',
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
-                WorkMetaLine(
+
+                // Service Info
+                _LabelRow(
                   icon: Icons.build_outlined,
-                  text: job.serviceName ?? '—',
+                  label: l10n.serviceLabel,
+                  value: job.serviceName ?? '—',
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
-                WorkMetaLine(
+
+                // Ticket Info
+                _LabelRow(
                   icon: Icons.confirmation_number_outlined,
-                  text: job.tickets.isEmpty
+                  label: l10n.ticketLabel,
+                  value: job.tickets.isEmpty
                       ? l10n.noTicket
                       : '${l10n.ticketsCount(job.tickets.length)} • ${job.tickets.last.ticketNumber}',
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
-                WorkMetaLine(
+
+                // Date Info
+                _LabelRow(
                   icon: Icons.access_time_rounded,
-                  text: '${l10n.created} ${formatEAT(job.createdAt)}',
+                  label: l10n.createdOn,
+                  value: formatEAT(job.createdAt),
+                  primary: primary,
+                  labelColor: labelColor,
                 ),
+
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
@@ -302,6 +343,67 @@ class _JobCard extends StatelessWidget {
     );
   }
 }
+
+/// Helper widget to render labels cleanly using RichText
+class _LabelRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color primary;
+  final Color labelColor;
+
+  const _LabelRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.primary,
+    required this.labelColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 14, color: labelColor),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: RichText(
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: 13,
+                  fontFamily: 'Roboto', // Ensure this matches your app font
+                  color: primary,
+                ),
+                children: [
+                  TextSpan(
+                    text: '$label: ',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: labelColor,
+                    ),
+                  ),
+                  TextSpan(
+                    text: value,
+                    style: const TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ─── CHAT WITH CUSTOMER ──────────────────────────────────────────────────
 class _ChatButton extends StatefulWidget {
   final WorkJob job;

@@ -122,15 +122,14 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 pw.Divider(),
                 pw.SizedBox(height: 10),
                 pw.Text(
-                    '${l10n.fundiLabel}: ${t.technicianName ?? job.technicianName}'),
+                    '${l10n.fundiNameLabel}: ${t.technicianName ?? job.technicianName}'),
                 pw.SizedBox(height: 5),
-                pw.Text('Job Number: ${job.jobNumber}'),
+                pw.Text('${l10n.jobNumberLabel}: ${job.jobNumber}'),
                 if (t.isCompleted) ...[
                   pw.SizedBox(height: 5),
                   pw.Text(
                       '${l10n.completedOn}: ${_formatDateTime(t.completedAt)}'),
                 ],
-                // created_at intentionally omitted from the PDF.
               ],
             ),
           );
@@ -368,6 +367,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
     final t = job.ticket!;
     final color = Job.statusColorFor(t.status);
     final fundi = t.technicianName ?? job.technicianName;
+    final sub = theme.colorScheme.onSurface.withValues(alpha: 0.6);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -385,6 +385,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── HEADER ──
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -403,19 +404,30 @@ class _TicketsScreenState extends State<TicketsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface)),
-                    if (t.ticketNumber.isNotEmpty)
-                      Text(t.ticketNumber,
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.6))),
+                    // Ticket Title (Service)
+                    Text(
+                      t.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurface,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    // Subtext: TKT Number & Job Number
+                    Text(
+                      'TKT: ${t.ticketNumber}  •  JOB: ${job.jobNumber}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: sub,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -434,7 +446,7 @@ class _TicketsScreenState extends State<TicketsScreen> {
                     child: TextButton.icon(
                       onPressed: () => _printOrDownloadPdf(job, l10n),
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -454,62 +466,87 @@ class _TicketsScreenState extends State<TicketsScreen> {
               ),
             ],
           ),
+
+          // ── DESCRIPTION with Label ──
           if (t.description != null && t.description!.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
+            const SizedBox(height: 16),
+            Text(
+              '${l10n.descriptionLabel}:',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: sub,
               ),
-              child: Text(t.description!,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 13.5,
-                      color:
-                      theme.colorScheme.onSurface.withValues(alpha: 0.75),
-                      height: 1.4)),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              t.description!,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+              ),
             ),
           ],
+
+          const SizedBox(height: 16),
+          Divider(color: sub.withOpacity(0.2), height: 1),
           const SizedBox(height: 12),
+
+          // ── FOOTER (Fundi & Date) ──
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.handyman_rounded,
-                  size: 14,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-              const SizedBox(width: 5),
               Expanded(
-                child: Text(
-                  '${l10n.fundiLabel}: $fundi\n${job.jobNumber}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12.5,
-                      color:
-                      theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.handyman_rounded, size: 14, color: sub),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: RichText(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontFamily: 'Roboto', // Ensure this matches your app font
+                            color: sub,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: '${l10n.fundiNameLabel}: ',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            TextSpan(
+                              text: fundi,
+                              style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.8)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              if (t.isCompleted) ...[
+                const SizedBox(width: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.check_circle_outline_rounded,
+                        size: 14, color: AppTheme.success),
+                    const SizedBox(width: 4),
+                    Text(
+                      _formatDateTime(t.completedAt),
+                      style: TextStyle(fontSize: 12, color: sub),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
-          // ── created_at row intentionally removed ──────
-          if (t.isCompleted) ...[
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Icon(Icons.check_circle_outline_rounded,
-                    size: 14, color: AppTheme.success),
-                const SizedBox(width: 5),
-                Text('${l10n.completedOn} ${_formatDateTime(t.completedAt)}',
-                    style: TextStyle(
-                        fontSize: 12.5,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.6))),
-              ],
-            ),
-          ],
         ],
       ),
     );

@@ -30,7 +30,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get myRequests => 'Maombi Yangu';
 
   @override
-  String get profile => 'Profaili';
+  String get profile => 'Wasifu';
 
   @override
   String get settings => 'Mipangilio';
@@ -69,7 +69,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get profileClearSelection => 'Ondoa huduma uliyochagua';
 
   @override
-  String get profileTapToSelectService => 'Gusa huduma kuichagua kwa ombi lako.';
+  String get profileTapToSelectService => 'Gusa huduma ili kuichagua kwa ombi lako.';
 
   @override
   String get profileNoFixedPrice => 'Hakuna bei maalum';
@@ -83,6 +83,30 @@ class AppLocalizationsSw extends AppLocalizations {
   String profileRequestService(String service) {
     return 'Omba $service';
   }
+
+  @override
+  String get payJobTitle => 'Lipia Kazi';
+
+  @override
+  String get payJobSubtitle => 'Chagua jinsi unavyotaka kuendelea.';
+
+  @override
+  String get payNewJob => 'Lipia kazi mpya';
+
+  @override
+  String get payNewJobDesc => 'Fanya malipo mapya kwa kazi hii.';
+
+  @override
+  String get assignFundiPaidJob => 'Rekebisha fundi kwa kazi iliyolipiwa';
+
+  @override
+  String get assignFundiPaidJobDesc => 'Chagua fundi kwa kazi uliyokwisha kuilipia.';
+
+  @override
+  String get payBeforeComplete => 'Lipia kazi hii kabla ya kuthibitisha kukamilika.';
+
+  @override
+  String get confirmCompletionAfterPay => 'Uthibitisho wa kukamilika unapatikana baada ya malipo.';
 
   @override
   String get requestSignInMessage => 'Ingia ili kutuma ombi.';
@@ -107,7 +131,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get loginRequiredTitle => 'Uhitaji kuingia';
+  String get loginRequiredTitle => 'Unahitaji kuingia';
 
   @override
   String get loginChooseContinue => 'Chagua jinsi unavyotaka kuendelea';
@@ -116,13 +140,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get loginAsCustomer => 'Ingia kama Mteja';
 
   @override
-  String get loginCustomerSub => 'Weka booking ya Fundi aliye karibu nawe';
+  String get loginCustomerSub => 'Pata Fundi aliye karibu nawe';
 
   @override
   String get loginAsFundi => 'Ingia kama Fundi';
 
   @override
-  String get loginFundiSub => 'Dhibiti kazi, maombi na wasifu';
+  String get loginFundiSub => 'Simamia kazi, maombi na wasifu';
 
   @override
   String get goHome => 'Nenda Nyumbani';
@@ -131,7 +155,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get secureChatTitle => 'Karibu kwenye mawasiliano salama ya kazi';
 
   @override
-  String get secureChatDescription => 'Jadili huduma, jadiliana kuhusu bei na kubaliana kuhusu kazi kabla ya kufanya malipo.';
+  String get secureChatDescription => 'Jadili huduma, jadiliana bei na kubaliana kuhusu kazi kabla ya kufanya malipo.';
 
   @override
   String get secureChatBargain => 'Jadiliana bei moja kwa moja na fundi wako.';
@@ -159,6 +183,18 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get secureChatDepositInfo => 'Amana yako inalindwa kupitia mfumo wetu.';
+
+  @override
+  String get secureChatMarkComplete => 'Baada ya kazi kumalizika, iweke kama imekamilika kwenye programu.';
+
+  @override
+  String get secureChatOtpToFundi => 'Mfumo hutuma OTP kwa fundi ili athibitishe.';
+
+  @override
+  String get secureChatFundiConfirm => 'Fundi anathibitisha kazi imekamilika kwa kutumia OTP.';
+
+  @override
+  String get secureChatAutoPay => 'Mara baada ya kuthibitishwa, mfumo humlipa fundi kiotomatiki.';
 
   @override
   String get otpDigitRequired => 'Weka OTP ya tarakimu 6';
@@ -199,34 +235,34 @@ class AppLocalizationsSw extends AppLocalizations {
   String get continueButton => 'Endelea';
 
   @override
-  String get invalidOrExpiredCode => 'Nambari si sahihi au imeisha muda. Jaribu tena.';
+  String get invalidOrExpiredCode => 'Msimbo si sahihi au umeisha muda. Jaribu tena.';
 
   @override
-  String get couldNotSendCodeAuto => 'Hatukuweza kutuma nambari kiotomatiki. Bonyeza \"Tuma tena\" hapa chini.';
+  String get couldNotSendCodeAuto => 'Hatukuweza kutuma msimbo wako kiotomatiki. Bonyeza \"Tuma tena msimbo\" hapa chini.';
 
   @override
   String codeSentBySms(String target) {
-    return 'Tumetuma nambari ya tarakimu 6 kwa SMS kwenda\n$target';
+    return 'Tumetuma msimbo wa tarakimu 6 kwa SMS kwenda\n$target';
   }
 
   @override
   String codeSentByEmail(String target) {
-    return 'Tumetuma nambari ya tarakimu 6 kwenye barua pepe yako\n$target';
+    return 'Tumetuma msimbo wa tarakimu 6 kwenye barua pepe yako\n$target';
   }
 
   @override
-  String get newCodeSent => 'Nambari mpya imetumwa.';
+  String get newCodeSent => 'Msimbo mpya umetumwa.';
 
   @override
-  String get couldNotResendCode => 'Imeshindwa kutuma tena. Jaribu tena.';
+  String get couldNotResendCode => 'Imeshindwa kutuma msimbo tena. Jaribu tena.';
 
   @override
   String resendCodeIn(String time) {
-    return 'Tuma tena baada ya $time';
+    return 'Tuma tena msimbo baada ya $time';
   }
 
   @override
-  String get resendCode => 'Tuma tena nambari';
+  String get resendCode => 'Tuma tena msimbo';
 
   @override
   String get changeMyDetails => 'Badilisha taarifa zangu';
@@ -241,7 +277,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get registerPhoneHint => '712345678';
 
   @override
-  String get splashTagline => 'Pata msaada unaoaminika, mahali unapohitaji.';
+  String get splashTagline => 'Pata msaada unaoaminika, mahali unapouhitaji.';
 
   @override
   String get onboardFindFundisTitle => 'Pata Mafundi';
@@ -256,10 +292,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get onboardConnectFastDesc => 'Vinjari wasifu wa mafundi, angalia ukadiriaji na ungana na mtaalamu sahihi.';
 
   @override
-  String get onboardGetItDoneTitle => 'Kamilisha';
+  String get onboardGetItDoneTitle => 'Kamilisha Kazi';
 
   @override
-  String get onboardGetItDoneDesc => 'Tuma ombi lako, likubaliwe na fuatilia huduma yako kutoka mwanzo hadi mwisho.';
+  String get onboardGetItDoneDesc => 'Tuma ombi lako, likubaliwe na ufuatilie huduma yako kuanzia mwanzo hadi mwisho.';
 
   @override
   String get benefitVerified => 'Imethibitishwa';
@@ -280,19 +316,19 @@ class AppLocalizationsSw extends AppLocalizations {
   String get phoneHint => '679117291';
 
   @override
-  String get pleaseEnterPhone => 'Tafadhali ingiza namba ya simu';
+  String get pleaseEnterPhone => 'Tafadhali weka namba ya simu';
 
   @override
-  String get enterValidPhoneDigits => 'Ingiza namba sahihi ya tarakimu 9';
+  String get enterValidPhoneDigits => 'Weka namba sahihi ya tarakimu 9';
 
   @override
   String get back => 'Rudi';
 
   @override
-  String get trustedTechniciansNearYou => 'Mafundi wa kuaminika karibu nawe';
+  String get trustedTechniciansNearYou => 'Mafundi wanaoaminika karibu nawe';
 
   @override
-  String get nearbyFundiTagline => 'NearbyFundi • mafundi wa kuaminika karibu nawe';
+  String get nearbyFundiTagline => 'NearbyFundi • mafundi wanaoaminika karibu nawe';
 
   @override
   String get registerNameTooShort => 'Jina ni fupi sana';
@@ -405,10 +441,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get cancel => 'Ghairi';
 
   @override
-  String get sendSmsCode => 'Tuma Nambari ya SMS';
+  String get sendSmsCode => 'Tuma Msimbo wa SMS';
 
   @override
-  String get confirmCompletionBody => 'Je, ungependa kutuma nambari ya uthibitisho ya tarakimu 6 kwa SMS ili kukamilisha kazi hii?';
+  String get confirmCompletionBody => 'Thibitisha kuwa fundi amemaliza kazi hii. Kwa usalama wako, utaombwa kuweka msimbo mfupi wa uthibitisho ili kukamilisha.';
 
   @override
   String get comingSoon => 'Hivi karibuni';
@@ -427,7 +463,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get tapStarToRate => 'Gusa nyota kupima';
+  String get tapStarToRate => 'Gusa nyota ili kutoa alama';
 
   @override
   String get ratingPoor => 'Mbaya';
@@ -442,7 +478,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get ratingVeryGood => 'Nzuri sana';
 
   @override
-  String get ratingExcellent => 'Bora';
+  String get ratingExcellent => 'Bora kabisa';
 
   @override
   String get selectStarRating => 'Tafadhali chagua alama ya nyota.';
@@ -508,13 +544,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get filtered => 'Imechujwa';
 
   @override
-  String get onlineOnly => 'Walioko mtandaoni pekee';
+  String get onlineOnly => 'Walio mtandaoni pekee';
 
   @override
   String get viewOnMap => 'Angalia kwenye ramani';
 
   @override
-  String get editProfileSubtitle => 'Weka taarifa zako za kibinafsi ziwe za kisasa kila wakati.';
+  String get editProfileSubtitle => 'Weka taarifa zako binafsi ziwe za kisasa kila wakati.';
 
   @override
   String get personalInformation => 'Taarifa binafsi';
@@ -526,7 +562,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get enterFullName => 'Weka jina lako kamili';
 
   @override
-  String get enterPhoneNumber => 'Weka nambari yako ya simu';
+  String get enterPhoneNumber => 'Weka namba yako ya simu';
 
   @override
   String get nameRequiredError => 'Jina linahitajika';
@@ -550,7 +586,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get fundisFound => 'mafundi wamepatikana';
 
   @override
-  String get searchingForFundis => 'Kutafuta mafundi...';
+  String get searchingForFundis => 'Inatafuta mafundi...';
 
   @override
   String get oopsSomethingWentWrong => 'Lo! Kuna hitilafu imetokea';
@@ -560,12 +596,12 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String noResultsFor(String service) {
-    return 'Hakuna Mafundi kwa $service';
+    return 'Hakuna Mafundi wa $service';
   }
 
   @override
   String noResultsForServiceCategory(String service, String category) {
-    return 'Hakuna Mafundi kwa $service ($category)';
+    return 'Hakuna Mafundi wa $service ($category)';
   }
 
   @override
@@ -602,7 +638,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get kmAway => 'km mbali';
 
   @override
-  String get directions => 'Njia';
+  String get directions => 'Maelekezo';
 
   @override
   String get online => 'Mtandaoni';
@@ -641,7 +677,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get sendingToTechnician => 'Inatuma kwa fundi...';
 
   @override
-  String get awaitingResponse => 'Kusubiri jibu...';
+  String get awaitingResponse => 'Inasubiri jibu...';
 
   @override
   String get noServicesSelected => 'Hakuna huduma zilizochaguliwa';
@@ -653,7 +689,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get welcomeBack => 'Karibu Tena';
 
   @override
-  String get signInToContinue => 'Tafadhali ingia au unda akaunti ili kuendelea.';
+  String get signInToContinue => 'Tafadhali ingia au fungua akaunti ili kuendelea.';
 
   @override
   String get signInManage => 'Ingia ili kusimamia huduma zako';
@@ -677,7 +713,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get signUp => 'Jisajili';
 
   @override
-  String get createAccount => 'Unda Akaunti';
+  String get createAccount => 'Fungua Akaunti';
 
   @override
   String get joinCommunity => 'Jiunge na jamii ya watumiaji mahiri';
@@ -692,16 +728,16 @@ class AppLocalizationsSw extends AppLocalizations {
   String get confirmPassword => 'Thibitisha Nenosiri';
 
   @override
-  String get verificationCode => 'Msimbo wa Uthibitishaji';
+  String get verificationCode => 'Msimbo wa Uthibitisho';
 
   @override
-  String get enterCodeSent => 'Ingiza msimbo uliotumwa kwa';
+  String get enterCodeSent => 'Weka msimbo uliotumwa kwa';
 
   @override
-  String get enterOtp => 'Ingiza OTP';
+  String get enterOtp => 'Weka OTP';
 
   @override
-  String get otpSent => 'Msimbo wa tarakimu 6 umetumwa kwa barua pepe yako';
+  String get otpSent => 'Msimbo wa tarakimu 6 umetumwa kwenye barua pepe yako';
 
   @override
   String get verifyOtp => 'Thibitisha OTP';
@@ -713,13 +749,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get noWorries => 'Usijali — tutakutumia msimbo wa kuweka upya';
 
   @override
-  String get resetPassword => 'Weka upya Nenosiri';
+  String get resetPassword => 'Weka Upya Nenosiri';
 
   @override
-  String get enterEmailReset => 'Ingiza barua pepe yako ili kupokea msimbo wa uthibitishaji';
+  String get enterEmailReset => 'Weka barua pepe yako ili upokee msimbo wa uthibitisho';
 
   @override
-  String get sendResetCode => 'Tuma Msimbo wa Kuweka upya';
+  String get sendResetCode => 'Tuma Msimbo wa Kuweka Upya';
 
   @override
   String get setNewPassword => 'Weka Nenosiri Jipya';
@@ -734,7 +770,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get newPassword => 'Nenosiri Jipya';
 
   @override
-  String get resetPasswordButton => 'Weka upya Nenosiri';
+  String get resetPasswordButton => 'Weka Upya Nenosiri';
 
   @override
   String get logout => 'Toka';
@@ -752,7 +788,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get areYouSure => 'Una uhakika?';
 
   @override
-  String get yes => 'Ndio';
+  String get yes => 'Ndiyo';
 
   @override
   String get no => 'Hapana';
@@ -761,22 +797,22 @@ class AppLocalizationsSw extends AppLocalizations {
   String get delete => 'Futa';
 
   @override
-  String get enterEmail => 'Ingiza anwani yako ya barua pepe';
+  String get enterEmail => 'Weka anwani yako ya barua pepe';
 
   @override
-  String get enterValidEmail => 'Ingiza anwani sahihi ya barua pepe';
+  String get enterValidEmail => 'Weka anwani sahihi ya barua pepe';
 
   @override
-  String get enterPassword => 'Ingiza nenosiri lako';
+  String get enterPassword => 'Weka nenosiri lako';
 
   @override
-  String get pleaseAcceptTerms => 'Tafadhali kubali Masharti na Sheria';
+  String get pleaseAcceptTerms => 'Tafadhali kubali Masharti na Vigezo';
 
   @override
   String get iAgreeToThe => 'Nakubali';
 
   @override
-  String get termsAndConditions => 'Masharti na Sheria';
+  String get termsAndConditions => 'Masharti na Vigezo';
 
   @override
   String get and => 'na';
@@ -815,7 +851,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get irreversibleActions => 'Vitendo visivyoweza kurejeshwa';
 
   @override
-  String get deleteAccountSubtitle => 'Ondoa akaunti yako na data kabisa';
+  String get deleteAccountSubtitle => 'Ondoa akaunti yako na data yako kabisa';
 
   @override
   String get deleteAccountTitle => 'Futa akaunti?';
@@ -860,19 +896,19 @@ class AppLocalizationsSw extends AppLocalizations {
   String get manageYourAccount => 'Simamia akaunti yako';
 
   @override
-  String get refreshProfile => 'Sasisha profaili';
+  String get refreshProfile => 'Sasisha wasifu';
 
   @override
-  String get trustedConnection => 'Muunganisho wako wa kuaminika kwa mafundi wa karibu.';
+  String get trustedConnection => 'Daraja lako la kuaminika kwa mafundi wa karibu.';
 
   @override
-  String get findTrustedNearby => 'Pata mafundi wa kuaminika karibu nawe.';
+  String get findTrustedNearby => 'Pata mafundi wanaoaminika karibu nawe.';
 
   @override
   String get nameRequired => 'Jina linahitajika';
 
   @override
-  String get enterValidName => 'Ingiza jina sahihi';
+  String get enterValidName => 'Weka jina sahihi';
 
   @override
   String get keepInfoUpdated => 'Weka taarifa zako binafsi ziwe za kisasa.';
@@ -911,7 +947,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get nearbyRefresh => 'Onyesha upya';
 
   @override
-  String get nearbyFitAll => 'Onyesha vyote';
+  String get nearbyFitAll => 'Onyesha wote';
 
   @override
   String get nearbyNoTechniciansFound => 'Hakuna mafundi waliopatikana';
@@ -954,10 +990,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get techMapMaps => 'Ramani';
 
   @override
-  String get techMapOnline => 'Yupo mtandaoni';
+  String get techMapOnline => 'Yuko mtandaoni';
 
   @override
-  String get techMapOffline => 'Hayupo mtandaoni';
+  String get techMapOffline => 'Hayuko mtandaoni';
 
   @override
   String get pickerTitle => 'Chagua eneo';
@@ -1002,7 +1038,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get pickerRemove => 'Ondoa';
 
   @override
-  String get pickerGettingAddress => 'Inapata anwani…';
+  String get pickerGettingAddress => 'Inatafuta anwani…';
 
   @override
   String get pickerTapMapHint => 'Gusa ramani au tafuta mahali';
@@ -1086,7 +1122,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get nearbyAll => 'Zote';
 
   @override
-  String get nearbySearchFailed => 'Utafutaji umeshindikana. Tafadhali angalia mtandao wako ujaribu tena.';
+  String get nearbySearchFailed => 'Utafutaji umeshindikana. Tafadhali angalia mtandao wako kisha ujaribu tena.';
 
   @override
   String get nearbyInvalidLocation => 'Eneo ulilochagua si sahihi. Tafadhali jaribu tena.';
@@ -1210,16 +1246,16 @@ class AppLocalizationsSw extends AppLocalizations {
   String get msgDeleted => 'Ujumbe huu umefutwa';
 
   @override
-  String get tapToRetry => 'Gusa kujaribu tena';
+  String get tapToRetry => 'Gusa ili ujaribu tena';
 
   @override
   String get notSent => 'Haijatumwa';
 
   @override
-  String get editProfile => 'Hariri Profaili';
+  String get editProfile => 'Hariri Wasifu';
 
   @override
-  String get editProfileTitle => 'Hariri Profaili';
+  String get editProfileTitle => 'Hariri Wasifu';
 
   @override
   String get updateInfo => 'Sasisha Taarifa Zako';
@@ -1228,10 +1264,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get saveChanges => 'Hifadhi Mabadiliko';
 
   @override
-  String get profileUpdated => 'Profaili imesasishwa';
+  String get profileUpdated => 'Wasifu umesasishwa';
 
   @override
-  String get updateFailed => 'Kusasisha kumeshindwa';
+  String get updateFailed => 'Imeshindwa kusasisha';
 
   @override
   String get guest => 'Mgeni';
@@ -1240,7 +1276,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get technician => 'Fundi';
 
   @override
-  String get technicianNotFound => 'Fundi hapatikani';
+  String get technicianNotFound => 'Fundi hajapatikana';
 
   @override
   String get about => 'Kuhusu';
@@ -1285,10 +1321,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get servicesUpdated => 'Huduma zimesasishwa';
 
   @override
-  String get pushNotifications => 'Arifa za Kusukuma';
+  String get pushNotifications => 'Arifa za Simu';
 
   @override
-  String get receiveAlerts => 'Pokea arifa kuhusu maombi na sasisho';
+  String get receiveAlerts => 'Pokea arifa kuhusu maombi na taarifa mpya';
 
   @override
   String get language => 'Lugha';
@@ -1300,10 +1336,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get aboutUs => 'Kuhusu Sisi';
 
   @override
-  String get faq => 'Maswali Yanayoulizwa Sana';
+  String get faq => 'Maswali Yanayoulizwa Mara kwa Mara';
 
   @override
-  String get terms => 'Masharti na Sheria';
+  String get terms => 'Masharti na Vigezo';
 
   @override
   String get contactUs => 'Wasiliana Nasi';
@@ -1327,13 +1363,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get requestSent => 'Ombi limetumwa kwa mafanikio!';
 
   @override
-  String get preparingRequest => 'Kuandaa ombi lako...';
+  String get preparingRequest => 'Inaandaa ombi lako...';
 
   @override
-  String get validatingDetails => 'Kuthibitisha maelezo...';
+  String get validatingDetails => 'Inathibitisha maelezo...';
 
   @override
-  String get creatingRequest => 'Kuunda ombi la huduma...';
+  String get creatingRequest => 'Inaunda ombi la huduma...';
 
   @override
   String get failedToSubmit => 'Imeshindwa kutuma ombi.';
@@ -1342,7 +1378,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get describeIssue => 'Elezea tatizo lako';
 
   @override
-  String get describeHint => 'mfano. AC yangu haipoi...';
+  String get describeHint => 'mfano: AC yangu haipoozi...';
 
   @override
   String get submitRequest => 'Tuma Ombi';
@@ -1384,13 +1420,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get postedOn => 'Ilichapishwa tarehe';
 
   @override
-  String get likes => 'Vipendwa';
+  String get likes => 'Wanaopenda';
 
   @override
   String get like => 'Penda';
 
   @override
-  String get unlike => 'Toka kwenye Pendwa';
+  String get unlike => 'Acha kupenda';
 
   @override
   String get share => 'Shiriki';
@@ -1432,10 +1468,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get myPosts => 'Machapisho Yangu';
 
   @override
-  String get portfolio => 'Kwingineko';
+  String get portfolio => 'Kazi Zilizofanywa';
 
   @override
-  String get noPortfolioItems => 'Hakuna vitu kwenye kwingineko.';
+  String get noPortfolioItems => 'Hakuna kazi zilizoonyeshwa.';
 
   @override
   String get notifications => 'Arifa';
@@ -1453,13 +1489,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get noConversationsYet => 'Hakuna mazungumzo bado';
 
   @override
-  String get startChattingWithFundis => 'Anza kuzungumza na mafundi karibu nawe';
+  String get startChattingWithFundis => 'Anza kuzungumza na mafundi walio karibu nawe';
 
   @override
   String get noMessagesYet => 'Hakuna ujumbe bado';
 
   @override
-  String get sayHelloToStart => 'Sema hello kuanza mazungumzo';
+  String get sayHelloToStart => 'Sema habari ili kuanza mazungumzo';
 
   @override
   String get typeAMessage => 'Andika ujumbe...';
@@ -1474,7 +1510,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get messageDeleted => 'Ujumbe umefutwa';
 
   @override
-  String get deleteMessage => 'Futa ujumbe?';
+  String get deleteMessage => 'Futa Ujumbe';
 
   @override
   String get areYouSureDeleteMessage => 'Una uhakika unataka kufuta ujumbe huu?';
@@ -1489,7 +1525,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get failedToSendFile => 'Imeshindwa kutuma faili';
 
   @override
-  String get voiceRecordingComingSoon => 'Kurekodi sauti inakuja hivi karibuni!';
+  String get voiceRecordingComingSoon => 'Kurekodi sauti kunakuja hivi karibuni!';
 
   @override
   String get messageReactionAdded => 'Mwitikio umeongezwa';
@@ -1498,7 +1534,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get messageReactionRemoved => 'Mwitikio umeondolewa';
 
   @override
-  String get typing => 'anaandika…';
+  String get typing => 'Anaandika...';
 
   @override
   String get download => 'Pakua';
@@ -1522,7 +1558,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get connecting => 'Inaunganisha...';
 
   @override
-  String get disconnected => 'Imeondolewa';
+  String get disconnected => 'Muunganisho umekatika';
 
   @override
   String get reconnecting => 'Inaunganisha tena...';
@@ -1543,25 +1579,25 @@ class AppLocalizationsSw extends AppLocalizations {
   String get phoneNumbers => 'Namba za Simu';
 
   @override
-  String get noFaqs => 'Hakuna Maswali Yanayoulizwa Sana.';
+  String get noFaqs => 'Hakuna maswali yaliyopo.';
 
   @override
-  String get welcomeFundi => 'Tafuta Fundi wa Kuaminika';
+  String get welcomeFundi => 'Pata Mafundi Wanaoaminika';
 
   @override
-  String get findTrustedDesc => 'Ungana na fundi walio na uthibitisho na uzoefu karibu nawe. Omba huduma kama vile ukarabati wa AC, mabomba, na mengine.';
+  String get findTrustedDesc => 'Ungana na mafundi waliothibitishwa na wenye uzoefu karibu nawe. Omba huduma kama ukarabati wa AC, mabomba na nyinginezo.';
 
   @override
   String get requestTrack => 'Omba na Fuatilia';
 
   @override
-  String get requestTrackDesc => 'Tuma ombi la huduma, kubaliwa na fundi, na fuata hali kwa wakati halisi. Rahisi, haraka, na ya kuaminika.';
+  String get requestTrackDesc => 'Tuma ombi la huduma, likubaliwe na fundi, kisha ufuatilie hali yake papo hapo. Rahisi, haraka na ya kuaminika.';
 
   @override
   String get getStarted => 'Anza';
 
   @override
-  String get next => 'Inayofuata';
+  String get next => 'Endelea';
 
   @override
   String get skip => 'Ruka';
@@ -1588,23 +1624,23 @@ class AppLocalizationsSw extends AppLocalizations {
   String get servicesAndRate => 'Huduma na Kiwango';
 
   @override
-  String get searchPlaceFirst => 'Tafuta eneo kwanza ili kuiona kwenye ramani.';
+  String get searchPlaceFirst => 'Tafuta eneo kwanza ili kuliona kwenye ramani.';
 
   @override
-  String get searchPlaceHint => 'Rudi nyuma na utafute eneo kuona mafundi karibu.';
+  String get searchPlaceHint => 'Rudi nyuma na utafute eneo ili kuona mafundi walio karibu.';
 
   @override
   String get aiAssistant => 'Msaidizi wa AI';
 
   @override
-  String get pleaseEnterLocation => 'Tafadhali ingiza mahali';
+  String get pleaseEnterLocation => 'Tafadhali weka eneo';
 
   @override
   String get searchServiceHint => 'Tafuta huduma (mfano mabomba, umeme...)';
 
   @override
   String noFundisForService(String service) {
-    return 'Hakuna mafundi kwa $service';
+    return 'Hakuna mafundi wa $service';
   }
 
   @override
@@ -1614,7 +1650,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get refreshFailed => 'Imeshindwa kusasisha data';
 
   @override
-  String get pullToRefresh => 'Buruta ili kufresha';
+  String get pullToRefresh => 'Vuta chini ili kusasisha';
 
   @override
   String get loading => 'Inapakia...';
@@ -1671,7 +1707,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get noJobsMatchFilter => 'Hakuna kazi zinazolingana na kichujio chako';
 
   @override
-  String get noContactDetails => 'Hakuna maelezo ya mawasiliano yaliyopatikana kwa fundi huyu.';
+  String get noContactDetails => 'Hakuna maelezo ya mawasiliano ya fundi huyu.';
 
   @override
   String get contactFundi => 'Wasiliana na Fundi';
@@ -1689,10 +1725,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get message => 'Ujumbe';
 
   @override
-  String get reply => 'Jibu';
+  String get reply => 'Jibu…';
 
   @override
-  String get sayHello => 'Sema habari kuanza mazungumzo';
+  String get sayHello => 'Sema habari ili kuanza mazungumzo';
 
   @override
   String get noArchivedChats => 'Hakuna mazungumzo yaliyohifadhiwa';
@@ -1704,15 +1740,15 @@ class AppLocalizationsSw extends AppLocalizations {
   String get findTechnicians => 'Tafuta mafundi';
 
   @override
-  String get unread => 'Ambazo hazijasomwa';
+  String get unread => 'Hayajasomwa';
 
   @override
   String unreadCount(int count) {
-    return 'Ambazo hazijasomwa $count';
+    return 'Hayajasomwa $count';
   }
 
   @override
-  String get pinned => 'Zilizobandikwa';
+  String get pinned => 'Yaliyobandikwa';
 
   @override
   String get pinChat => 'Bandika mazungumzo';
@@ -1735,7 +1771,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get deleteChatWarning => 'Ujumbe wote na faili zote kwenye mazungumzo haya zitafutwa kwa wote wawili.';
+  String get deleteChatWarning => 'Ujumbe wote na faili zote kwenye mazungumzo haya zitafutwa kwa nyote wawili.';
 
   @override
   String get chatArchived => 'Mazungumzo yamehifadhiwa';
@@ -1759,7 +1795,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get newUpdates => 'Mpya';
 
   @override
-  String get viewedUpdates => 'Zilizoangaliwa';
+  String get viewedUpdates => 'Yaliyoangaliwa';
 
   @override
   String newPosts(int count) {
@@ -1777,10 +1813,10 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get mediaLinksDocs => 'Vyombo vya habari, viungo na nyaraka';
+  String get mediaLinksDocs => 'Midia, viungo na hati';
 
   @override
-  String get starredMessages => 'Ujumbe uliowekwa alama';
+  String get starredMessages => 'Ujumbe uliowekwa nyota';
 
   @override
   String pinnedXOfY(int current, int total) {
@@ -1795,7 +1831,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String fileTooLarge(int max) {
-    return 'Faili ni kubwa mno. Kiwango cha juu ni $max MB kwa aina hii.';
+    return 'Faili ni kubwa mno. Kiwango cha juu ni MB $max kwa aina hii.';
   }
 
   @override
@@ -1808,10 +1844,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get video => 'Video';
 
   @override
-  String get document => 'Nyaraka';
+  String get document => 'Hati';
 
   @override
-  String get fileSizeHint => 'Picha 5 MB · Video 20 MB · Faili 15 MB';
+  String get fileSizeHint => 'Picha MB 5 · Video MB 20 · Faili MB 15';
 
   @override
   String get messagePinned => 'Ujumbe umebandikwa';
@@ -1820,10 +1856,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get messageUnpinned => 'Ujumbe umebanduliwa';
 
   @override
-  String get starred => 'Imewekwa alama';
+  String get starred => 'Umewekwa nyota';
 
   @override
-  String get removedFromStarred => 'Imeondolewa kwenye alama';
+  String get removedFromStarred => 'Umeondolewa kwenye nyota';
 
   @override
   String deleteMessages(int count) {
@@ -1848,42 +1884,42 @@ class AppLocalizationsSw extends AppLocalizations {
   String get you => 'Wewe';
 
   @override
-  String get thisMessageWasDeleted => 'Ujumbe huu ulifutwa';
+  String get thisMessageWasDeleted => 'Ujumbe huu umefutwa';
 
   @override
   String get messageInfo => 'Taarifa za ujumbe';
 
   @override
-  String get read => 'Imesomwa';
+  String get read => 'Umesomwa';
 
   @override
-  String get delivered => 'Imefikishwa';
+  String get delivered => 'Umefikishwa';
 
   @override
-  String get sent => 'Imetumwa';
+  String get sent => 'Umetumwa';
 
   @override
   String reactionsCount(int count) {
-    return 'Majibu · $count';
+    return 'Miitikio · $count';
   }
 
   @override
   String get couldNotLoadInfo => 'Imeshindwa kupakia taarifa';
 
   @override
-  String get noMedia => 'Hakuna vyombo vya habari';
+  String get noMedia => 'Hakuna midia';
 
   @override
-  String get noDocs => 'Hakuna nyaraka';
+  String get noDocs => 'Hakuna hati';
 
   @override
   String get noLinks => 'Hakuna viungo';
 
   @override
-  String get media => 'Vyombo vya habari';
+  String get media => 'Midia';
 
   @override
-  String get docs => 'Nyaraka';
+  String get docs => 'Hati';
 
   @override
   String get links => 'Viungo';
@@ -1892,7 +1928,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get saveShare => 'Hifadhi / shiriki';
 
   @override
-  String get noChatsToForward => 'Hakuna mazungumzo ya kutumia mbele';
+  String get noChatsToForward => 'Hakuna mazungumzo ya kutumia ujumbe mbele';
 
   @override
   String get forwardMsgTo => 'Tuma ujumbe mbele kwa…';
@@ -1924,16 +1960,16 @@ class AppLocalizationsSw extends AppLocalizations {
   String get unpin => 'Bandua';
 
   @override
-  String get star => 'Weka alama';
+  String get star => 'Weka nyota';
 
   @override
-  String get unstar => 'Ondoa alama';
+  String get unstar => 'Ondoa nyota';
 
   @override
   String get save => 'Hifadhi';
 
   @override
-  String get noStarredMessages => 'Hakuna ujumbe uliowekwa alama';
+  String get noStarredMessages => 'Hakuna ujumbe uliowekwa nyota';
 
   @override
   String get file => 'Faili';
@@ -1962,28 +1998,28 @@ class AppLocalizationsSw extends AppLocalizations {
   String get fundiLabel => 'Fundi';
 
   @override
-  String get createdOn => 'Imeundwa';
+  String get createdOn => 'Iliundwa';
 
   @override
-  String get completedOn => 'Imekamilika';
+  String get completedOn => 'Ilikamilika';
 
   @override
   String get searchByFundiName => 'Tafuta kwa jina la fundi...';
 
   @override
-  String get checkBackLater => 'Angalia baadaye kwa masasisho kutoka kwa mafundi wetu.';
+  String get checkBackLater => 'Rudi baadaye kupata taarifa mpya kutoka kwa mafundi wetu.';
 
   @override
   String get noPostsMatch => 'Hakuna machapisho yanayolingana na';
 
   @override
-  String get tapToPlayVideo => 'Gusa kucheza video';
+  String get tapToPlayVideo => 'Gusa ili kucheza video';
 
   @override
-  String get tapToPayForJob => 'Gusa Kulipa Kazi';
+  String get tapToPayForJob => 'Gusa Kulipia Kazi';
 
   @override
-  String get payForJobConfirm => 'Je, unataka kulipa kazi?';
+  String get payForJobConfirm => 'Je, unataka kulipia kazi?';
 
   @override
   String get confirm => 'Nenda Kulipa';
@@ -1992,7 +2028,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get startedOn => 'Ilianza';
 
   @override
-  String get completedOnLabel => 'Imekamilika';
+  String get completedOnLabel => 'Ilikamilika';
 
   @override
   String get descriptionLabel => 'Maelezo';
@@ -2004,42 +2040,54 @@ class AppLocalizationsSw extends AppLocalizations {
   String get payForJob => 'Lipia Kazi';
 
   @override
-  String get confirmCompletion => 'Thibitisha Ukamilishaji';
+  String get jobCompleteConfirmTitle => 'Thibitisha kukamilika kwa kazi';
 
   @override
-  String get sendingSmsCode => 'Inatuma Msimbo wa SMS…';
+  String get jobCompleteConfirmBody => 'Thibitisha kuwa fundi amemaliza kazi hii. Kwa usalama wako, utaombwa kuweka msimbo mfupi wa uthibitisho ili kukamilisha.';
 
   @override
-  String get jobCompletedSuccess => 'Kazi imekamilika kwa mafanikio!';
+  String get jobCompleteConfirmAction => 'Ndiyo, imekamilika';
 
   @override
-  String get jobNotFound => 'Kazi haipatikani';
+  String get jobCompleteNotYet => 'Bado';
 
   @override
-  String get couldNotSendSms => 'Imeshindwa kutuma msimbo wa uthibitishaji kwa SMS.';
+  String get confirmCompletion => 'Thibitisha kukamilika kwa kazi';
 
   @override
-  String get enterSixDigitCode => 'Ingiza msimbo wa tarakimu 6 uliopokea kwa SMS.';
+  String get confirmCompletionTitle => 'Thibitisha kukamilika';
 
   @override
-  String get invalidCodeTryAgain => 'Msimbo si sahihi. Angalia SMS na ujaribu tena.';
+  String get sendingSmsCode => 'Inatuma msimbo…';
 
   @override
-  String get couldNotResendSms => 'Imeshindwa kutuma tena msimbo wa SMS.';
+  String get jobCompletedSuccess => 'Kazi imekamilika na fundi amelipwa kiotomatiki. Asante!';
 
   @override
-  String get enterSmsCodeHint => 'Ingiza msimbo wa tarakimu 6 uliotumwa kwa SMS kwenye simu yako ili kuthibitisha ukamilishaji.';
+  String get jobNotFound => 'Kazi haijapatikana';
 
   @override
-  String get verifyAndComplete => 'Thibitisha na Ukamilishe';
+  String get couldNotSendSms => 'Hatukuweza kutuma msimbo. Tafadhali jaribu tena.';
+
+  @override
+  String get enterSixDigitCode => 'Weka msimbo wa tarakimu 6';
+
+  @override
+  String get invalidCodeTryAgain => 'Msimbo si sahihi. Tafadhali jaribu tena.';
+
+  @override
+  String get couldNotResendSms => 'Hatukuweza kutuma msimbo tena. Tafadhali jaribu tena.';
+
+  @override
+  String get enterSmsCodeHint => 'Weka msimbo wa tarakimu 6 uliotumwa kwenye simu yako kwa SMS.';
+
+  @override
+  String get verifyAndComplete => 'Thibitisha na kamilisha';
 
   @override
   String resendIn(int seconds) {
     return 'Tuma tena baada ya sekunde $seconds';
   }
-
-  @override
-  String get confirmCompletionTitle => 'Thibitisha Ukamilishaji';
 
   @override
   String get completionCodeHint => '------';
@@ -2158,13 +2206,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get gateCustomerTitle => 'Ingia kama Mteja';
 
   @override
-  String get gateCustomerSubtitle => 'Mpate Fundi aliye karibu nawe';
+  String get gateCustomerSubtitle => 'Pata Fundi aliye karibu nawe';
 
   @override
   String get gateFundiTitle => 'Ingia kama Fundi';
 
   @override
-  String get gateFundiSubtitle => 'Simamia kazi, maombi na kazi zako';
+  String get gateFundiSubtitle => 'Simamia kazi, maombi na wasifu';
 
   @override
   String get gateGoHome => 'Rudi Mwanzo';
@@ -2179,40 +2227,28 @@ class AppLocalizationsSw extends AppLocalizations {
   String get chatOpenFailed => 'Imeshindwa kufungua mazungumzo. Jaribu tena.';
 
   @override
-  String get secureChatMarkComplete => 'Baada ya kazi kumalizika, weka kama imekamilika kwenye programu.';
+  String get signInToReadBlog => 'Ingia au fungua akaunti ili kusoma blogu na vidokezo vyetu.';
 
   @override
-  String get secureChatOtpToFundi => 'Mfumo hutuma OTP kwa fundi ili athibitishe.';
+  String get signInToRequests => 'Ingia au fungua akaunti ili kutuma na kufuatilia maombi yako ya huduma.';
 
   @override
-  String get secureChatFundiConfirm => 'Fundi anathibitisha kazi imekamilika kwa kutumia OTP.';
+  String get signInToJobs => 'Ingia au fungua akaunti ili kuona na kusimamia kazi zako.';
 
   @override
-  String get secureChatAutoPay => 'Mara baada ya kuthibitishwa, mfumo hulipa fundi kiotomatiki.';
+  String get signInToProfile => 'Ingia au fungua akaunti ili kuona na kuhariri wasifu wako.';
 
   @override
-  String get signInToReadBlog => 'Ingia au unda akaunti ili kusoma blogu na vidokezo vyetu.';
+  String get signInToTickets => 'Ingia au fungua akaunti ili kuona tiketi zako.';
 
   @override
-  String get signInToRequests => 'Ingia au unda akaunti ili kutuma na kufuatilia maombi yako ya huduma.';
+  String get signInToChat => 'Ingia au fungua akaunti ili kuzungumza na mafundi.';
 
   @override
-  String get signInToJobs => 'Ingia au unda akaunti ili kuona na kusimamia kazi zako.';
+  String get signInToNotifications => 'Ingia au fungua akaunti ili kuona arifa zako.';
 
   @override
-  String get signInToProfile => 'Ingia au unda akaunti ili kuona na kuhariri profaili yako.';
-
-  @override
-  String get signInToTickets => 'Ingia au unda akaunti ili kuona tiketi zako.';
-
-  @override
-  String get signInToChat => 'Ingia au unda akaunti ili kuzungumza na mafundi.';
-
-  @override
-  String get signInToNotifications => 'Ingia au unda akaunti ili kuona arifa zako.';
-
-  @override
-  String get signInToRefresh => 'Ingia au unda akaunti ili kusasisha data yako.';
+  String get signInToRefresh => 'Ingia au fungua akaunti ili kusasisha data yako.';
 
   @override
   String get guestUser => 'Mtumiaji Mgeni';
@@ -2221,7 +2257,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get notLoggedIn => 'Hujaingia';
 
   @override
-  String get caughtUp => 'Umeshafika mwisho';
+  String get caughtUp => 'Umeshaona yote';
 
   @override
   String get notifyWhenNew => 'Tutakujulisha kukiwa na kitu kipya.';
@@ -2240,6 +2276,53 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get notificationLabel => 'Arifa';
+
+  @override
+  String get serviceLabel => 'Huduma';
+
+  @override
+  String get jobNumberLabel => 'Namba ya Kazi';
+
+  @override
+  String get fundiNameLabel => 'Fundi';
+
+  @override
+  String get placeLabel => 'Eneo';
+
+  @override
+  String get statusLabel => 'Hali';
+
+  @override
+  String get categoryLabel => 'Kategoria';
+
+  @override
+  String get timeLabel => 'Muda';
+
+  @override
+  String get completeJobTitle => 'Thibitisha Kukamilika kwa Kazi';
+
+  @override
+  String get completeJobBody => 'Sasa unaenda kuweka kazi hii kuwa imekamilika. Endelea tu kama fundi amemaliza kazi.';
+
+  @override
+  String get completeJobSmsNote => 'Tutatuma msimbo wa tarakimu 6 kwa SMS. Uweke ili kukamilisha.';
+
+  @override
+  String get completeJobAction => 'Ndiyo, Kamilisha Kazi';
+
+  @override
+  String otpAskFundiForCode(String name, String jobNumber) {
+    return 'Muombe $name msimbo wa tarakimu 6 kisha uuweke hapa ili kufunga kazi $jobNumber.';
+  }
+
+  @override
+  String get otpLater => 'Baadaye';
+
+  @override
+  String get otpConfirm => 'Thibitisha';
+
+  @override
+  String get completeJobAutoPayNote => 'Baada ya kuweka kazi kama imekamilika, fundi atalipwa kiotomatiki na mfumo.';
 
   @override
   String get unreadNotifications => 'arifa ambazo hazijasomwa';

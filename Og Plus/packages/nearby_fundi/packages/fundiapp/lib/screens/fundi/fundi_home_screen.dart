@@ -1009,54 +1009,8 @@ class _FundiDrawer extends StatelessWidget {
               ),
             ),
 
-            // ── Logout ──────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-              child: Material(
-                color: AppTheme.error.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(18),
-                child: InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                    onLogout();
-                  },
-                  borderRadius: BorderRadius.circular(18),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppTheme.error.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: const Icon(
-                            Icons.logout_rounded,
-                            color: AppTheme.error,
-                            size: 21,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Text(
-                          l10n.logout,
-                          style: const TextStyle(
-                            inherit: true,
-                            color: AppTheme.error,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            // ── Logout section REMOVED as requested ─────────
+            // Logout is now only accessible via the Settings (Profile) tab.
           ],
         ),
       ),
