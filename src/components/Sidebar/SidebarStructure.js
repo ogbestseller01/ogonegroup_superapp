@@ -362,6 +362,12 @@ export function getSidebarStructure(hasPermission, globalT = identityT, lang = '
       icon: <QrCodeIcon />,
       ...THEME_TOKENS,
     }),
+    ...addIf(hasPermission('app-download-qrs.view'), {
+      label: lang === 'sw' ? 'QR za Kupakua App' : 'App Download QR',
+      link: '/app/app-download-qr',
+      icon: <QrCodeIcon />,
+      ...THEME_TOKENS,
+    }),
     ...addIf(hasPermission('system-updates.manage'), {
       label: t('sidebar.systemUpdates'),
       link: '/app/system-updates',

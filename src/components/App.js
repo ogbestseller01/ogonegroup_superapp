@@ -58,6 +58,9 @@ import SmsLogsList from 'pages/sms/SmsLogsList';
 // Mini App QR Pages
 import MiniAppQrList from 'pages/miniappqr/MiniAppQrList';
 
+// App Download QR Page
+import AppDownloadQrList from 'pages/appdownloadqr/AppDownloadQrList';
+
 // Banners Page
 import BannerList from 'pages/banners/BannerList';
 
@@ -95,6 +98,7 @@ import {
 import { PrivacyPolicyProvider } from 'context/PrivacyPolicyContext';
 import { SmsProvider } from 'context/SmsContext';
 import { MiniAppQrProvider } from 'context/MiniAppQrContext';
+import { AppDownloadQrProvider } from 'context/AppDownloadQrContext';
 import { BannerProvider } from 'context/BannerContext';
 import { SystemUpdateProvider } from 'context/SystemUpdateContext';
 
@@ -195,6 +199,7 @@ function AppContent() {
                 <Route path="sms-logs" element={<SmsLogsList />} />
 
                 <Route path="miniappqr" element={<MiniAppQrList />} />
+                <Route path="app-download-qr" element={<AppDownloadQrList />} />
                 <Route path="banners" element={<BannerList />} />
                 <Route path="system-updates" element={<SystemUpdatesList />} />
 
@@ -251,6 +256,7 @@ const PROVIDERS = [
     SubscriptionProvider,
     SmsProvider,
     MiniAppQrProvider,
+    AppDownloadQrProvider,
     BannerProvider,
     SystemUpdateProvider,
 ];
