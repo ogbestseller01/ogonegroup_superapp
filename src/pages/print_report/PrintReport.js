@@ -1,9 +1,9 @@
 // src/pages/print_report/PrintReport.jsx
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import {
-    Box, Paper, Typography, Button, Grid, TextField, MenuItem,
+    Box, Paper, Typography, Button, TextField, MenuItem,
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
-    CircularProgress, Stack, Divider, InputAdornment, IconButton
+    CircularProgress, Stack, InputAdornment, IconButton
 } from '@mui/material';
 import {
     Print as PrintIcon,
@@ -14,6 +14,7 @@ import {
     Clear as ClearIcon,
 } from '@mui/icons-material';
 import { usePrintReportManagement } from 'hooks/usePrintReport';
+import { reportService } from 'services/report.service';
 import { useLanguage } from 'context/LanguageContext';
 import { showSnackbar } from 'utils/snackbar';
 import { format } from 'date-fns';
@@ -21,6 +22,9 @@ import { tReport } from './printreportslang';
 import appConfig from '../../config';
 
 const colors = appConfig.app.colors;
+
+// These domains come from ReportController (/v12/reports), which includes the request description
+const V12_DOMAINS = ['jobs', 'tickets'];
 
 export default function PrintReport() {
     const { language } = useLanguage();
@@ -33,6 +37,8 @@ export default function PrintReport() {
         { value: 'technicians', label: t('report.domain.technicians') },
         { value: 'requests', label: t('report.domain.requests') },
         { value: 'jobs', label: t('report.domain.jobs') },
+        // Falls back to 'Tickets' if the translation key is not in printreportslang
+        { value: 'tickets', label: [undefined, '', 'report.domain.tickets'].includes(t('report.domain.tickets')) ? 'Tickets' : t('report.domain.tickets') },
         { value: 'reviews', label: t('report.domain.reviews') },
         { value: 'posts', label: t('report.domain.posts') },
     ], [language]);
@@ -46,18 +52,23 @@ export default function PrintReport() {
         { value: 'FINANCE', label: 'Finance' },
     ];
 
-    const JOB_STATUSES = [
-        { value: 'pending', label: 'Pending' },
-        { value: 'on-progress', label: 'On Progress' },
-        { value: 'completed', label: 'Completed' },
-    ];
-
-    const REQUEST_STATUSES = [
-        { value: 'pending', label: 'Pending' },
-        { value: 'accepted', label: 'Accepted' },
-        { value: 'rejected', label: 'Rejected' },
-        { value: 'cancelled', label: 'Cancelled' },
-    ];
+    const STATUS_OPTIONS = {
+        jobs: [
+            { value: 'pending', label: 'Pending' },
+            { value: 'on-progress', label: 'On Progress' },
+            { value: 'completed', label: 'Completed' },
+        ],
+        tickets: [
+            { value: 'on-progress', label: 'On Progress' },
+            { value: 'completed', label: 'Completed' },
+        ],
+        requests: [
+            { value: 'pending', label: 'Pending' },
+            { value: 'accepted', label: 'Accepted' },
+            { value: 'rejected', label: 'Rejected' },
+            { value: 'cancelled', label: 'Cancelled' },
+        ],
+    };
 
     const [domain, setDomain] = useState('users');
     const [dateFrom, setDateFrom] = useState(format(new Date(), 'yyyy-MM-01'));
@@ -67,6 +78,10 @@ export default function PrintReport() {
     const [status, setStatus] = useState('');
     const [exporting, setExporting] = useState(null);
     const [data, setData] = useState(null);
+    const [v12Loading, setV12Loading] = useState(false);
+    const latestRequest = useRef(0);
+
+    const isV12 = V12_DOMAINS.includes(domain);
 
     const reportTitle = useMemo(() => {
         const domainName = DOMAINS.find(d => d.value === domain)?.label || 'Report';
@@ -81,13 +96,40 @@ export default function PrintReport() {
         return () => { document.title = 'Nearby Fundi'; };
     }, [reportTitle]);
 
-    const fetchReport = async () => {
-        clearError?.();
-        const params = { domain, from: dateFrom, to: dateTo, search: search || undefined };
+    const buildParams = () => {
+        const params = { from: dateFrom, to: dateTo, search: search || undefined };
+        // ReportController expects ?type=, the older print endpoint expects ?domain=
+        if (isV12) params.type = domain;
+        else params.domain = domain;
         if (domain === 'users' && role) params.role = role;
         if (status) params.status = status;
-        const result = await getReportData(params);
+        return params;
+    };
+
+    const fetchReport = async () => {
+        const requestId = ++latestRequest.current;
+        clearError?.();
+        setData(null);
+        setV12Loading(isV12);
+
+        let result;
+        try {
+            if (isV12) {
+                const res = await reportService.getDetailed({ ...buildParams(), view: 'table' });
+                result = res.data?.data ?? res.data;
+            } else {
+                result = await getReportData(buildParams());
+            }
+        } catch (err) {
+            if (requestId === latestRequest.current) {
+                showSnackbar({ type: 'error', message: err?.response?.data?.message || 'Failed to load report.' });
+            }
+        }
+
+        // Ignore a slow response if the user has already changed the filters
+        if (requestId !== latestRequest.current) return;
         setData(result || { columns: [], rows: [] });
+        setV12Loading(false);
     };
 
     useEffect(() => {
@@ -97,10 +139,8 @@ export default function PrintReport() {
     const handleExport = async (fmt) => {
         setExporting(fmt);
         try {
-            const params = { domain, from: dateFrom, to: dateTo, search: search || undefined, format: fmt };
-            if (domain === 'users' && role) params.role = role;
-            if (status) params.status = status;
-            const res = await exportReport(params);
+            const params = { ...buildParams(), format: fmt };
+            const res = isV12 ? await reportService.exportReport(params) : await exportReport(params);
             const url = window.URL.createObjectURL(new Blob([res.data]));
             const link = document.createElement('a');
             link.href = url;
@@ -121,8 +161,18 @@ export default function PrintReport() {
 
     const columns = data?.columns || [];
     const rows = data?.rows || [];
-    const showJobStatus = domain === 'jobs';
-    const showRequestStatus = domain === 'requests';
+    const statusOptions = STATUS_OPTIONS[domain];
+    const isLoading = isV12 ? v12Loading : loading;
+
+    // Give the description more room on jobs and tickets
+    const columnWidth = (label) => {
+        if (!isV12) return undefined;
+        if (label === 'No.') return '5%';
+        if (label.includes('Description')) return '28%';
+        return undefined;
+    };
+
+    const selectSx = { '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'action.hover', '& fieldset': { borderColor: 'transparent' }, '&:hover fieldset': { borderColor: 'divider' } } };
 
     return (
         <Box sx={{ width: '100%', p: { xs: 1.5, sm: 2.5 }, m: 0, bgcolor: 'background.default' }}>
@@ -153,7 +203,7 @@ export default function PrintReport() {
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap" useFlexGap>
                     <TextField
                         select size="small" value={domain} onChange={(e) => { setDomain(e.target.value); setRole(''); setStatus(''); }}
-                        sx={{ minWidth: { xs: '100%', sm: 200 }, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'action.hover', '& fieldset': { borderColor: 'transparent' }, '&:hover fieldset': { borderColor: 'divider' } } }}
+                        sx={{ minWidth: { xs: '100%', sm: 200 }, ...selectSx }}
                     >
                         {DOMAINS.map(d => <MenuItem key={d.value} value={d.value}>{d.label}</MenuItem>)}
                     </TextField>
@@ -161,7 +211,7 @@ export default function PrintReport() {
                     {domain === 'users' && (
                         <TextField
                             select size="small" value={role} onChange={(e) => setRole(e.target.value)}
-                            sx={{ minWidth: { xs: '100%', sm: 180 }, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'action.hover', '& fieldset': { borderColor: 'transparent' }, '&:hover fieldset': { borderColor: 'divider' } } }}
+                            sx={{ minWidth: { xs: '100%', sm: 180 }, ...selectSx }}
                             label="Role" InputLabelProps={{ shrink: true }}
                         >
                             <MenuItem value="">All Roles</MenuItem>
@@ -169,14 +219,14 @@ export default function PrintReport() {
                         </TextField>
                     )}
 
-                    {(showJobStatus || showRequestStatus) && (
+                    {statusOptions && (
                         <TextField
                             select size="small" value={status} onChange={(e) => setStatus(e.target.value)}
-                            sx={{ minWidth: { xs: '100%', sm: 180 }, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'action.hover', '& fieldset': { borderColor: 'transparent' }, '&:hover fieldset': { borderColor: 'divider' } } }}
+                            sx={{ minWidth: { xs: '100%', sm: 180 }, ...selectSx }}
                             label="Status" InputLabelProps={{ shrink: true }}
                         >
                             <MenuItem value="">All Statuses</MenuItem>
-                            {(showJobStatus ? JOB_STATUSES : REQUEST_STATUSES).map(s => (
+                            {statusOptions.map(s => (
                                 <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
                             ))}
                         </TextField>
@@ -191,7 +241,7 @@ export default function PrintReport() {
                             startAdornment: (<InputAdornment position="start"><SearchIcon fontSize="small" color="action" /></InputAdornment>),
                             endAdornment: search ? (<InputAdornment position="end"><IconButton size="small" onClick={() => setSearch('')}><ClearIcon fontSize="small" /></IconButton></InputAdornment>) : null,
                         }}
-                        sx={{ minWidth: { xs: '100%', sm: 200 }, '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'action.hover', '& fieldset': { borderColor: 'transparent' }, '&:hover fieldset': { borderColor: 'divider' } } }}
+                        sx={{ minWidth: { xs: '100%', sm: 200 }, ...selectSx }}
                     />
 
                     <Box flexGrow={1} />
@@ -249,8 +299,8 @@ export default function PrintReport() {
                     </Box>
                 </Box>
 
-                {/* DATA TABLE (FIXED LAYOUT & OVERFLOW) */}
-                {loading ? (
+                {/* DATA TABLE */}
+                {isLoading ? (
                     <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
                 ) : rows.length === 0 ? (
                     <Box textAlign="center" py={8} border="1px dashed" borderColor="divider" borderRadius={2}>
@@ -263,7 +313,6 @@ export default function PrintReport() {
                             '@media print': { width: '100% !important', border: '1px solid #ddd !important', overflow: 'visible !important' }
                         }}
                     >
-                        {/* ✅ tableLayout="fixed" prevents columns from pushing each other off the page */}
                         <Table size="small" sx={{ width: '100%', tableLayout: 'fixed' }}>
                             <TableHead>
                                 <TableRow>
@@ -271,8 +320,9 @@ export default function PrintReport() {
                                         <TableCell
                                             key={col.key}
                                             sx={{
+                                                width: columnWidth(col.label),
                                                 fontWeight: 700, bgcolor: 'action.hover', py: 1.5, borderBottom: '2px solid', borderColor: 'divider',
-                                                wordBreak: 'break-word', // ✅ Allows long headers to wrap
+                                                wordBreak: 'break-word',
                                                 '@media print': { bgcolor: '#f5f5f5 !important', color: 'black !important', borderBottom: '2px solid #bbb !important', whiteSpace: 'normal' }
                                             }}
                                         >
@@ -289,8 +339,8 @@ export default function PrintReport() {
                                                 key={col.key}
                                                 sx={{
                                                     py: 1.5, borderBottom: '1px solid', borderColor: 'divider',
-                                                    wordBreak: 'break-word', // ✅ Allows dates like '2026-11-14' to wrap if needed
-                                                    fontSize: '0.85rem', // ✅ Slightly smaller text to fit more
+                                                    wordBreak: 'break-word', verticalAlign: 'top',
+                                                    fontSize: '0.85rem',
                                                     '@media print': { color: 'black !important', borderBottom: '1px solid #eee !important', whiteSpace: 'normal', fontSize: '0.8rem' }
                                                 }}
                                             >
@@ -324,8 +374,8 @@ export default function PrintReport() {
                 @media print {
                     .no-print, .MuiDrawer-root, header, aside, nav { display: none !important; }
                     body, html { background: white !important; margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; }
-                    @page { size: A4 landscape; margin: 0; }
-                    .print-container { padding: 15mm !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+                    @page { size: A4 landscape; margin: 10mm; }
+                    .print-container { padding: 5mm !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
                 }
             `}</style>
         </Box>
