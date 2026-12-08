@@ -52,6 +52,7 @@ use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\ChatExtrasController;
 use App\Http\Controllers\Api\SystemUpdateController;
 use App\Http\Controllers\Api\PrintReportController;
+use App\Http\Controllers\Api\AppDownloadQrController;
 
 // Public device token controller (anonymous super app)
 use App\Http\Controllers\Api\DeviceTokenController;
@@ -817,6 +818,26 @@ Route::prefix('v26')->group(function () {
 Route::prefix('v27')->middleware(['auth:sanctum', 'active.session'])->group(function () {
     Route::get('reports', [PrintReportController::class, 'index']);
     Route::get('reports/export', [PrintReportController::class, 'export']);
+});
+
+// =============================================
+// V28 – APP DOWNLOAD QR
+// =============================================
+Route::prefix('v28')->group(function () {
+    // Public: scan page, store redirect, QR image
+    Route::get('d/{token}', [AppDownloadQrController::class, 'landing'])->middleware('throttle:120,1');
+    Route::get('d/{token}/go/{platform}', [AppDownloadQrController::class, 'go'])
+        ->whereIn('platform', ['ios', 'android'])->middleware('throttle:120,1');
+    Route::get('d/{token}/image', [AppDownloadQrController::class, 'image']);
+
+    Route::middleware(['auth:sanctum', 'active.session'])->prefix('admin')->group(function () {
+        Route::get('app-download-qrs/stats', [AppDownloadQrController::class, 'stats'])->middleware('permission:app-download-qrs.view');
+        Route::get('app-download-qrs', [AppDownloadQrController::class, 'index'])->middleware('permission:app-download-qrs.view');
+        Route::get('app-download-qrs/{id}', [AppDownloadQrController::class, 'show'])->whereNumber('id')->middleware('permission:app-download-qrs.view');
+        Route::post('app-download-qrs', [AppDownloadQrController::class, 'store'])->middleware('permission:app-download-qrs.create');
+        Route::put('app-download-qrs/{id}', [AppDownloadQrController::class, 'update'])->whereNumber('id')->middleware('permission:app-download-qrs.update');
+        Route::delete('app-download-qrs/{id}', [AppDownloadQrController::class, 'destroy'])->whereNumber('id')->middleware('permission:app-download-qrs.delete');
+    });
 });
 
 // =============================================
