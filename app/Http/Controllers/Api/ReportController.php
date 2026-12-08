@@ -3,15 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\BaseApiController;
-use App\Models\ServiceRequest;
-use App\Models\Subscription;
-use App\Models\Technician;
-use App\Models\User;
 use App\Models\Job;
+use App\Models\ServiceRequest;
+use App\Models\Technician;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Traits\FinanceRangeTrait;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -24,8 +24,9 @@ class ReportController extends BaseApiController
 
     public function summary(Request $request)
     {
-        [$start, $end, $range] = $this->resolveRange($request);
+        [$start, $end, $range] = $this->reportRange($request);
         $type = $request->input('type', 'all');
+        $status = $request->input('status');
 
         if ($type !== 'all') {
             if (!$this->isValidType($type)) {
@@ -34,87 +35,51 @@ class ReportController extends BaseApiController
 
             return $this->successResponse(array_merge(
                 ['range' => $this->rangePayload($start, $end, $range), 'type' => $type],
-                $this->buildSummary($type, $request, $start, $end)
+                $this->buildSummary($type, $start, $end, $status)
             ));
         }
 
-        $customers     = $this->buildSummary('customers', $request, $start, $end);
-        $requests      = $this->buildSummary('requests', $request, $start, $end);
-        $technicians   = $this->buildSummary('technicians', $request, $start, $end);
-        $jobs          = $this->buildSummary('jobs', $request, $start, $end);
-        $tickets       = $this->buildSummary('tickets', $request, $start, $end);
+        $summaries = [];
+        $totals = [];
+        foreach (self::DOMAINS as $domain) {
+            $summaries[$domain] = $this->buildSummary($domain, $start, $end, $status);
+            $totals[$domain] = $summaries[$domain]['totals']['count'];
+        }
 
-        return $this->successResponse([
-            'range' => $this->rangePayload($start, $end, $range),
-            'combined_totals' => [
-                'customers'          => $customers['totals']['count'],
-                'requests'           => $requests['totals']['count'],
-                'technicians'        => $technicians['totals']['count'],
-                'jobs'               => $jobs['totals']['count'],
-                'tickets'            => $tickets['totals']['count'],
-            ],
-            'customers'     => $customers,
-            'requests'      => $requests,
-            'technicians'   => $technicians,
-            'jobs'          => $jobs,
-            'tickets'       => $tickets,
-        ]);
+        return $this->successResponse(array_merge([
+            'range'           => $this->rangePayload($start, $end, $range),
+            'combined_totals' => $totals,
+        ], $summaries));
     }
 
     public function trends(Request $request)
     {
-        [$start, $end, $range] = $this->resolveRange($request);
+        [$start, $end, $range] = $this->reportRange($request);
         $granularity = $this->resolveGranularity($request, $range);
-        $unit = $this->bucketUnit($granularity);
         $type = $request->input('type', 'all');
-        $status = $request->input('status');
 
         if ($type !== 'all') {
             if (!$this->isValidType($type)) {
                 return $this->invalidTypeResponse($type);
             }
 
-            $buckets = [];
-            foreach (CarbonPeriod::create($start, "1 {$unit}", $end) as $date) {
-                $bStart = $date->copy()->startOf($unit);
-                $bEnd   = $date->copy()->endOf($unit);
-                $point  = $this->bucketPoint($type, $bStart, $bEnd, $status);
-
-                $buckets[] = array_merge([
-                    'label' => $this->bucketLabel($bStart, $unit),
-                    'date'  => $bStart->toDateString(),
-                ], $point);
-            }
-
             return $this->successResponse([
                 'type'        => $type,
                 'granularity' => $granularity,
-                'buckets'     => $buckets,
+                'buckets'     => $this->buildBuckets($start, $end, $granularity, $type, $request->input('status')),
             ]);
-        }
-
-        $buckets = [];
-        foreach (CarbonPeriod::create($start, "1 {$unit}", $end) as $date) {
-            $bStart = $date->copy()->startOf($unit);
-            $bEnd   = $date->copy()->endOf($unit);
-
-            $buckets[] = [
-                'label'         => $this->bucketLabel($bStart, $unit),
-                'date'          => $bStart->toDateString(),
-                'customers'     => $this->bucketPoint('customers', $bStart, $bEnd, null)['count'],
-                'requests'      => $this->bucketPoint('requests', $bStart, $bEnd, null)['count'],
-                'technicians'   => $this->bucketPoint('technicians', $bStart, $bEnd, null)['count'],
-                'jobs'          => $this->bucketPoint('jobs', $bStart, $bEnd, null)['count'],
-                'tickets'       => $this->bucketPoint('tickets', $bStart, $bEnd, null)['count'],
-            ];
         }
 
         return $this->successResponse([
             'granularity' => $granularity,
-            'buckets'     => $buckets,
+            'buckets'     => $this->buildBuckets($start, $end, $granularity),
         ]);
     }
 
+    /**
+     * Paginated list by default.
+     * With ?view=table it returns { columns, rows } (all rows) for the print screen.
+     */
     public function detailed(Request $request)
     {
         $type = $request->input('type');
@@ -123,101 +88,56 @@ class ReportController extends BaseApiController
             return $this->invalidTypeResponse($type, true);
         }
 
-        [$start, $end] = $this->resolveRange($request);
+        [$start, $end] = $this->reportRange($request);
         $status = $request->input('status');
         $search = $request->input('search');
-        $perPage = $request->input('per_page', 10);
 
-        $query = match ($type) {
-            'customers' => User::role('CUSTOMER')->whereBetween('created_at', [$start, $end]),
-            'requests'  => ServiceRequest::with(['customer', 'technician.user', 'service'])
-                ->whereBetween('created_at', [$start, $end]),
-            'technicians' => Technician::with('user')->whereBetween('created_at', [$start, $end]),
-            'jobs'      => Job::with(['customer', 'technician.user', 'request.service'])
-                ->whereBetween('created_at', [$start, $end]),
-            'tickets'   => Ticket::with(['job.customer', 'job.technician.user'])
-                ->whereBetween('created_at', [$start, $end]),
-        };
-
-        if ($status && $status !== 'all') {
-            $statusColumn = $type === 'technicians' ? 'verification_status' : 'status';
-            $query->where($statusColumn, $status);
-        }
-
-        if ($search) {
-            $this->applySearch($query, $type, $search);
+        if ($request->input('view') === 'table') {
+            return $this->successResponse($this->tableData($type, $start, $end, $status, $search));
         }
 
         return $this->successResponse(
-            $query->orderBy('created_at', 'desc')->paginate($perPage)
+            $this->baseQuery($type, $start, $end, $status, $search)
+                ->orderBy('created_at', 'desc')
+                ->paginate($request->input('per_page', 10))
         );
     }
 
     public function overview(Request $request)
     {
-        [$start, $end, $range] = $this->resolveRange($request);
+        [$start, $end, $range] = $this->reportRange($request);
         [$prevStart, $prevEnd] = $this->previousPeriod($start, $end);
-
-        $current = [
-            'customers'     => $this->buildSummary('customers', $request, $start, $end),
-            'requests'      => $this->buildSummary('requests', $request, $start, $end),
-            'technicians'   => $this->buildSummary('technicians', $request, $start, $end),
-            'jobs'          => $this->buildSummary('jobs', $request, $start, $end),
-            'tickets'       => $this->buildSummary('tickets', $request, $start, $end),
-        ];
-
-        $previous = [
-            'customers'     => $this->buildSummary('customers', $request, $prevStart, $prevEnd),
-            'requests'      => $this->buildSummary('requests', $request, $prevStart, $prevEnd),
-            'technicians'   => $this->buildSummary('technicians', $request, $prevStart, $prevEnd),
-            'jobs'          => $this->buildSummary('jobs', $request, $prevStart, $prevEnd),
-            'tickets'       => $this->buildSummary('tickets', $request, $prevStart, $prevEnd),
-        ];
+        $status = $request->input('status');
 
         $headline = [];
         foreach (self::DOMAINS as $domain) {
+            $current = $this->buildSummary($domain, $start, $end, $status)['totals']['count'];
+            $previous = $this->buildSummary($domain, $prevStart, $prevEnd, $status)['totals']['count'];
+
             $headline[$domain] = [
-                'count'  => $current[$domain]['totals']['count'],
-                'growth' => $this->growth(
-                    $current[$domain]['totals']['count'],
-                    $previous[$domain]['totals']['count']
-                ),
+                'count'  => $current,
+                'growth' => $this->growth($current, $previous),
             ];
         }
 
         $granularity = $this->resolveGranularity($request, $range);
-        $unit = $this->bucketUnit($granularity);
-        $buckets = [];
-        foreach (CarbonPeriod::create($start, "1 {$unit}", $end) as $date) {
-            $bStart = $date->copy()->startOf($unit);
-            $bEnd   = $date->copy()->endOf($unit);
-
-            $buckets[] = [
-                'label'         => $this->bucketLabel($bStart, $unit),
-                'date'          => $bStart->toDateString(),
-                'customers'     => $this->bucketPoint('customers', $bStart, $bEnd, null)['count'],
-                'requests'      => $this->bucketPoint('requests', $bStart, $bEnd, null)['count'],
-                'technicians'   => $this->bucketPoint('technicians', $bStart, $bEnd, null)['count'],
-                'jobs'          => $this->bucketPoint('jobs', $bStart, $bEnd, null)['count'],
-                'tickets'       => $this->bucketPoint('tickets', $bStart, $bEnd, null)['count'],
-            ];
-        }
 
         return $this->successResponse([
-            'range' => $this->rangePayload($start, $end, $range),
+            'range'          => $this->rangePayload($start, $end, $range),
             'previous_range' => $this->rangePayload($prevStart, $prevEnd, null),
-            'headline' => $headline,
-            'trend' => [
+            'headline'       => $headline,
+            'trend'          => [
                 'granularity' => $granularity,
-                'buckets'     => $buckets,
+                'buckets'     => $this->buildBuckets($start, $end, $granularity),
             ],
         ]);
     }
 
     public function export(Request $request)
     {
-        [$start, $end] = $this->resolveRange($request);
+        [$start, $end] = $this->reportRange($request);
         $status = $request->input('status');
+        $search = $request->input('search');
         $format = $request->input('format', 'csv');
         $type = $request->input('type', 'all');
 
@@ -236,11 +156,27 @@ class ReportController extends BaseApiController
             return $this->invalidTypeResponse($type);
         }
 
-        [$headers, $rows, $mapRow, $filename] = $this->exportDataFor($type, $start, $end, $status);
+        [$headers, $rows, $mapRow, $filename] = $this->exportDataFor($type, $start, $end, $status, $search);
 
         return $format === 'xlsx'
             ? $this->exportExcel($rows, $headers, $filename, $mapRow)
             : $this->exportCsv($rows, $headers, $filename, $mapRow);
+    }
+
+    /* ---------------------------------------------------------------- */
+
+    /** Accepts ?from=&to= and otherwise falls back to the trait's range. */
+    private function reportRange(Request $request): array
+    {
+        if ($request->filled('from') && $request->filled('to')) {
+            return [
+                Carbon::parse($request->input('from'))->startOfDay(),
+                Carbon::parse($request->input('to'))->endOfDay(),
+                'custom',
+            ];
+        }
+
+        return $this->resolveRange($request);
     }
 
     private function isValidType(?string $type): bool
@@ -284,313 +220,219 @@ class ReportController extends BaseApiController
         return round((($current - $previous) / $previous) * 100, 2);
     }
 
-    private function buildSummary(string $type, Request $request, Carbon $start, Carbon $end): array
+    private function statusColumn(string $type): string
     {
-        $status = $request->input('status');
+        return $type === 'technicians' ? 'verification_status' : 'status';
+    }
 
-        return match ($type) {
-            'customers' => $this->summaryCustomers($start, $end, $status),
-            'requests' => $this->summaryRequests($start, $end, $status),
-            'technicians' => $this->summaryTechnicians($start, $end, $status),
-            'jobs' => $this->summaryJobs($start, $end, $status),
-            'tickets' => $this->summaryTickets($start, $end, $status),
+    /** Include the request even if it was soft deleted. */
+    private function withDeleted(): \Closure
+    {
+        return fn ($q) => $q->withoutGlobalScope(SoftDeletingScope::class);
+    }
+
+    private function baseQuery(string $type, Carbon $start, Carbon $end, ?string $status = null, ?string $search = null)
+    {
+        $query = match ($type) {
+            'customers'   => User::role('CUSTOMER'),
+            'requests'    => ServiceRequest::query(),
+            'technicians' => Technician::query(),
+            'jobs'        => Job::query(),
+            'tickets'     => Ticket::query(),
         };
-    }
 
-    private function summaryCustomers(Carbon $start, Carbon $end, ?string $status): array
-    {
-        $query = User::role('CUSTOMER')->whereBetween('created_at', [$start, $end]);
+        $query->whereBetween('created_at', [$start, $end]);
+
         if ($status && $status !== 'all') {
-            $query->where('status', $status);
+            $query->where($this->statusColumn($type), $status);
         }
 
-        $breakdown = (clone $query)
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->get()
-            ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
-
-        return [
-            'totals' => [
-                'count'     => (clone $query)->count(),
-                'active'    => (clone $query)->where('status', 'active')->count(),
-                'pending'   => (clone $query)->where('status', 'pending')->count(),
-                'suspended' => (clone $query)->where('status', 'suspended')->count(),
-            ],
-            'status_breakdown' => $breakdown,
-        ];
-    }
-
-    private function summaryRequests(Carbon $start, Carbon $end, ?string $status): array
-    {
-        $query = ServiceRequest::whereBetween('created_at', [$start, $end]);
-        if ($status && $status !== 'all') {
-            $query->where('status', $status);
+        if ($search) {
+            $this->applySearch($query, $type, $search);
         }
 
-        $breakdown = (clone $query)
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->get()
-            ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
-
-        return [
-            'totals' => [
-                'count'      => (clone $query)->count(),
-                'pending'    => (clone $query)->where('status', 'pending')->count(),
-                'accepted'   => (clone $query)->where('status', 'accepted')->count(),
-                'completed'  => (clone $query)->where('status', 'completed')->count(),
-                'on_the_way' => (clone $query)->where('status', 'on_the_way')->count(),
-                'rejected'   => (clone $query)->where('status', 'rejected')->count(),
-                'cancelled'  => (clone $query)->where('status', 'cancelled')->count(),
-            ],
-            'status_breakdown' => $breakdown,
-        ];
-    }
-
-    private function summaryTechnicians(Carbon $start, Carbon $end, ?string $status): array
-    {
-        $query = Technician::whereBetween('created_at', [$start, $end]);
-        if ($status && $status !== 'all') {
-            $query->where('verification_status', $status);
-        }
-
-        $breakdown = (clone $query)
-            ->selectRaw('verification_status as status, count(*) as total')
-            ->groupBy('verification_status')
-            ->get()
-            ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
-
-        return [
-            'totals' => [
-                'count'    => (clone $query)->count(),
-                'approved' => (clone $query)->where('verification_status', 'approved')->count(),
-                'pending'  => (clone $query)->where('verification_status', 'pending')->count(),
-                'online'   => (clone $query)->where('is_online', true)->count(),
-            ],
-            'status_breakdown' => $breakdown,
-        ];
-    }
-
-    private function summaryJobs(Carbon $start, Carbon $end, ?string $status): array
-    {
-        $query = Job::whereBetween('created_at', [$start, $end]);
-        if ($status && $status !== 'all') {
-            $query->where('status', $status);
-        }
-
-        $breakdown = (clone $query)
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->get()
-            ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
-
-        return [
-            'totals' => [
-                'count'      => (clone $query)->count(),
-                'pending'    => (clone $query)->where('status', 'pending')->count(),
-                'on_progress'=> (clone $query)->where('status', 'on-progress')->count(),
-                'completed'  => (clone $query)->where('status', 'completed')->count(),
-            ],
-            'status_breakdown' => $breakdown,
-        ];
-    }
-
-    private function summaryTickets(Carbon $start, Carbon $end, ?string $status): array
-    {
-        $query = Ticket::whereBetween('created_at', [$start, $end]);
-        if ($status && $status !== 'all') {
-            $query->where('status', $status);
-        }
-
-        $breakdown = (clone $query)
-            ->selectRaw('status, count(*) as total')
-            ->groupBy('status')
-            ->get()
-            ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
-
-        return [
-            'totals' => [
-                'count'      => (clone $query)->count(),
-                'on_progress'=> (clone $query)->where('status', 'on-progress')->count(),
-                'completed'  => (clone $query)->where('status', 'completed')->count(),
-            ],
-            'status_breakdown' => $breakdown,
-        ];
-    }
-
-    private function bucketPoint(string $type, Carbon $bStart, Carbon $bEnd, ?string $status): array
-    {
-        return match ($type) {
-            'customers' => (function () use ($bStart, $bEnd, $status) {
-                $q = User::role('CUSTOMER')->whereBetween('created_at', [$bStart, $bEnd]);
-                if ($status && $status !== 'all') $q->where('status', $status);
-                return ['count' => $q->count()];
-            })(),
-            'requests' => (function () use ($bStart, $bEnd, $status) {
-                $q = ServiceRequest::whereBetween('created_at', [$bStart, $bEnd]);
-                if ($status && $status !== 'all') $q->where('status', $status);
-                return ['count' => $q->count()];
-            })(),
-            'technicians' => (function () use ($bStart, $bEnd, $status) {
-                $q = Technician::whereBetween('created_at', [$bStart, $bEnd]);
-                if ($status && $status !== 'all') $q->where('verification_status', $status);
-                return ['count' => $q->count()];
-            })(),
-            'jobs' => (function () use ($bStart, $bEnd, $status) {
-                $q = Job::whereBetween('created_at', [$bStart, $bEnd]);
-                if ($status && $status !== 'all') $q->where('status', $status);
-                return ['count' => $q->count()];
-            })(),
-            'tickets' => (function () use ($bStart, $bEnd, $status) {
-                $q = Ticket::whereBetween('created_at', [$bStart, $bEnd]);
-                if ($status && $status !== 'all') $q->where('status', $status);
-                return ['count' => $q->count()];
-            })(),
+        match ($type) {
+            'requests'    => $query->with(['customer', 'technician.user', 'service']),
+            'technicians' => $query->with('user'),
+            'jobs'        => $query->with([
+                'customer', 'technician.user',
+                'request' => $this->withDeleted(), 'request.service',
+            ]),
+            'tickets'     => $query->with([
+                'job.customer', 'job.technician.user',
+                'job.request' => $this->withDeleted(),
+            ]),
+            default       => null,
         };
+
+        return $query;
+    }
+
+    private function buildSummary(string $type, Carbon $start, Carbon $end, ?string $status): array
+    {
+        $query = $this->baseQuery($type, $start, $end, $status)->setEagerLoads([]);
+        $column = $this->statusColumn($type);
+
+        $breakdown = (clone $query)
+            ->selectRaw("{$column} as status, count(*) as total")
+            ->groupBy($column)
+            ->get()
+            ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
+
+        // response key => status value in the database
+        $statuses = match ($type) {
+            'customers'   => ['active' => 'active', 'pending' => 'pending', 'suspended' => 'suspended'],
+            'requests'    => [
+                'pending' => 'pending', 'accepted' => 'accepted', 'completed' => 'completed',
+                'on_the_way' => 'on_the_way', 'rejected' => 'rejected', 'cancelled' => 'cancelled',
+            ],
+            'technicians' => ['approved' => 'approved', 'pending' => 'pending'],
+            'jobs'        => ['pending' => 'pending', 'on_progress' => 'on-progress', 'completed' => 'completed'],
+            'tickets'     => ['on_progress' => 'on-progress', 'completed' => 'completed'],
+        };
+
+        $totals = ['count' => (clone $query)->count()];
+        foreach ($statuses as $key => $value) {
+            $totals[$key] = (clone $query)->where($column, $value)->count();
+        }
+
+        if ($type === 'technicians') {
+            $totals['online'] = (clone $query)->where('is_online', true)->count();
+        }
+
+        return ['totals' => $totals, 'status_breakdown' => $breakdown];
+    }
+
+    private function buildBuckets(Carbon $start, Carbon $end, string $granularity, ?string $type = null, ?string $status = null): array
+    {
+        $unit = $this->bucketUnit($granularity);
+        $buckets = [];
+
+        foreach (CarbonPeriod::create($start, "1 {$unit}", $end) as $date) {
+            $bStart = $date->copy()->startOf($unit);
+            $bEnd   = $date->copy()->endOf($unit);
+
+            $bucket = [
+                'label' => $this->bucketLabel($bStart, $unit),
+                'date'  => $bStart->toDateString(),
+            ];
+
+            if ($type) {
+                $bucket['count'] = $this->baseQuery($type, $bStart, $bEnd, $status)->count();
+            } else {
+                foreach (self::DOMAINS as $domain) {
+                    $bucket[$domain] = $this->baseQuery($domain, $bStart, $bEnd)->count();
+                }
+            }
+
+            $buckets[] = $bucket;
+        }
+
+        return $buckets;
     }
 
     private function applySearch($query, string $type, string $search): void
     {
+        $like = "%{$search}%";
+        $requestMatches = fn ($r) => $r->withoutGlobalScope(SoftDeletingScope::class)
+            ->where('description', 'LIKE', $like);
+
         match ($type) {
-            'customers' => $query->where(function ($q) use ($search) {
-                $q->where('name', 'LIKE', "%{$search}%")
-                  ->orWhere('email', 'LIKE', "%{$search}%")
-                  ->orWhere('phone', 'LIKE', "%{$search}%");
+            'customers' => $query->where(function ($q) use ($like) {
+                $q->where('name', 'LIKE', $like)
+                  ->orWhere('email', 'LIKE', $like)
+                  ->orWhere('phone', 'LIKE', $like);
             }),
-            'requests' => $query->where(function ($q) use ($search) {
-                $q->where('description', 'LIKE', "%{$search}%")
-                  ->orWhereHas('customer', fn ($u) => $u->where('name', 'LIKE', "%{$search}%")
-                      ->orWhere('email', 'LIKE', "%{$search}%")
-                      ->orWhere('phone', 'LIKE', "%{$search}%"))
-                  ->orWhereHas('technician.user', fn ($u) => $u->where('name', 'LIKE', "%{$search}%"))
-                  ->orWhereHas('service', fn ($s) => $s->where('name', 'LIKE', "%{$search}%"));
+            'requests' => $query->where(function ($q) use ($like) {
+                $q->where('description', 'LIKE', $like)
+                  ->orWhereHas('customer', fn ($u) => $u->where('name', 'LIKE', $like)
+                      ->orWhere('email', 'LIKE', $like)
+                      ->orWhere('phone', 'LIKE', $like))
+                  ->orWhereHas('technician.user', fn ($u) => $u->where('name', 'LIKE', $like))
+                  ->orWhereHas('service', fn ($s) => $s->where('name', 'LIKE', $like));
             }),
-            'technicians' => $query->where(function ($q) use ($search) {
-                $q->where('area', 'LIKE', "%{$search}%")
-                  ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', "%{$search}%")
-                      ->orWhere('email', 'LIKE', "%{$search}%"));
+            'technicians' => $query->where(function ($q) use ($like) {
+                $q->where('area', 'LIKE', $like)
+                  ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', $like)
+                      ->orWhere('email', 'LIKE', $like));
             }),
-            'jobs' => $query->where(function ($q) use ($search) {
-                $q->where('job_number', 'LIKE', "%{$search}%")
-                  ->orWhereHas('customer', fn ($u) => $u->where('name', 'LIKE', "%{$search}%"))
-                  ->orWhereHas('technician.user', fn ($u) => $u->where('name', 'LIKE', "%{$search}%"));
+            'jobs' => $query->where(function ($q) use ($like, $requestMatches) {
+                $q->where('job_number', 'LIKE', $like)
+                  ->orWhereHas('customer', fn ($u) => $u->where('name', 'LIKE', $like))
+                  ->orWhereHas('technician.user', fn ($u) => $u->where('name', 'LIKE', $like))
+                  ->orWhereHas('request', $requestMatches);
             }),
-            'tickets' => $query->where(function ($q) use ($search) {
-                $q->where('ticket_number', 'LIKE', "%{$search}%")
-                  ->orWhere('title', 'LIKE', "%{$search}%");
+            'tickets' => $query->where(function ($q) use ($like, $requestMatches) {
+                $q->where('ticket_number', 'LIKE', $like)
+                  ->orWhere('title', 'LIKE', $like)
+                  ->orWhereHas('job.request', $requestMatches);
             }),
-            default => null,
         };
     }
 
-    private function exportDataFor(string $type, Carbon $start, Carbon $end, ?string $status): array
+    private function exportDataFor(string $type, Carbon $start, Carbon $end, ?string $status, ?string $search = null): array
     {
-        $timestamp = now()->format('Y-m-d_His');
+        $rows = $this->baseQuery($type, $start, $end, $status, $search)
+            ->orderBy('created_at', 'desc')
+            ->get();
 
-        return match ($type) {
-            'customers' => (function () use ($start, $end, $status, $timestamp) {
-                $query = User::role('CUSTOMER')->whereBetween('created_at', [$start, $end]);
-                if ($status && $status !== 'all') $query->where('status', $status);
-                $rows = $query->orderBy('created_at', 'desc')->get();
+        $date = fn ($row) => optional($row->created_at)->format('Y-m-d H:i');
 
-                return [
-                    ['No.', 'Name', 'Email', 'Phone', 'Status', 'Active', 'Created At'],
-                    $rows,
-                    function ($row, $index) {
-                        return [
-                            $index + 1, $row->name, $row->email, $row->phone ?? '-',
-                            $row->status, $row->is_active ? 'Yes' : 'No',
-                            optional($row->created_at)->format('Y-m-d H:i'),
-                        ];
-                    },
-                    "customers_report_{$timestamp}",
-                ];
-            })(),
-            'requests' => (function () use ($start, $end, $status, $timestamp) {
-                $query = ServiceRequest::with(['customer', 'technician.user', 'service'])
-                    ->whereBetween('created_at', [$start, $end]);
-                if ($status && $status !== 'all') $query->where('status', $status);
-                $rows = $query->orderBy('created_at', 'desc')->get();
-
-                return [
-                    ['No.', 'Customer', 'Technician', 'Service', 'Status', 'Description', 'Created At'],
-                    $rows,
-                    function ($row, $index) {
-                        return [
-                            $index + 1, $row->customer->name ?? '-', $row->technician->user->name ?? '-',
-                            $row->service->name ?? '-', $row->status, $row->description,
-                            optional($row->created_at)->format('Y-m-d H:i'),
-                        ];
-                    },
-                    "requests_report_{$timestamp}",
-                ];
-            })(),
-            'technicians' => (function () use ($start, $end, $status, $timestamp) {
-                $query = Technician::with('user')->whereBetween('created_at', [$start, $end]);
-                if ($status && $status !== 'all') $query->where('verification_status', $status);
-                $rows = $query->orderBy('created_at', 'desc')->get();
-
-                return [
-                    ['No.', 'Name', 'Email', 'Area', 'Rating', 'Verification Status', 'Online', 'Created At'],
-                    $rows,
-                    function ($row, $index) {
-                        return [
-                            $index + 1, $row->user->name ?? '-', $row->user->email ?? '-', $row->area,
-                            $row->rating, $row->verification_status, $row->is_online ? 'Yes' : 'No',
-                            optional($row->created_at)->format('Y-m-d H:i'),
-                        ];
-                    },
-                    "technicians_report_{$timestamp}",
-                ];
-            })(),
-            'jobs' => (function () use ($start, $end, $status, $timestamp) {
-                $query = Job::with(['customer', 'technician.user', 'request.service'])
-                    ->whereBetween('created_at', [$start, $end]);
-                if ($status && $status !== 'all') $query->where('status', $status);
-                $rows = $query->orderBy('created_at', 'desc')->get();
-
-                return [
-                    ['No.', 'Job #', 'Customer', 'Technician', 'Service', 'Status', 'Created At'],
-                    $rows,
-                    function ($row, $index) {
-                        return [
-                            $index + 1, 
-                            $row->job_number,
-                            $row->customer->name ?? '-', 
-                            $row->technician->user->name ?? '-',
-                            $row->request->service->name ?? '-', 
-                            $row->status, 
-                            optional($row->created_at)->format('Y-m-d H:i'),
-                        ];
-                    },
-                    "jobs_report_{$timestamp}",
-                ];
-            })(),
-            'tickets' => (function () use ($start, $end, $status, $timestamp) {
-                $query = Ticket::with(['job.customer', 'job.technician.user'])
-                    ->whereBetween('created_at', [$start, $end]);
-                if ($status && $status !== 'all') $query->where('status', $status);
-                $rows = $query->orderBy('created_at', 'desc')->get();
-
-                return [
-                    ['No.', 'Ticket #', 'Title', 'Job #', 'Customer', 'Status', 'Created At'],
-                    $rows,
-                    function ($row, $index) {
-                        return [
-                            $index + 1, 
-                            $row->ticket_number,
-                            $row->title,
-                            $row->job->job_number ?? '-',
-                            $row->job->customer->name ?? '-',
-                            $row->status, 
-                            optional($row->created_at)->format('Y-m-d H:i'),
-                        ];
-                    },
-                    "tickets_report_{$timestamp}",
-                ];
-            })(),
+        [$headers, $mapRow] = match ($type) {
+            'customers' => [
+                ['No.', 'Name', 'Email', 'Phone', 'Status', 'Active', 'Created At'],
+                fn ($row, $i) => [
+                    $i + 1, $row->name, $row->email, $row->phone ?? '-',
+                    $row->status, $row->is_active ? 'Yes' : 'No', $date($row),
+                ],
+            ],
+            'requests' => [
+                ['No.', 'Customer', 'Technician', 'Service', 'Status', 'Description', 'Created At'],
+                fn ($row, $i) => [
+                    $i + 1, $row->customer->name ?? '-', $row->technician->user->name ?? '-',
+                    $row->service->name ?? '-', $row->status, $row->description ?? '-', $date($row),
+                ],
+            ],
+            'technicians' => [
+                ['No.', 'Name', 'Email', 'Area', 'Rating', 'Verification Status', 'Online', 'Created At'],
+                fn ($row, $i) => [
+                    $i + 1, $row->user->name ?? '-', $row->user->email ?? '-', $row->area,
+                    $row->rating, $row->verification_status, $row->is_online ? 'Yes' : 'No', $date($row),
+                ],
+            ],
+            'jobs' => [
+                ['No.', 'Job #', 'Customer', 'Technician', 'Service', 'Request Description', 'Status', 'Created At'],
+                fn ($row, $i) => [
+                    $i + 1, $row->job_number, $row->customer->name ?? '-',
+                    $row->technician->user->name ?? '-', $row->request->service->name ?? '-',
+                    $row->request->description ?? '-', $row->status, $date($row),
+                ],
+            ],
+            'tickets' => [
+                ['No.', 'Ticket #', 'Title', 'Job #', 'Customer', 'Request Description', 'Status', 'Created At'],
+                fn ($row, $i) => [
+                    $i + 1, $row->ticket_number, $row->title, $row->job->job_number ?? '-',
+                    $row->job->customer->name ?? '-', $row->job->request->description ?? '-',
+                    $row->status, $date($row),
+                ],
+            ],
         };
+
+        return [$headers, $rows, $mapRow, "{$type}_report_" . now()->format('Y-m-d_His')];
+    }
+
+    private function tableData(string $type, Carbon $start, Carbon $end, ?string $status, ?string $search): array
+    {
+        [$headers, $rows, $mapRow] = $this->exportDataFor($type, $start, $end, $status, $search);
+
+        $keys = array_map(fn ($i) => "c{$i}", array_keys($headers));
+
+        return [
+            'columns' => array_map(fn ($key, $label) => ['key' => $key, 'label' => $label], $keys, $headers),
+            'rows'    => $rows->values()
+                ->map(fn ($row, $i) => array_combine($keys, $mapRow($row, $i)))
+                ->all(),
+        ];
     }
 
     private function exportCombined(Carbon $start, Carbon $end, ?string $status)
@@ -598,19 +440,11 @@ class ReportController extends BaseApiController
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
 
-        $sheetTitles = [
-            'customers'     => 'Customers',
-            'requests'      => 'Requests',
-            'technicians'   => 'Technicians',
-            'jobs'          => 'Jobs',
-            'tickets'       => 'Tickets',
-        ];
-
         foreach (self::DOMAINS as $type) {
             [$headers, $rows, $mapRow] = $this->exportDataFor($type, $start, $end, $status);
 
             $sheet = $spreadsheet->createSheet();
-            $sheet->setTitle($sheetTitles[$type]);
+            $sheet->setTitle(ucfirst($type));
             $sheet->fromArray($headers, null, 'A1');
 
             $rowIndex = 2;
@@ -620,7 +454,12 @@ class ReportController extends BaseApiController
             }
 
             foreach (range('A', $sheet->getHighestColumn()) as $col) {
-                $sheet->getColumnDimension($col)->setAutoSize(true);
+                if (str_contains((string) $sheet->getCell("{$col}1")->getValue(), 'Description')) {
+                    $sheet->getColumnDimension($col)->setWidth(60);
+                    $sheet->getStyle("{$col}:{$col}")->getAlignment()->setWrapText(true);
+                } else {
+                    $sheet->getColumnDimension($col)->setAutoSize(true);
+                }
             }
         }
 
