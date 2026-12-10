@@ -46,4 +46,10 @@ export const userService = {
 
     // ===== TECHNICIAN VERIFICATION =====
     verifyTechnician: (technicianId) => api.patch(`/v2/technicians/${technicianId}/verify`),
+
+    // ===== TECHNICIAN UNLOCK (locked after too many failed logins) =====
+    // by USER id (used by the Users screen)
+    unlockTechnicianByUser: (userId) => api.post(`/v20/admin/users/${userId}/unlock-technician`),
+    // by TECHNICIAN id (for the technician screens)
+    unlockTechnician: (technicianId) => api.post(`/v20/admin/technicians/${technicianId}/unlock`),
 };

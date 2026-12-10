@@ -75,6 +75,13 @@ export const useUserManagement = () => {
         return result;
     }, [fetchAll]);
 
+    // ===== Unlock a fundi locked after too many failed logins (by USER id) =====
+    const unlockTechnician = useCallback(async (userId) => {
+        const result = await userService.unlockTechnicianByUser(userId);
+        await fetchAll();
+        return result;
+    }, [fetchAll]);
+
     return {
         users: items,
         user: item,
@@ -91,5 +98,7 @@ export const useUserManagement = () => {
         verifyUserOtp,
         verifyUserToken,
         markUserVerified,
+        // Unlock
+        unlockTechnician,
     };
 };

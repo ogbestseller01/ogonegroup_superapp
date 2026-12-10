@@ -27,6 +27,7 @@ export const userTranslations = {
         'user.status.pending': 'Pending',
         'user.status.suspended': 'Suspended',
         'user.status.deleted': 'Deleted',
+        'user.status.locked': 'Locked',
         'user.role.admin': 'Administrator',
         'user.role.manager': 'Manager',
         'user.role.monitoring': 'Monitoring Officer',
@@ -62,6 +63,7 @@ export const userTranslations = {
         'user.action.resendOtp': 'Resend OTP',
         'user.action.restore': 'Restore',
         'user.action.forceDelete': 'Permanently Delete',
+        'user.action.unlock': 'Unlock Account',
 
         // Confirm dialogs
         'user.confirm.restoreTitle': 'Restore User',
@@ -76,6 +78,8 @@ export const userTranslations = {
         'user.confirm.deleteMsg': 'Are you sure you want to delete {name}?',
         'user.confirm.markVerifiedTitle': 'Mark as Verified',
         'user.confirm.markVerifiedMsg': 'Are you sure you want to mark {name} as verified without OTP? This will activate the account immediately.',
+        'user.confirm.unlockTitle': 'Unlock Account',
+        'user.confirm.unlockMsg': '{name} was locked after too many failed login attempts. Unlock the account? The technician will be notified by push, SMS and email.',
 
         // Success / error messages
         'user.msg.restored': 'User restored successfully',
@@ -95,6 +99,8 @@ export const userTranslations = {
         'user.msg.passwordShort': 'Password must be at least 8 characters',
         'user.msg.passwordMismatch': 'Passwords do not match',
         'user.msg.passwordResetFailed': 'Failed to reset password',
+        'user.msg.unlocked': 'Account unlocked. The technician was notified.',
+        'user.msg.unlockFailed': 'Failed to unlock the account',
 
         // Password dialog
         'user.pwd.title': 'Reset Password for {name}',
@@ -164,6 +170,7 @@ export const userTranslations = {
         'user.status.pending': 'Inasubiri',
         'user.status.suspended': 'Imesimamishwa',
         'user.status.deleted': 'Imefutwa',
+        'user.status.locked': 'Imefungwa',
         'user.role.admin': 'Msimamizi',
         'user.role.manager': 'Meneja',
         'user.role.monitoring': 'Afisa Ufuatiliaji',
@@ -199,6 +206,7 @@ export const userTranslations = {
         'user.action.resendOtp': 'Tuma OTP Tena',
         'user.action.restore': 'Rejesha',
         'user.action.forceDelete': 'Futa Kabisa',
+        'user.action.unlock': 'Fungua Akaunti',
 
         // Confirm dialogs
         'user.confirm.restoreTitle': 'Rejesha Mtumiaji',
@@ -213,6 +221,8 @@ export const userTranslations = {
         'user.confirm.deleteMsg': 'Una uhakika unataka kufuta {name}?',
         'user.confirm.markVerifiedTitle': 'Weka kama Imethibitishwa',
         'user.confirm.markVerifiedMsg': 'Una uhakika unataka kuweka {name} kama imethibitishwa bila OTP? Hii itawasha akaunti mara moja.',
+        'user.confirm.unlockTitle': 'Fungua Akaunti',
+        'user.confirm.unlockMsg': 'Akaunti ya {name} ilifungwa baada ya majaribio mengi yaliyoshindwa ya kuingia. Unataka kuifungua? Fundi atajulishwa kwa arifa, SMS na barua pepe.',
 
         // Success / error messages
         'user.msg.restored': 'Mtumiaji amerudishwa kwa mafanikio',
@@ -232,6 +242,8 @@ export const userTranslations = {
         'user.msg.passwordShort': 'Nenosiri lazima liwe na angalau herufi 8',
         'user.msg.passwordMismatch': 'Nenosiri hazilingani',
         'user.msg.passwordResetFailed': 'Imeshindwa kuweka upya nenosiri',
+        'user.msg.unlocked': 'Akaunti imefunguliwa. Fundi amejulishwa.',
+        'user.msg.unlockFailed': 'Imeshindwa kufungua akaunti',
 
         // Password dialog
         'user.pwd.title': 'Weka Upya Nenosiri la {name}',

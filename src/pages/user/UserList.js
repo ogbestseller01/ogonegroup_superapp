@@ -45,6 +45,7 @@ import {
     Verified as VerifiedIcon,
     Block as BlockIcon,
     LockOpen as LockOpenIcon,
+    Lock as LockIcon,
     VpnKey as VpnKeyIcon,
     Email as EmailIcon,
     Restore as RestoreIcon,
@@ -155,6 +156,7 @@ const UsersList = () => {
         clearError,
         verifyUserOtp,
         markUserVerified,
+        unlockTechnician,
     } = useUserManagement();
 
     const { can } = usePermissions();
@@ -212,6 +214,41 @@ const UsersList = () => {
     const canResetPassword = can('users.reset_password');
     const canRestore = can('users.restore');
     const canVerify = can('users.verify');
+    const canUnlock = can('technicians.unlock');
+
+    // ── Helpers (defined before the memos that use them) ─────────────────
+    const getUserRoleName = (user) => {
+        if (!user?.roles || !Array.isArray(user.roles) || user.roles.length === 0) {
+            return t('user.role.user');
+        }
+        const role = user.roles[0];
+        return role.display_name || role.name || t('user.role.user');
+    };
+
+    const getRoleIcon = (user) => {
+        if (!user?.roles || !Array.isArray(user.roles) || user.roles.length === 0) {
+            return <PeopleIcon fontSize="small" />;
+        }
+        const roleName = user.roles[0]?.name || '';
+        switch (roleName) {
+            case 'ADMINISTRATOR':
+                return <AdminIcon fontSize="small" />;
+            case 'MONITORING_OFFICER':
+                return <SupportIcon fontSize="small" />;
+            case 'FUNDI':
+                return <HandymanIcon fontSize="small" />;
+            default:
+                return <PeopleIcon fontSize="small" />;
+        }
+    };
+
+    // A fundi locked after too many failed logins (admin must unlock).
+    // Needs `locked_at` and `locked_until` in the users API response.
+    const isLockedFundi = (user) => {
+        if (!user?.locked_at || !user?.locked_until) return false;
+        if (new Date(user.locked_until).getTime() <= Date.now()) return false;
+        return Array.isArray(user.roles) && user.roles.some((r) => r.name === 'FUNDI');
+    };
 
     // Fetch users when filters change
     useEffect(() => {
@@ -463,6 +500,13 @@ const UsersList = () => {
                     () => handleMarkVerified(selectedUser.id)
                 );
                 break;
+            case 'unlock':
+                openConfirmDialog(
+                    t('user.confirm.unlockTitle'),
+                    t('user.confirm.unlockMsg', { name: selectedUser.name }),
+                    () => handleUnlock(selectedUser.id)
+                );
+                break;
             default:
                 break;
         }
@@ -477,6 +521,21 @@ const UsersList = () => {
             showSnackbar({
                 type: 'error',
                 message: err.response?.data?.message || t('user.msg.verifyFailed'),
+            });
+        }
+    };
+
+    // Unlock a fundi locked after too many failed logins.
+    // The server sends push + SMS + email to the technician.
+    const handleUnlock = async (userId) => {
+        try {
+            await unlockTechnician(userId);
+            showSnackbar({ type: 'success', message: t('user.msg.unlocked') });
+            await getUsers();
+        } catch (err) {
+            showSnackbar({
+                type: 'error',
+                message: err.response?.data?.message || t('user.msg.unlockFailed'),
             });
         }
     };
@@ -565,31 +624,6 @@ const UsersList = () => {
         }
     };
 
-    const getUserRoleName = (user) => {
-        if (!user?.roles || !Array.isArray(user.roles) || user.roles.length === 0) {
-            return t('user.role.user');
-        }
-        const role = user.roles[0];
-        return role.display_name || role.name || t('user.role.user');
-    };
-
-    const getRoleIcon = (user) => {
-        if (!user?.roles || !Array.isArray(user.roles) || user.roles.length === 0) {
-            return <PeopleIcon fontSize="small" />;
-        }
-        const roleName = user.roles[0]?.name || '';
-        switch (roleName) {
-            case 'ADMINISTRATOR':
-                return <AdminIcon fontSize="small" />;
-            case 'MONITORING_OFFICER':
-                return <SupportIcon fontSize="small" />;
-            case 'FUNDI':
-                return <HandymanIcon fontSize="small" />;
-            default:
-                return <PeopleIcon fontSize="small" />;
-        }
-    };
-
     const getStatusChip = (status) => {
         const s = statusStyles[status] || statusStyles.inactive;
         return (
@@ -609,6 +643,24 @@ const UsersList = () => {
             />
         );
     };
+
+    // "Locked" chip (fundi locked after failed logins)
+    const getLockedChip = (height = 28) => (
+        <Chip
+            icon={<LockIcon sx={{ fontSize: 16 }} />}
+            label={t('user.status.locked')}
+            size="small"
+            sx={{
+                backgroundColor: '#fee2e2',
+                color: '#b91c1c',
+                fontWeight: 700,
+                border: '1.5px solid #ef4444',
+                height,
+                '& .MuiChip-icon': { color: '#b91c1c' },
+                '& .MuiChip-label': { px: 1 },
+            }}
+        />
+    );
 
     // ── Permission / Error states ───────────────────────────────────────────
     if (!canView) {
@@ -909,6 +961,7 @@ const UsersList = () => {
                                     currentData.map((user, index) => {
                                         const isVerified = !!user.email_verified_at;
                                         const rowNumber = page * rowsPerPage + index + 1;
+                                        const locked = !showDeleted && isLockedFundi(user);
 
                                         return (
                                             <TableRow
@@ -1028,7 +1081,10 @@ const UsersList = () => {
                                                             }}
                                                         />
                                                     ) : (
-                                                        getStatusChip(user.status)
+                                                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                                                            {getStatusChip(user.status)}
+                                                            {locked && getLockedChip()}
+                                                        </Stack>
                                                     )}
                                                 </TableCell>
 
@@ -1088,6 +1144,7 @@ const UsersList = () => {
                                 {currentData.map((user, index) => {
                                     const isVerified = !!user.email_verified_at;
                                     const rowNumber = page * rowsPerPage + index + 1;
+                                    const locked = !showDeleted && isLockedFundi(user);
 
                                     return (
                                         <Card
@@ -1207,7 +1264,7 @@ const UsersList = () => {
                                                     flexWrap="wrap"
                                                     gap={1}
                                                 >
-                                                    <Stack direction="row" spacing={1} flexWrap="wrap">
+                                                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                                                         {showDeleted ? (
                                                             <Chip
                                                                 label={t('user.status.deleted')}
@@ -1221,7 +1278,10 @@ const UsersList = () => {
                                                                 }}
                                                             />
                                                         ) : (
-                                                            getStatusChip(user.status)
+                                                            <>
+                                                                {getStatusChip(user.status)}
+                                                                {locked && getLockedChip(26)}
+                                                            </>
                                                         )}
                                                     </Stack>
                                                     <Typography variant="caption" color="text.secondary" fontWeight={500}>
@@ -1303,6 +1363,13 @@ const UsersList = () => {
                             menuItems.push(
                                 <MenuItem key="edit" onClick={() => handleAction('edit')} sx={{ fontWeight: 500 }}>
                                     <EditIcon sx={{ mr: 1.5, fontSize: 20, color: colors.sea || '#0f766e' }} /> {t('user.action.edit')}
+                                </MenuItem>
+                            );
+                        }
+                        if (canUnlock && isLockedFundi(selectedUser)) {
+                            menuItems.push(
+                                <MenuItem key="unlock" onClick={() => handleAction('unlock')} sx={{ fontWeight: 600 }}>
+                                    <LockOpenIcon sx={{ mr: 1.5, color: '#10b981', fontSize: 20 }} /> {t('user.action.unlock')}
                                 </MenuItem>
                             );
                         }

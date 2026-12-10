@@ -1,54 +1,53 @@
 
-
 const usersFields = {
-	id: { type: 'id', label: 'ID' },
-fullName: { type: 'string', label: 'Full Name',
-    
+    id: { type: 'id', label: 'ID' },
+    fullName: { type: 'string', label: 'Full Name',
+
     },
-firstName: { type: 'string', label: 'First Name',
-    
+    firstName: { type: 'string', label: 'First Name',
+
     },
-lastName: { type: 'string', label: 'Last Name',
-    
+    lastName: { type: 'string', label: 'Last Name',
+
     },
-phoneNumber: { type: 'string', label: 'Phone Number',
-    
+    phoneNumber: { type: 'string', label: 'Phone Number',
+
     },
-email: { type: 'string', label: 'E-mail',
-    
+    email: { type: 'string', label: 'E-mail',
+
     },
-disabled: { type: 'boolean', label: 'Disabled',
-    
+    disabled: { type: 'boolean', label: 'Disabled',
+
     },
-role: { type: 'enum', label: 'Role',
-  
-    options: [
-    
-        { value: 'admin', label: 'Admin' },
-        { value: 'user', label: 'User' },    
-    ],
-    
+    role: { type: 'enum', label: 'Role',
+
+        options: [
+
+            { value: 'admin', label: 'Admin' },
+            { value: 'user', label: 'User' },
+        ],
+
     },
-avatar: { type: 'images', label: 'Avatar',
-    
+    avatar: { type: 'images', label: 'Avatar',
+
     },
-password: { type: 'string', label: 'Password',
-    
+    password: { type: 'string', label: 'Password',
+
     },
-emailVerified: { type: 'boolean', label: 'emailVerified',
-    
+    emailVerified: { type: 'boolean', label: 'emailVerified',
+
     },
-emailVerificationToken: { type: 'string', label: 'emailVerificationToken',
-    
+    emailVerificationToken: { type: 'string', label: 'emailVerificationToken',
+
     },
-emailVerificationTokenExpiresAt: { type: 'datetime', label: 'emailVerificationTokenExpiresAt',
-    
+    emailVerificationTokenExpiresAt: { type: 'datetime', label: 'emailVerificationTokenExpiresAt',
+
     },
-passwordResetToken: { type: 'string', label: 'passwordResetToken',
-    
+    passwordResetToken: { type: 'string', label: 'passwordResetToken',
+
     },
-passwordResetTokenExpiresAt: { type: 'datetime', label: 'passwordResetTokenExpiresAt',
-    
+    passwordResetTokenExpiresAt: { type: 'datetime', label: 'passwordResetTokenExpiresAt',
+
     },
 
 }
