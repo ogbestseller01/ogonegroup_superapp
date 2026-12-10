@@ -35,20 +35,12 @@ class Job extends Model
         'notes',
     ];
 
-    protected $hidden = [
-        'completion_otp',
-        'completion_otp_expires_at',
-        'completion_otp_attempts',
-    ];
-
     protected $casts = [
-        'other_documents'           => 'array',
-        'started_at'                => 'datetime',
-        'completed_at'              => 'datetime',
-        'completion_otp_expires_at' => 'datetime',
-        'completion_otp_attempts'   => 'integer',
-        'created_at'                => 'datetime',
-        'updated_at'                => 'datetime',
+        'other_documents' => 'array',
+        'started_at'      => 'datetime',
+        'completed_at'    => 'datetime',
+        'created_at'      => 'datetime',
+        'updated_at'      => 'datetime',
     ];
 
     // ── Boot: auto-generate job_number + cascade completion to tickets ──
@@ -123,7 +115,7 @@ class Job extends Model
     public function isOnProgress(): bool { return $this->status === self::STATUS_ON_PROGRESS; }
     public function isCompleted(): bool  { return $this->status === self::STATUS_COMPLETED; }
 
-    /** A job can be completed (OTP flow) while pending or on-progress. */
+    /** A job can be completed while pending or on-progress. */
     public function canComplete(): bool
     {
         return $this->isPending() || $this->isOnProgress();

@@ -24,7 +24,9 @@ class NotifyUsersOfNewPost implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public const EXCLUDED_ROLES = ['ADMINISTRATOR', 'MANAGER','FINANCE'];
+    public const EXCLUDED_ROLES = ['ADMINISTRATOR', 'MANAGER', 'FINANCE'];
+
+    public const LOGIN_HINT = 'Log in to the app for more details.';
 
     public int $tries   = 1;
     public int $timeout = 900;
@@ -45,7 +47,7 @@ class NotifyUsersOfNewPost implements ShouldQueue
         $name   = trim((string) ($author?->name ?? '')) ?: 'A fundi';
 
         $title = 'New post 📸';
-        $body  = "{$name} shared a new post. Tap to see it.";
+        $body  = "{$name} shared a new post. " . self::LOGIN_HINT;
         $data  = [
             'post_id'       => $post->id,
             'technician_id' => $post->technician_id,

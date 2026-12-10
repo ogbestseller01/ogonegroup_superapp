@@ -205,9 +205,8 @@ Route::prefix('v4')->middleware(['auth:sanctum', 'active.session'])->group(funct
 
     Route::get('jobs', [JobController::class, 'index']);
     Route::get('jobs/{id}', [JobController::class, 'show'])->whereNumber('id');
-    Route::post('jobs/{id}/request-completion', [JobController::class, 'requestCompletion'])
-        ->whereNumber('id')->middleware('throttle:6,1');
-    Route::post('jobs/{id}/verify-completion', [JobController::class, 'verifyCompletion'])
+    // Mark a job complete (no OTP): the caller confirms by sending the job number.
+    Route::post('jobs/{id}/complete', [JobController::class, 'complete'])
         ->whereNumber('id')->middleware('throttle:10,1');
 
     Route::get('admin/jobs/stats', [JobController::class, 'stats']);

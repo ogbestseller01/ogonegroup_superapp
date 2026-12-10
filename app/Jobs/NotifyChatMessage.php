@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Models\Message;
-use App\Models\Notification;
 use App\Models\User;
 use App\Services\FcmService;
 use Illuminate\Bus\Queueable;
@@ -15,9 +14,10 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * A chat message was sent: notify ONLY the receiver (customer or fundi).
- *   1. In-app row in `notifications`
- *   2. FCM push with pop-up
+ * A chat message was sent: show a pop-up to ONLY the receiver
+ * (customer or fundi). Pop-up only: no in-app notification row.
+ * The pop-up text never contains the message; it tells the user
+ * to log in to the app for more details.
  */
 class NotifyChatMessage implements ShouldQueue
 {
@@ -32,53 +32,36 @@ class NotifyChatMessage implements ShouldQueue
 
     public function handle(FcmService $fcm): void
     {
-        $message  = Message::with('sender')->find($this->messageId);
-        $receiver = User::with('roles')->find($this->receiverId); // PushRouting calls hasRole()
-
-        if (!$message || !$message->sender || !$receiver || $message->is_deleted) {
-            return;
-        }
-
-        $sender = $message->sender;
-
-        // 1) in-app
         try {
-            $body = match ($message->message_type) {
-                'image' => '📷 Photo',
-                'video' => '🎬 Video',
-                'file'  => '📎 ' . ($message->file_name ?: 'File'),
-                default => $message->is_encrypted ? '🔒 New message' : ($message->content ?: 'New message'),
-            };
+            $message  = Message::with('sender')->find($this->messageId);
+            $receiver = User::with('roles')->find($this->receiverId); // PushRouting calls hasRole()
 
-            Notification::create([
-                'user_id' => $receiver->id,
-                'title'   => "New message from {$sender->name}",
-                'body'    => $body,
-                'type'    => 'chat_message',
-                'data'    => [
-                    'conversation_id' => (string) $message->conversation_id,
-                    'message_id'      => (string) $message->id,
-                    'sender_id'       => (string) $sender->id,
-                    'sender_name'     => (string) $sender->name,
-                    'message_type'    => (string) $message->message_type,
-                ],
-                'is_read' => false,
-            ]);
-        } catch (Throwable $e) {
-            Log::warning('Chat notification row error: ' . $e->getMessage());
-        }
+            if (!$message || !$message->sender || !$receiver || $message->is_deleted) {
+                return;
+            }
 
-        // 2) push
-        try {
-            $pushed = $fcm->sendChatNotification($receiver, $sender, $message, $message->conversation_id);
+            // Never notify the sender about their own message.
+            if ((int) $message->sender_id === (int) $receiver->id) {
+                return;
+            }
 
-            Log::info('Chat notification processed', [
+            $pushed = $fcm->sendChatNotification(
+                $receiver,
+                $message->sender,
+                $message,
+                $message->conversation_id
+            );
+
+            Log::info('Chat pop-up processed', [
                 'message_id' => $message->id,
                 'user_id'    => $receiver->id,
                 'pushed'     => $pushed,
             ]);
         } catch (Throwable $e) {
-            Log::warning('Chat FCM error: ' . $e->getMessage());
+            Log::warning('Chat pop-up failed', [
+                'message_id' => $this->messageId,
+                'error'      => $e->getMessage(),
+            ]);
         }
     }
 }

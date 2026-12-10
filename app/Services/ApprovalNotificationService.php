@@ -20,27 +20,38 @@ use Throwable;
  */
 class ApprovalNotificationService
 {
+    public const LOGIN_HINT = 'Log in to the app for more details.';
+
     public function __construct(protected SmsNotificationService $sms)
     {
     }
 
     /**
-     * @param string $context 'approved' (approve endpoint) or 'verified' (verify endpoint).
+     * Accepts both call styles:
+     *   notifyApproved($user, $technicianId, 'approved')
+     *   notifyApproved($user, null, $technicianId, 'verified')   // TechnicianController
      *
      * @return array{in_app: bool, sms: bool, email: bool}
      */
     public function notifyApproved(
         User $user,
-        ?int $technicianId = null,
-        string $context = 'approved'
+        mixed $technicianId = null,
+        mixed $context = 'approved',
+        mixed $event = null
     ): array {
-        $verified = $context === 'verified';
+        if (is_int($context) || (is_string($context) && ctype_digit($context))) {
+            $technicianId = $technicianId ?? (int) $context;
+            $context      = is_string($event) && $event !== '' ? $event : 'approved';
+        }
+
+        $technicianId = $technicianId === null ? null : (int) $technicianId;
+        $verified     = $context === 'verified';
 
         $title = $verified ? 'Account Verified 🎉' : 'Account Approved 🎉';
         $type  = $verified ? 'technician_verified' : 'technician_approved';
 
         $verb = $verified ? 'verified' : 'approved';
-        $body = "Your fundi account has been {$verb}! Open the app to start getting jobs.";
+        $body = "Your fundi account has been {$verb}! " . self::LOGIN_HINT;
 
         $data = ['technician_id' => $technicianId];
 
@@ -67,7 +78,7 @@ class ApprovalNotificationService
                 ? trim($title) : config('app.name', 'NearbyFundi');
 
             $cleanBody = (trim($body) !== '' && !is_numeric($body))
-                ? trim($body) : 'You have a new update';
+                ? trim($body) : 'You have a new update. ' . self::LOGIN_HINT;
 
             $notification = Notification::create([
                 'user_id' => $user->id,
@@ -115,7 +126,7 @@ class ApprovalNotificationService
         }
 
         try {
-            $user->notify(new FundiAccountApproved());
+            $user->notify(new FundiAccountApproved()); // 1-day trial, matches the SMS
             return true;
         } catch (Throwable $e) {
             Log::error('Approval email failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);

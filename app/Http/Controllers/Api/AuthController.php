@@ -114,7 +114,7 @@ class AuthController extends BaseApiController
             return $this->serverError('Registration failed. Please try again.');
         }
 
-        // OTP delivery must never break or hang the registration.
+        // The code goes out by SMS AND email. Delivery must never break or hang the registration.
         try {
             $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery);
         } catch (\Throwable $e) {
@@ -122,20 +122,22 @@ class AuthController extends BaseApiController
                 'user_id' => $user->id,
                 'error'   => $e->getMessage(),
             ]);
-            $delivery = ['channel' => 'failed', 'success' => false];
+            $delivery = [
+                'success' => false,
+                'status'  => 'none',
+                'channel' => 'failed',
+                'message' => trans('mail.otp.none'),
+            ];
         }
 
-        $channel = $delivery['channel'] ?? 'failed';
-        $sent    = $channel !== 'failed' && ($delivery['success'] ?? true) !== false;
+        $sent = (bool) ($delivery['success'] ?? false);
 
-        return $this->created([
-            'user'        => $user->only(['id', 'name', 'email', 'phone']),
-            'otp_sent'    => $sent,
-            'otp_channel' => $sent ? $channel : 'none',
-            'sent_to'     => $sent ? ($channel === 'sms' ? $user->phone : $user->email) : null,
-        ], $sent
-            ? 'Registration successful. Please enter the OTP sent to verify your account.'
-            : 'Account created, but we could not send the code. Tap "Resend code".');
+        return $this->created(
+            ['user' => $user->only(['id', 'name', 'email', 'phone'])] + $this->otpPayload($delivery),
+            $sent
+                ? 'Registration successful. ' . $delivery['message']
+                : 'Account created. ' . $delivery['message']
+        );
     }
 
     public function registerFundi(Request $request, GeocodingService $geocoder, OtpDeliveryService $otpDelivery)
@@ -207,10 +209,10 @@ class AuthController extends BaseApiController
 
             $this->logAudit('register_fundi', 'auth', $user->id, "Fundi registered: {$user->email}");
 
-            return $this->created([
-                'email'       => $user->email,
-                'otp_channel' => $delivery['channel'] ?? 'email',
-            ], 'Fundi registered. Verify your email/phone and wait for admin approval.');
+            return $this->created(
+                ['email' => $user->email] + $this->otpPayload($delivery),
+                'Fundi registered. ' . $delivery['message'] . ' Then wait for admin approval.'
+            );
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('Fundi registration failed', ['error' => $e->getMessage()]);
@@ -256,9 +258,11 @@ class AuthController extends BaseApiController
 
         $this->logAudit('resend_otp', 'auth', $user->id, 'OTP resent');
 
-        return $this->successResponse([
-            'otp_channel' => $delivery['channel'] ?? 'sms',
-        ], 'OTP resent successfully.');
+        if (!($delivery['success'] ?? false)) {
+            return $this->errorResponse($delivery['message'], 502);
+        }
+
+        return $this->successResponse($this->otpPayload($delivery), $delivery['message']);
     }
 
     public function verifyOtp(Request $request)
@@ -720,9 +724,11 @@ class AuthController extends BaseApiController
 
         $this->logAudit('forgot_password', 'auth', $user->id, "Password reset OTP sent to {$user->email}");
 
-        return $this->successResponse([
-            'otp_channel' => $delivery['channel'] ?? 'email',
-        ], 'OTP sent successfully.');
+        if (!($delivery['success'] ?? false)) {
+            return $this->errorResponse($delivery['message'], 502);
+        }
+
+        return $this->successResponse($this->otpPayload($delivery), $delivery['message']);
     }
 
     public function resetPassword(Request $request)
@@ -1128,6 +1134,22 @@ class AuthController extends BaseApiController
     // ──────────────────────────────────────────────
     // PRIVATE HELPERS
     // ──────────────────────────────────────────────
+
+    /** Standard OTP result fields for every sign-up / resend / reset response. */
+    private function otpPayload(array $d): array
+    {
+        $ok = (bool) ($d['success'] ?? false);
+
+        return [
+            'otp_sent'            => $ok,
+            'otp_status'          => $d['status'] ?? 'none',           // both | sms_only | email_only | none
+            'otp_channel'         => $ok ? ($d['channel'] ?? 'none') : 'none',
+            'sent_to'             => $ok ? ($d['otp_sent_to'] ?? null) : null,
+            'otp_sent_sms'        => (bool) ($d['sms_sent'] ?? false),
+            'otp_sent_email'      => (bool) ($d['email_sent'] ?? false),
+            'otp_failed_channels' => $d['failed_channels'] ?? [],
+        ];
+    }
 
     /**
      * Reject a remember_token on any endpoint that is not quick-login / forget.

@@ -6,8 +6,8 @@
     <title>{{ $m['title'] }}</title>
 </head>
 @php
-    $accent = ['submitted' => '#b45309', 'approved' => '#15803d', 'rejected' => '#b91c1c'][$m['type']] ?? '#0b3d5c';
-    $badgeBg = ['submitted' => '#fffbeb', 'approved' => '#f0fdf4', 'rejected' => '#fdecee'][$m['type']] ?? '#eef4f8';
+    $accent  = ['submitted' => '#b45309', 'received' => '#0b3d5c', 'approved' => '#15803d', 'rejected' => '#b91c1c'][$m['type']] ?? '#0b3d5c';
+    $badgeBg = ['submitted' => '#fffbeb', 'received' => '#eef4f8', 'approved' => '#f0fdf4', 'rejected' => '#fdecee'][$m['type']] ?? '#eef4f8';
 @endphp
 <body style="margin:0;padding:0;background:#f4f7f6;font-family:Arial,Helvetica,sans-serif;color:#1d2b36;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f7f6;padding:24px 12px;">
@@ -20,7 +20,7 @@
                 <tr>
                     <td style="background:#0b3d5c;padding:22px 26px;color:#ffffff;">
                         <div style="font-size:20px;font-weight:700;letter-spacing:.2px;">Nearby Fundi</div>
-                        <div style="font-size:13px;opacity:.8;margin-top:3px;">Location change request</div>
+                        <div style="font-size:13px;opacity:.8;margin-top:3px;">{{ $m['locale'] === 'sw' ? 'Ombi la kubadili eneo' : 'Location change request' }}</div>
                     </td>
                 </tr>
                 <tr><td style="height:4px;background:linear-gradient(90deg,#0f766e 0%,#10b981 100%);font-size:0;line-height:0;">&nbsp;</td></tr>
@@ -28,8 +28,8 @@
                 {{-- Body --}}
                 <tr>
                     <td style="padding:26px;">
-                        <div style="display:inline-block;background:{{ $badgeBg }};color:{{ $accent }};font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:12px;text-transform:capitalize;">
-                            {{ $m['type'] }}
+                        <div style="display:inline-block;background:{{ $badgeBg }};color:{{ $accent }};font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:12px;">
+                            {{ $m['badge'] ?? $m['type'] }}
                         </div>
                         <h2 style="margin:0 0 8px;font-size:19px;font-weight:700;color:{{ $accent }};">{{ $m['title'] }}</h2>
 

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Sends the "your request was approved / rejected" pop-up to a fundi
+ * Sends the "request received / approved / rejected" pop-up to a fundi
  * (in-app row + FCM push). Text comes from lang/{en,sw}/fundi.php.
  *
  * - Never throws: a push problem must not break an approval.
@@ -22,6 +22,7 @@ final class FundiDecisionPush
     public const KIND_LOCATION = 'location';
     public const KIND_SERVICE  = 'service';
 
+    public const RECEIVED = 'received';
     public const APPROVED = 'approved';
     public const REJECTED = 'rejected';
 
@@ -40,14 +41,13 @@ final class FundiDecisionPush
         $title = trans("{$base}.title", $replace, $locale);
         $body  = trans("{$base}.body", $replace, $locale);
 
-        // Missing key: trans() returns the key itself, so fall back to English.
         if ($title === "{$base}.title" || $body === "{$base}.body") {
             $title = trans("{$base}.title", $replace, 'en');
             $body  = trans("{$base}.body", $replace, 'en');
         }
 
         if ($title === "{$base}.title" || $body === "{$base}.body") {
-            return ['Update', 'You have a new update.'];
+            return ['Update', 'You have a new update. Log in to the app for more details.'];
         }
 
         return [$title, $body];
@@ -120,20 +120,24 @@ final class FundiDecisionPush
         self::later(fn () => self::sendForService($changeId));
     }
 
-    public static function sendForLocation(int $changeId): bool
+    /** $received = true: pop-up for a request that is still pending. */
+    public static function sendForLocation(int $changeId, bool $received = false): bool
     {
         try {
             $change = TechnicianLocationChangeRequest::with('technician.user.roles')->find($changeId);
             $user   = $change?->technician?->user;
 
-            if (!$user || !in_array($change->status, [self::APPROVED, self::REJECTED], true)) {
+            $decision = $received ? self::RECEIVED : (string) $change?->status;
+            $allowed  = $received ? ['pending'] : [self::APPROVED, self::REJECTED];
+
+            if (!$user || !in_array($change->status, $allowed, true)) {
                 return false;
             }
 
             return self::send(
                 $user,
                 self::KIND_LOCATION,
-                $change->status,
+                $decision,
                 [
                     'change_id'     => $change->id,
                     'technician_id' => $change->technician_id,
@@ -150,20 +154,23 @@ final class FundiDecisionPush
         }
     }
 
-    public static function sendForService(int $changeId): bool
+    public static function sendForService(int $changeId, bool $received = false): bool
     {
         try {
             $change = TechnicianServiceChangeRequest::with('technician.user.roles')->find($changeId);
             $user   = $change?->technician?->user;
 
-            if (!$user || !in_array($change->status, [self::APPROVED, self::REJECTED], true)) {
+            $decision = $received ? self::RECEIVED : (string) $change?->status;
+            $allowed  = $received ? ['pending'] : [self::APPROVED, self::REJECTED];
+
+            if (!$user || !in_array($change->status, $allowed, true)) {
                 return false;
             }
 
             return self::send(
                 $user,
                 self::KIND_SERVICE,
-                $change->status,
+                $decision,
                 [
                     'change_id'           => $change->id,
                     'technician_id'       => $change->technician_id,

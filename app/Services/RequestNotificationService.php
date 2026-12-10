@@ -8,6 +8,7 @@ use App\Models\Notification;
 use App\Models\ServiceRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use App\Mail\NotificationMail;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -20,9 +21,14 @@ use Throwable;
  *   accepted     → customer
  *   rejected     → customer
  *   cancelled    → fundi
+ *
+ * Pop-up (in-app + push) text always ends with LOGIN_HINT.
+ * SMS and email keep their own wording.
  */
 class RequestNotificationService
 {
+    public const LOGIN_HINT = 'Log in to the app for more details.';
+
     public function __construct(protected SmsNotificationService $sms)
     {
     }
@@ -72,9 +78,6 @@ class RequestNotificationService
     // ──────────────────────────────────────────────
     // ACCEPTED → customer
     // ──────────────────────────────────────────────
-        // ──────────────────────────────────────────────
-    // ACCEPTED → customer
-    // ──────────────────────────────────────────────
     public function notifyCustomerAccepted(ServiceRequest $request): array
     {
         $request->loadMissing(['customer', 'technician.user', 'service', 'job']);
@@ -86,8 +89,7 @@ class RequestNotificationService
 
         $techName = $request->technician->user->name ?? 'the fundi';
         $title    = 'Request Accepted';
-        $body     = "Your request has been accepted by {$techName}. "
-                  . "Open the Jobs section to contact the fundi or chat with them in the app.";
+        $body     = "Your request has been accepted by {$techName}.";
 
         return $this->send(
             $request, 'accepted', $customer, $title, $body, 'request_accepted',
@@ -104,7 +106,6 @@ class RequestNotificationService
             }
         );
     }
-   
 
     // ──────────────────────────────────────────────
     // REJECTED → customer
@@ -121,7 +122,7 @@ class RequestNotificationService
         $techName = $request->technician->user->name ?? 'The fundi';
         $service  = $request->service->name ?? 'your service';
         $title    = 'Request Rejected';
-        $body     = "{$techName} could not take your {$service} request. You can choose another fundi.";
+        $body     = "{$techName} could not take your {$service} request.";
 
         return $this->send(
             $request, 'rejected', $customer, $title, $body, 'request_rejected',
@@ -184,7 +185,8 @@ class RequestNotificationService
         callable $emailCall
     ): array {
         $result = [
-            'in_app' => $this->attempt('in_app', fn () => $this->inApp($to, $title, $body, $type, $data)),
+            // Pop-up: body + "Log in to the app for more details."
+            'in_app' => $this->attempt('in_app', fn () => $this->inApp($to, $title, $this->withHint($body), $type, $data)),
             'sms'    => $this->attempt('sms', fn () => (bool) ($smsCall()['success'] ?? false)),
             'email'  => $this->attempt('email', function () use ($to, $emailCall) {
                 if (empty($to->email)) {
@@ -200,13 +202,31 @@ class RequestNotificationService
         return $result;
     }
 
-    protected function plainEmail(string $email, string $subject, string $body): void
+    /** Adds the standard closing line to a pop-up body (once). */
+    protected function withHint(string $body): string
     {
-        Mail::raw(
-            $body . "\n\nOpen the Nearby Fundi app to see the details.\n\n— Nearby Fundi",
-            fn ($message) => $message->to($email)->subject($subject)
-        );
+        $body = trim($body);
+
+        return str_ends_with($body, self::LOGIN_HINT)
+            ? $body
+            : trim($body . ' ' . self::LOGIN_HINT);
     }
+
+   
+        protected function plainEmail(string $email, string $subject, string $body): void
+    {
+        Mail::to($email)->send(new NotificationMail($subject . ' - Nearby Fundi', [
+            'locale'   => 'en',
+            'section'  => 'Service request',
+            'tone'     => 'info',
+            'title'    => $subject,
+            'greeting' => null,
+            'intro'    => $body . ' Open the Nearby Fundi app to see the details.',
+            'rows'     => [],
+            'footer'   => 'This is an automatic message from Nearby Fundi.',
+        ]));
+    }
+
 
     protected function inApp(User $user, string $title, string $body, string $type, array $data): bool
     {

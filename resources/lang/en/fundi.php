@@ -24,23 +24,31 @@ return [
 
     'push' => [
         'location' => [
+            'received' => [
+                'title' => 'Request received ✅',
+                'body'  => 'Your location change request (:area) was received and is waiting for admin approval. Log in to the app for more details.',
+            ],
             'approved' => [
                 'title' => 'Location approved ✅',
-                'body'  => 'Your new location (:area) has been approved. Your profile now shows it.',
+                'body'  => 'Your new location (:area) has been approved. Log in to the app for more details.',
             ],
             'rejected' => [
                 'title' => 'Location change rejected ❌',
-                'body'  => 'Your request to change location to :area was rejected. Tap to see why.',
+                'body'  => 'Your request to change location to :area was rejected. Log in to the app for more details.',
             ],
         ],
         'service' => [
+            'received' => [
+                'title' => 'Request received ✅',
+                'body'  => 'Your service change request was received and is waiting for admin approval. Log in to the app for more details.',
+            ],
             'approved' => [
                 'title' => 'Service approved ✅',
-                'body'  => 'Your service change has been approved. Your profile now shows your updated services.',
+                'body'  => 'Your service change has been approved. Log in to the app for more details.',
             ],
             'rejected' => [
                 'title' => 'Service change rejected ❌',
-                'body'  => 'Your service change request was rejected. Tap to see why.',
+                'body'  => 'Your service change request was rejected. Log in to the app for more details.',
             ],
         ],
     ],

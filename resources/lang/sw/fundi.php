@@ -24,23 +24,31 @@ return [
 
     'push' => [
         'location' => [
+            'received' => [
+                'title' => 'Ombi limepokelewa ✅',
+                'body'  => 'Ombi lako la kubadili eneo (:area) limepokelewa na linasubiri idhini ya msimamizi. Ingia kwenye programu kwa maelezo zaidi.',
+            ],
             'approved' => [
                 'title' => 'Eneo limeidhinishwa ✅',
-                'body'  => 'Eneo lako jipya (:area) limeidhinishwa. Wasifu wako sasa unalionyesha.',
+                'body'  => 'Eneo lako jipya (:area) limeidhinishwa. Ingia kwenye programu kwa maelezo zaidi.',
             ],
             'rejected' => [
                 'title' => 'Ombi la eneo limekataliwa ❌',
-                'body'  => 'Ombi lako la kubadili eneo kuwa :area limekataliwa. Gusa kuona sababu.',
+                'body'  => 'Ombi lako la kubadili eneo kuwa :area limekataliwa. Ingia kwenye programu kwa maelezo zaidi.',
             ],
         ],
         'service' => [
+            'received' => [
+                'title' => 'Ombi limepokelewa ✅',
+                'body'  => 'Ombi lako la kubadili huduma limepokelewa na linasubiri idhini ya msimamizi. Ingia kwenye programu kwa maelezo zaidi.',
+            ],
             'approved' => [
                 'title' => 'Huduma imeidhinishwa ✅',
-                'body'  => 'Mabadiliko ya huduma zako yameidhinishwa. Wasifu wako sasa unaonyesha huduma zako mpya.',
+                'body'  => 'Mabadiliko ya huduma zako yameidhinishwa. Ingia kwenye programu kwa maelezo zaidi.',
             ],
             'rejected' => [
                 'title' => 'Mabadiliko ya huduma yamekataliwa ❌',
-                'body'  => 'Ombi lako la kubadili huduma limekataliwa. Gusa kuona sababu.',
+                'body'  => 'Ombi lako la kubadili huduma limekataliwa. Ingia kwenye programu kwa maelezo zaidi.',
             ],
         ],
     ],

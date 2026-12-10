@@ -11,14 +11,15 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Delivers an OTP over SMS and/or email.
+ * Delivers an OTP over SMS AND email.
  *
  * Rules:
  *   • Phone present → SMS.
  *   • Email present → email too (whether or not SMS worked).
- *   • Nothing available → returns success=false (never throws).
+ *   • The result says exactly what happened: both / sms_only / email_only / none,
+ *     which channel failed, and a ready-to-show message (en / sw).
  *
- * Never calls a missing method. Never throws.
+ * Never throws.
  */
 class OtpDeliveryService
 {
@@ -29,27 +30,47 @@ class OtpDeliveryService
     /**
      * @return array{
      *   success: bool,
+     *   status: 'both'|'sms_only'|'email_only'|'none',
      *   channel: 'sms'|'email'|'failed',
      *   otp_channel: 'sms'|'email'|'failed',
      *   otp_sent_to: ?string,
      *   sms_sent: bool,
      *   email_sent: bool,
+     *   failed_channels: array<int,string>,
      *   message: string
      * }
      */
     public function deliver(User $user, Otp $otp, ?string $verificationUrl = null): array
     {
+        $code     = $this->resolveCode($otp);
+        $hasPhone = !empty($user->phone);
+        $hasEmail = !empty($user->email);
+
         $smsSent   = false;
         $emailSent = false;
+        $failed    = [];
 
-        // ── 1) Try SMS first when a phone exists ────────────────
-        if (!empty($user->phone)) {
-            $smsError = $this->trySms($user, $otp);
+        if ($code === null) {
+            Log::error('OTP delivery skipped: no usable code', [
+                'user_id' => $user->id,
+                'type'    => $otp->type,
+            ]);
+
+            $hasPhone && $failed[] = 'sms';
+            $hasEmail && $failed[] = 'email';
+
+            return $this->result($user, false, false, $failed);
+        }
+
+        // ── 1) SMS ───────────────────────────────────────────────
+        if ($hasPhone) {
+            $smsError = $this->trySms($user, $otp, $code);
 
             if ($smsError === null) {
                 $smsSent = true;
             } else {
-                Log::warning('OTP SMS delivery failed, email will still be tried', [
+                $failed[] = 'sms';
+                Log::warning('OTP SMS delivery failed', [
                     'user_id' => $user->id,
                     'phone'   => $user->phone,
                     'error'   => $smsError,
@@ -57,48 +78,89 @@ class OtpDeliveryService
             }
         }
 
-        // ── 2) Always email too when the user has an email ──────
-        //      email_sent is true only if the send really succeeded.
-        if (!empty($user->email)) {
-            $emailSent = $this->tryEmail($user, $otp, $verificationUrl);
+        // ── 2) Email (always tried when the user has one) ────────
+        if ($hasEmail) {
+            $emailError = $this->tryEmail($user, $otp, $code);
+
+            if ($emailError === null) {
+                $emailSent = true;
+            } else {
+                $failed[] = 'email';
+            }
         }
 
-        // ── 3) Build result ─────────────────────────────────────
-        if ($smsSent) {
-            return [
-                'success'     => true,
-                'channel'     => 'sms',
-                'otp_channel' => 'sms',
-                'otp_sent_to' => $user->phone,
-                'sms_sent'    => true,
-                'email_sent'  => $emailSent,
-                'message'     => $emailSent
-                    ? 'A verification code has been sent to your phone and email.'
-                    : "A verification code has been sent via SMS to {$user->phone}.",
-            ];
+        return $this->result($user, $smsSent, $emailSent, $failed);
+    }
+
+    // ────────────────────────────────────────────────────────
+    // Result + message
+    // ────────────────────────────────────────────────────────
+
+    private function result(User $user, bool $smsSent, bool $emailSent, array $failed): array
+    {
+        $hasPhone = !empty($user->phone);
+        $hasEmail = !empty($user->email);
+
+        $status = match (true) {
+            $smsSent && $emailSent => 'both',
+            $smsSent               => 'sms_only',
+            $emailSent             => 'email_only',
+            default                => 'none',
+        };
+
+        $messageKey = match (true) {
+            $smsSent && $emailSent  => 'both',
+            $smsSent && $hasEmail   => 'sms_email_failed',
+            $smsSent                => 'sms_only',
+            $emailSent && $hasPhone => 'email_sms_failed',
+            $emailSent              => 'email_only',
+            default                 => 'none',
+        };
+
+        $locale  = $user->locale === 'sw' ? 'sw' : 'en';
+        $replace = ['phone' => (string) $user->phone, 'email' => (string) $user->email];
+
+        $message = trans("mail.otp.{$messageKey}", $replace, $locale);
+        if ($message === "mail.otp.{$messageKey}") {
+            $message = trans("mail.otp.{$messageKey}", $replace, 'en');
         }
 
-        if ($emailSent) {
-            return [
-                'success'     => true,
-                'channel'     => 'email',
-                'otp_channel' => 'email',
-                'otp_sent_to' => $user->email,
-                'sms_sent'    => false,
-                'email_sent'  => true,
-                'message'     => "A verification code has been sent to your email ({$user->email}).",
-            ];
-        }
+        $channel = $smsSent ? 'sms' : ($emailSent ? 'email' : 'failed');
 
         return [
-            'success'     => false,
-            'channel'     => 'failed',
-            'otp_channel' => 'failed',
-            'otp_sent_to' => null,
-            'sms_sent'    => false,
-            'email_sent'  => false,
-            'message'     => 'We could not deliver the verification code. Please use the resend option.',
+            'success'         => $smsSent || $emailSent,
+            'status'          => $status,
+            'channel'         => $channel,
+            'otp_channel'     => $channel,
+            'otp_sent_to'     => $smsSent ? $user->phone : ($emailSent ? $user->email : null),
+            'sms_sent'        => $smsSent,
+            'email_sent'      => $emailSent,
+            'failed_channels' => array_values(array_unique($failed)),
+            'message'         => $message,
         ];
+    }
+
+    /**
+     * The plain code. Normal flows set $otp->plain_otp. Rows created with a
+     * plain numeric code (admin-created users) are handled too; a bcrypt hash
+     * is never usable as a code.
+     */
+    private function resolveCode(Otp $otp): ?string
+    {
+        if (!empty($otp->plain_otp)) {
+            return (string) $otp->plain_otp;
+        }
+
+        $stored = (string) $otp->otp;
+
+        return preg_match('/^\d{4,8}$/', $stored) ? $stored : null;
+    }
+
+    private function minutes(Otp $otp): int
+    {
+        return method_exists($otp, 'getRemainingMinutes')
+            ? max(1, (int) $otp->getRemainingMinutes())
+            : 10;
     }
 
     // ────────────────────────────────────────────────────────
@@ -106,7 +168,7 @@ class OtpDeliveryService
     // ────────────────────────────────────────────────────────
 
     /** @return string|null null on success, error message on failure */
-    protected function trySms(User $user, Otp $otp): ?string
+    protected function trySms(User $user, Otp $otp, string $code): ?string
     {
         $phone = $this->formatPhoneNumber($user->phone);
 
@@ -114,7 +176,7 @@ class OtpDeliveryService
             return 'Invalid phone number format';
         }
 
-        $message = $this->buildSmsMessage($otp);
+        $message = $this->buildSmsMessage($otp, $code);
 
         try {
             $result = $this->smsService->sendSms($phone, $message);
@@ -128,9 +190,7 @@ class OtpDeliveryService
                 SmsLog::create([
                     'user_id'       => $user->id,
                     'recipient'     => $phone,
-                    'message'       => in_array($otp->type, [Otp::TYPE_EMAIL_VERIFICATION, Otp::TYPE_REGISTRATION], true)
-                        ? '[OTP hidden]'
-                        : $message,
+                    'message'       => '[OTP hidden]', // every message here carries a code
                     'status'        => $isSuccess ? 'sent' : 'failed',
                     'message_id'    => $result['message_id'] ?? $result['id'] ?? null,
                     'response_data' => $result,
@@ -169,10 +229,9 @@ class OtpDeliveryService
         }
     }
 
-    protected function buildSmsMessage(Otp $otp): string
+    protected function buildSmsMessage(Otp $otp, string $code): string
     {
-        $code    = $otp->plain_otp ?? '******';
-        $minutes = method_exists($otp, 'getRemainingMinutes') ? $otp->getRemainingMinutes() : 10;
+        $minutes = $this->minutes($otp);
 
         return match ($otp->type) {
             Otp::TYPE_EMAIL_VERIFICATION,
@@ -197,47 +256,35 @@ class OtpDeliveryService
     // Email
     // ────────────────────────────────────────────────────────
 
-    /**
-     * Sends the OTP code by email.
-     *
-     * NOTE: $verificationUrl is still accepted so existing callers keep
-     * working, but the "verify via link" line is intentionally no longer
-     * included in the email body: the email now contains the code only.
-     */
-    protected function tryEmail(User $user, Otp $otp, ?string $verificationUrl = null): bool
+    /** @return string|null null on success, error message on failure */
+    protected function tryEmail(User $user, Otp $otp, string $code): ?string
     {
-        if (empty($user->email)) {
-            return false;
-        }
-
         try {
-            $code    = $otp->plain_otp ?? '******';
-
-            if (empty($otp->plain_otp)) {
-                throw new \RuntimeException('Plain OTP code is missing.');
-            }
-
             Mail::to($user->email)->send(new OtpMail(
-                (string) $code,
+                $code,
                 $user->email,
                 (string) ($user->name ?: 'there'),
-                (string) $otp->type
+                (string) $otp->type,
+                null,
+                $this->minutes($otp)
             ));
 
             Log::info('OTP email sent', ['user_id' => $user->id, 'email' => $user->email]);
-            return true;
+
+            return null;
         } catch (Throwable $e) {
             Log::error('OTP email delivery failed', [
                 'user_id' => $user->id,
                 'email'   => $user->email,
                 'error'   => $e->getMessage(),
             ]);
-            return false;
+
+            return $e->getMessage();
         }
     }
 
     // ────────────────────────────────────────────────────────
-    // Phone normalization (kept from your version)
+    // Phone normalization (unchanged)
     // ────────────────────────────────────────────────────────
 
     protected function formatPhoneNumber(?string $phone): ?string

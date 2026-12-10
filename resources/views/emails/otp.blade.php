@@ -40,7 +40,7 @@
                         </div>
 
                         <p style="margin:18px 0 0;font-size:14px;line-height:1.6;color:#4b5563;">
-                            <span style="display:inline-block;background:#eef4f8;color:#0b3d5c;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;">⏱ Expires in 10 minutes</span>
+                            <span style="display:inline-block;background:#eef4f8;color:#0b3d5c;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;">⏱ Expires in {{ $expiresIn ?? 10 }} minutes</span>
                         </p>
 
                         <p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#6b7280;">

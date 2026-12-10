@@ -6,6 +6,7 @@ use App\Mail\ServiceChangeMail;
 use App\Models\Service;
 use App\Models\TechnicianServiceChangeRequest as ChangeRequest;
 use App\Models\User;
+use App\Support\FundiDecisionPush;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -13,6 +14,9 @@ use Throwable;
 /**
  * Emails for service changes. Runs AFTER the HTTP response and never
  * breaks the request.
+ *
+ *  submitted → admins get an email; the fundi gets "received" (email + pop-up)
+ *  approved / rejected → the fundi gets an email (the pop-up is sent separately)
  */
 class ServiceChangeNotificationService
 {
@@ -26,12 +30,19 @@ class ServiceChangeNotificationService
             'submitted_subject' => 'Service change awaiting approval: :name',
             'submitted_title'   => 'New service change request',
             'submitted_intro'   => ':name has asked to change their services. Please review the request.',
+            'received_subject'  => 'We received your service change request',
+            'received_title'    => 'Service change request received',
+            'received_intro'    => 'Your request is waiting for admin approval. We will tell you as soon as it is reviewed.',
             'approved_subject'  => 'Your service change was approved',
             'approved_title'    => 'Service change approved',
             'approved_intro'    => 'Your profile now shows your updated services.',
             'rejected_subject'  => 'Your service change was rejected',
             'rejected_title'    => 'Service change rejected',
             'rejected_intro'    => 'Your services were not changed. Any new services in this request are now blocked for your account.',
+            'badge_submitted'   => 'Pending',
+            'badge_received'    => 'Received',
+            'badge_approved'    => 'Approved',
+            'badge_rejected'    => 'Rejected',
             'greeting'          => 'Hello :name,',
             'section'           => 'Service changes',
             'request'           => 'Request',
@@ -50,12 +61,19 @@ class ServiceChangeNotificationService
             'submitted_subject' => 'Ombi la kubadili huduma linasubiri idhini: :name',
             'submitted_title'   => 'Ombi jipya la kubadili huduma',
             'submitted_intro'   => ':name ameomba kubadili huduma zake. Tafadhali lipitie ombi hili.',
+            'received_subject'  => 'Tumepokea ombi lako la kubadili huduma',
+            'received_title'    => 'Ombi la kubadili huduma limepokelewa',
+            'received_intro'    => 'Ombi lako linasubiri idhini ya msimamizi. Tutakujulisha likishapitiwa.',
             'approved_subject'  => 'Mabadiliko ya huduma zako yameidhinishwa',
             'approved_title'    => 'Mabadiliko yameidhinishwa',
             'approved_intro'    => 'Wasifu wako sasa unaonyesha huduma zako mpya.',
             'rejected_subject'  => 'Mabadiliko ya huduma zako yamekataliwa',
             'rejected_title'    => 'Mabadiliko yamekataliwa',
             'rejected_intro'    => 'Huduma zako hazijabadilishwa. Huduma mpya zilizo kwenye ombi hili sasa zimezuiwa kwenye akaunti yako.',
+            'badge_submitted'   => 'Inasubiri',
+            'badge_received'    => 'Limepokelewa',
+            'badge_approved'    => 'Limeidhinishwa',
+            'badge_rejected'    => 'Limekataliwa',
             'greeting'          => 'Habari :name,',
             'section'           => 'Mabadiliko ya huduma',
             'request'           => 'Ombi',
@@ -72,9 +90,11 @@ class ServiceChangeNotificationService
         ],
     ];
 
+    /** Controller calls this once per new request: admins + fundi are both told. */
     public static function dispatchSubmitted(int $changeId): void
     {
         self::later(fn () => app(self::class)->notifyApprovers($changeId));
+        self::later(fn () => app(self::class)->notifyFundiReceived($changeId));
     }
 
     public static function dispatchDecision(int $changeId): void
@@ -136,6 +156,30 @@ class ServiceChangeNotificationService
         }
     }
 
+    /** "We received your request": pop-up first (works without email), then email. */
+    public function notifyFundiReceived(int $changeId): void
+    {
+        try {
+            $change = ChangeRequest::with('technician.user')->find($changeId);
+            $user   = $change?->technician?->user;
+
+            if (!$user || !$change->isPending()) {
+                return;
+            }
+
+            FundiDecisionPush::sendForService($changeId, true);
+
+            if (!empty($user->email)) {
+                Mail::to($user->email)->send($this->buildMail($change, $user, 'received'));
+            }
+        } catch (Throwable $e) {
+            Log::warning('Service change received notification failed', [
+                'change_id' => $changeId,
+                'error'     => $e->getMessage(),
+            ]);
+        }
+    }
+
     public function notifyFundi(int $changeId): void
     {
         try {
@@ -155,7 +199,7 @@ class ServiceChangeNotificationService
         }
     }
 
-    /** $type: submitted | approved | rejected */
+    /** $type: submitted | received | approved | rejected */
     private function buildMail(ChangeRequest $change, User $recipient, string $type): ServiceChangeMail
     {
         $locale = $recipient->locale === 'sw' ? 'sw' : 'en';
@@ -178,6 +222,7 @@ class ServiceChangeNotificationService
         return new ServiceChangeMail(strtr($t["{$type}_subject"], $swap), [
             'locale'          => $locale,
             'type'            => $type,
+            'badge'           => $t["badge_{$type}"],
             'title'           => $t["{$type}_title"],
             'greeting'        => strtr($t['greeting'], [':name' => (string) $recipient->name]),
             'intro'           => strtr($t["{$type}_intro"], $swap),

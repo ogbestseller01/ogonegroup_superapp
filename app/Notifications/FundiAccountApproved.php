@@ -10,24 +10,18 @@ use Illuminate\Notifications\Notification;
 
 /**
  * Email sent to a fundi when an admin approves their account.
- *
- * Mail only, on purpose:
- *  - SMS is sent by SmsNotificationService (so it is logged in sms_logs).
- *  - The in-app row + FCM push use your own App\Models\Notification model.
- *    Laravel's built-in 'database' channel is NOT used because User::notifications()
- *    is overridden to point at that custom model.
- *
- * Not queued: it runs inline after the approval commit, so it works without
- * a queue worker. To queue it, add "implements ShouldQueue" (and run a worker).
+ * Mail only: SMS and the in-app/push row are sent by ApprovalNotificationService.
+ * Not queued: runs inline after the approval commit.
  */
 class FundiAccountApproved extends Notification
 {
     use Queueable;
 
     public function __construct(
-        protected int $trialDays,
-        protected Carbon $expiresAt
+        protected int $trialDays = 1,
+        protected ?Carbon $expiresAt = null
     ) {
+        $this->expiresAt ??= now()->addDays($this->trialDays);
     }
 
     public function via($notifiable): array

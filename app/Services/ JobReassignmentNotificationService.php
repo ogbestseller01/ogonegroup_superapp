@@ -19,6 +19,8 @@ class JobReassignmentNotificationService
     public const TYPE_TECHNICIAN = 'job_reassigned';
     public const TYPE_CUSTOMER   = 'job_technician_changed';
 
+    public const LOGIN_HINT = 'Log in to the app for more details.';
+
     public function __construct(protected FcmService $fcm)
     {
     }
@@ -56,7 +58,7 @@ class JobReassignmentNotificationService
             $techUser,
             self::TYPE_TECHNICIAN,
             'New job assigned 🔧',
-            "Job {$jobNumber} has been reassigned to you. Tap to view it.",
+            "Job {$jobNumber} has been reassigned to you. " . self::LOGIN_HINT,
             $data,
             $record->id
         );
@@ -65,7 +67,7 @@ class JobReassignmentNotificationService
             $customer,
             self::TYPE_CUSTOMER,
             'Your technician has changed 🔄',
-            "Job {$jobNumber} is now assigned to {$techName}. Tap to view it.",
+            "Job {$jobNumber} is now assigned to {$techName}. " . self::LOGIN_HINT,
             $data,
             $record->id
         );

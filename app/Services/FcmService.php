@@ -16,6 +16,9 @@ class FcmService
 {
     public const SILENT_TYPES = ['chat_message'];
 
+    /** Chat pop-up text: never shows the message, only points to the app. */
+    public const CHAT_POPUP_BODY = 'You have a new message. Log in to the app for more details.';
+
     protected $messaging = null;
     protected bool $enabled = false;
 
@@ -226,9 +229,14 @@ class FcmService
     }
 
     // ================================================================
-    // CHAT — SUPER APP ONLY
+    // CHAT — SUPER APP ONLY (pop-up only)
     // ================================================================
 
+    /**
+     * Visible pop-up for the receiver (customer or fundi).
+     * Title = sender name. Visible body = fixed text; the message itself
+     * is never shown in the pop-up.
+     */
     public function sendChatNotification($receiver, $sender, $message, $conversationId): bool
     {
         if (!$receiver || !$sender || !$message) {
@@ -246,16 +254,18 @@ class FcmService
 
         $senderName = trim((string) ($sender->name ?? ''));
         $title      = $senderName !== '' ? $senderName : 'New Message';
-        $preview    = $this->chatPreview($message);
-        // Encrypted messages keep the original data body, so the app can decrypt it.
-        $body       = !empty($message->is_encrypted)
+        $popupBody  = self::CHAT_POPUP_BODY;
+
+        // Hidden data body: encrypted messages keep the original value so the
+        // app can decrypt it; everything else carries the pop-up text.
+        $dataBody = !empty($message->is_encrypted)
             ? trim($this->getNotificationBody($message))
-            : $preview;
+            : $popupBody;
 
         $data = [
             'type'            => 'chat_message',
             'title'           => $title,
-            'body'            => $body,
+            'body'            => $dataBody,
             'conversation_id' => (string) $conversationId,
             'message_id'      => (string) ($message->id ?? ''),
             'sender_id'       => (string) ($sender->id ?? ''),
@@ -269,36 +279,16 @@ class FcmService
         // PUSH: routing metadata ($receiver is a User here, tokens were non-empty)
         $data = array_merge($data, PushRouting::meta($receiver, 'chat_message', $data));
 
-        // Visible push (pop-up), like new posts. Badge = unread alerts + unread messages.
+        // Visible push (pop-up). Badge = unread alerts + unread messages.
         $badge = $this->unreadCountFor($receiver) + (int) $receiver->getUnreadMessagesCount();
 
         $any = false;
         foreach ($tokens as $token) {
-            if ($this->sendVisible($token, $title, $preview, $data, $badge)) {
+            if ($this->sendVisible($token, $title, $popupBody, $data, $badge)) {
                 $any = true;
             }
         }
         return $any;
-    }
-
-    /** Readable text for the pop-up. Never shows encrypted text. */
-    protected function chatPreview($message): string
-    {
-        if (!empty($message->is_encrypted)) {
-            return '🔒 New message';
-        }
-
-        $content = trim((string) ($message->content ?? ''));
-        if ($content !== '') {
-            return \Illuminate\Support\Str::limit($content, 140);
-        }
-
-        return match ($message->message_type ?? 'text') {
-            'image' => '📷 Photo',
-            'video' => '🎬 Video',
-            'file'  => '📎 ' . ($message->file_name ?: 'File'),
-            default => 'New message',
-        };
     }
 
     // ================================================================

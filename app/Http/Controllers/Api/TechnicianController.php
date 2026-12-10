@@ -136,18 +136,21 @@ class TechnicianController extends BaseApiController
         $delivery = $this->deliverVerificationOtpForDraft($draft, $otp, $plainOtp, $otpDelivery);
 
         return $this->successResponse([
-            'draft_id'       => $draft->id,
-            'step'           => 1,
-            'identifier'     => $draft->phone,
-            'otp_channel'    => $delivery['primary_channel'],
-            'sent_to'        => $delivery['primary_sent_to'],
-            'otp_sent_sms'   => $delivery['sms_sent'],
-            'otp_sent_email' => $delivery['email_sent'],
-            'fcm_stored'     => !empty($fcmToken),
-            'area'           => $draft->area,
-            'latitude'       => $draft->latitude,
-            'longitude'      => $draft->longitude,
-            'service_ids'    => $draft->service_ids,
+            'draft_id'            => $draft->id,
+            'step'                => 1,
+            'identifier'          => $draft->phone,
+            'otp_sent'            => $delivery['success'],
+            'otp_status'          => $delivery['status'],
+            'otp_channel'         => $delivery['primary_channel'],
+            'sent_to'             => $delivery['primary_sent_to'],
+            'otp_sent_sms'        => $delivery['sms_sent'],
+            'otp_sent_email'      => $delivery['email_sent'],
+            'otp_failed_channels' => $delivery['failed_channels'],
+            'fcm_stored'          => !empty($fcmToken),
+            'area'                => $draft->area,
+            'latitude'            => $draft->latitude,
+            'longitude'           => $draft->longitude,
+            'service_ids'         => $draft->service_ids,
         ], $delivery['message']);
     }
 
@@ -229,10 +232,20 @@ class TechnicianController extends BaseApiController
         $otp      = $this->createVerificationOtpForDraft($draft, $plainOtp, $request);
         $delivery = $this->deliverVerificationOtpForDraft($draft, $otp, $plainOtp, $otpDelivery);
 
+        // Same behaviour as AuthController::resendOtp — nothing was delivered.
+        if (!$delivery['success']) {
+            return $this->errorResponse($delivery['message'], 502);
+        }
+
         return $this->successResponse([
-            'draft_id'    => $draft->id,
-            'otp_channel' => $delivery['primary_channel'],
-            'sent_to'     => $delivery['primary_sent_to'],
+            'draft_id'            => $draft->id,
+            'otp_sent'            => $delivery['success'],
+            'otp_status'          => $delivery['status'],
+            'otp_channel'         => $delivery['primary_channel'],
+            'sent_to'             => $delivery['primary_sent_to'],
+            'otp_sent_sms'        => $delivery['sms_sent'],
+            'otp_sent_email'      => $delivery['email_sent'],
+            'otp_failed_channels' => $delivery['failed_channels'],
         ], $delivery['message']);
     }
 
@@ -1339,8 +1352,11 @@ class TechnicianController extends BaseApiController
             ]);
 
             return [
+                'success'         => false,
+                'status'          => 'none',
                 'sms_sent'        => false,
                 'email_sent'      => false,
+                'failed_channels' => [],
                 'primary_channel' => 'none',
                 'primary_sent_to' => null,
                 'message'         => 'We could not deliver the verification code. Please use the resend option.',
@@ -1348,13 +1364,17 @@ class TechnicianController extends BaseApiController
         }
 
         $channel = $result['channel'] ?? 'failed';
+        $success = (bool) ($result['success'] ?? !in_array($channel, ['failed', 'none'], true));
         $smsSent = (bool) ($result['sms_sent'] ?? ($channel === 'sms'));
 
         return [
+            'success'         => $success,
+            'status'          => $result['status'] ?? 'none',   // both | sms_only | email_only | none
             'sms_sent'        => $smsSent,
             'email_sent'      => (bool) ($result['email_sent'] ?? ($channel === 'email')),
-            'primary_channel' => $channel === 'failed' ? 'none' : $channel,
-            'primary_sent_to' => $result['otp_sent_to'] ?? null,
+            'failed_channels' => $result['failed_channels'] ?? [],
+            'primary_channel' => $success ? $channel : 'none',
+            'primary_sent_to' => $success ? ($result['otp_sent_to'] ?? null) : null,
             'message'         => $result['message'] ?? 'Verification code generated.',
         ];
     }

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\LocationChangeMail;
 use App\Models\TechnicianLocationChangeRequest as ChangeRequest;
 use App\Models\User;
+use App\Support\FundiDecisionPush;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -12,6 +13,9 @@ use Throwable;
 /**
  * Emails for location changes. Runs AFTER the HTTP response and never
  * breaks the request.
+ *
+ *  submitted → admins get an email; the fundi gets "received" (email + pop-up)
+ *  approved / rejected → the fundi gets an email (the pop-up is sent separately)
  */
 class LocationChangeNotificationService
 {
@@ -25,12 +29,19 @@ class LocationChangeNotificationService
             'submitted_subject' => 'Location change awaiting approval: :name',
             'submitted_title'   => 'New location change request',
             'submitted_intro'   => ':name has asked to change their location. Please review the request.',
+            'received_subject'  => 'We received your location change request',
+            'received_title'    => 'Location change request received',
+            'received_intro'    => 'Your request is waiting for admin approval. We will tell you as soon as it is reviewed.',
             'approved_subject'  => 'Your location change was approved',
             'approved_title'    => 'Location change approved',
             'approved_intro'    => 'Your profile now shows your new location.',
             'rejected_subject'  => 'Your location change was rejected',
             'rejected_title'    => 'Location change rejected',
             'rejected_intro'    => 'Your location was not changed. The requested location is now blocked for your account.',
+            'badge_submitted'   => 'Pending',
+            'badge_received'    => 'Received',
+            'badge_approved'    => 'Approved',
+            'badge_rejected'    => 'Rejected',
             'greeting'          => 'Hello :name,',
             'request'           => 'Request',
             'fundi'             => 'Fundi',
@@ -50,12 +61,19 @@ class LocationChangeNotificationService
             'submitted_subject' => 'Ombi la kubadili eneo linasubiri idhini: :name',
             'submitted_title'   => 'Ombi jipya la kubadili eneo',
             'submitted_intro'   => ':name ameomba kubadili eneo lake. Tafadhali lipitie ombi hili.',
+            'received_subject'  => 'Tumepokea ombi lako la kubadili eneo',
+            'received_title'    => 'Ombi la kubadili eneo limepokelewa',
+            'received_intro'    => 'Ombi lako linasubiri idhini ya msimamizi. Tutakujulisha likishapitiwa.',
             'approved_subject'  => 'Ombi lako la kubadili eneo limeidhinishwa',
             'approved_title'    => 'Eneo jipya limeidhinishwa',
             'approved_intro'    => 'Wasifu wako sasa unaonyesha eneo lako jipya.',
             'rejected_subject'  => 'Ombi lako la kubadili eneo limekataliwa',
             'rejected_title'    => 'Mabadiliko ya eneo yamekataliwa',
             'rejected_intro'    => 'Eneo lako halijabadilishwa. Eneo uliloomba sasa limezuiwa kwenye akaunti yako.',
+            'badge_submitted'   => 'Inasubiri',
+            'badge_received'    => 'Limepokelewa',
+            'badge_approved'    => 'Limeidhinishwa',
+            'badge_rejected'    => 'Limekataliwa',
             'greeting'          => 'Habari :name,',
             'request'           => 'Ombi',
             'fundi'             => 'Fundi',
@@ -73,9 +91,11 @@ class LocationChangeNotificationService
         ],
     ];
 
+    /** Controller calls this once per new request: admins + fundi are both told. */
     public static function dispatchSubmitted(int $changeId): void
     {
         self::later(fn () => app(self::class)->notifyApprovers($changeId));
+        self::later(fn () => app(self::class)->notifyFundiReceived($changeId));
     }
 
     public static function dispatchDecision(int $changeId): void
@@ -137,6 +157,30 @@ class LocationChangeNotificationService
         }
     }
 
+    /** "We received your request": pop-up first (works without email), then email. */
+    public function notifyFundiReceived(int $changeId): void
+    {
+        try {
+            $change = ChangeRequest::with('technician.user')->find($changeId);
+            $user   = $change?->technician?->user;
+
+            if (!$user || !$change->isPending()) {
+                return;
+            }
+
+            FundiDecisionPush::sendForLocation($changeId, true);
+
+            if (!empty($user->email)) {
+                Mail::to($user->email)->send($this->buildMail($change, $user, 'received'));
+            }
+        } catch (Throwable $e) {
+            Log::warning('Location change received notification failed', [
+                'change_id' => $changeId,
+                'error'     => $e->getMessage(),
+            ]);
+        }
+    }
+
     public function notifyFundi(int $changeId): void
     {
         try {
@@ -156,7 +200,7 @@ class LocationChangeNotificationService
         }
     }
 
-    /** $type: submitted | approved | rejected */
+    /** $type: submitted | received | approved | rejected */
     private function buildMail(ChangeRequest $change, User $recipient, string $type): LocationChangeMail
     {
         $locale = $recipient->locale === 'sw' ? 'sw' : 'en';
@@ -179,6 +223,7 @@ class LocationChangeNotificationService
         return new LocationChangeMail(strtr($t["{$type}_subject"], $swap), [
             'locale'          => $locale,
             'type'            => $type,
+            'badge'           => $t["badge_{$type}"],
             'title'           => $t["{$type}_title"],
             'greeting'        => strtr($t['greeting'], [':name' => (string) $recipient->name]),
             'intro'           => strtr($t["{$type}_intro"], $swap),
