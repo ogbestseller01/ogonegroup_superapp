@@ -664,6 +664,15 @@ Route::prefix('v20')->middleware(['auth:sanctum', 'active.session'])->group(func
     Route::post('admin/location-changes/{id}/unblock', [TechnicianLocationChangeController::class, 'unblock'])
         ->whereNumber('id')
         ->middleware('permission:location-changes.unblock');
+
+    // NEW: unlock a fundi locked after too many failed logins
+    // (sends push + SMS + email to the technician only)
+    Route::post('admin/technicians/{id}/unlock', [TechnicianController::class, 'unlock'])
+        ->whereNumber('id')
+        ->middleware(['permission:technicians.unlock', 'throttle:20,1']);
+    Route::post('admin/users/{userId}/unlock-technician', [TechnicianController::class, 'unlockByUser'])
+        ->whereNumber('userId')
+        ->middleware(['permission:technicians.unlock', 'throttle:20,1']);
 });
 
 // =============================================

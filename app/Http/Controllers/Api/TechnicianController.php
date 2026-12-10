@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\FailedLoginAttempt;
 use App\Models\Otp;
 use App\Models\RegistrationDraft;
 use App\Models\ServiceRequest;
@@ -13,6 +14,7 @@ use App\Services\FundiRegistrationNotifier;
 use App\Services\GeocodingService;
 use App\Services\OtpDeliveryService;
 use App\Services\SmsNotificationService;
+use App\Services\UnlockNotificationService;
 use App\Traits\Auditable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -699,6 +701,85 @@ class TechnicianController extends BaseApiController
             event: 'verified',
             message: 'Technician verified successfully.'
         );
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // ADMIN: UNLOCK (account locked after failed logins)
+    // ═══════════════════════════════════════════════════════
+
+    /** POST /v20/admin/technicians/{id}/unlock  ({id} = technician id) */
+    public function unlock($id, UnlockNotificationService $notifier): JsonResponse
+    {
+        $this->checkPermission('technicians.unlock');
+
+        $technician = Technician::with('user')->find($id);
+
+        return $this->performUnlock($technician, $notifier);
+    }
+
+    /** POST /v20/admin/users/{userId}/unlock-technician  ({userId} = user id, used by the Users screen) */
+    public function unlockByUser($userId, UnlockNotificationService $notifier): JsonResponse
+    {
+        $this->checkPermission('technicians.unlock');
+
+        $technician = Technician::with('user')->where('user_id', $userId)->first();
+
+        return $this->performUnlock($technician, $notifier);
+    }
+
+    private function performUnlock(?Technician $technician, UnlockNotificationService $notifier): JsonResponse
+    {
+        if (!$technician || !$technician->user) {
+            return $this->notFound('Technician not found.');
+        }
+
+        $user = $technician->user;
+
+        if (!$user->isLockedByFailedLogins()) {
+            return $this->errorResponse('This account is not locked.', 422);
+        }
+
+        try {
+            DB::transaction(function () use ($user) {
+                $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
+
+                // Reset the counter, or the very next typo would lock the account again.
+                // FailedLoginAttempt stores the login exactly as typed (email or phone).
+                $logins = collect([$user->email])
+                    ->merge($user->phone ? $this->phoneVariants((string) $user->phone) : [])
+                    ->filter()
+                    ->map(fn ($v) => mb_strtolower(trim((string) $v)))
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if (!empty($logins)) {
+                    FailedLoginAttempt::whereIn(DB::raw('LOWER(login)'), $logins)->delete();
+                }
+            });
+        } catch (\Throwable $e) {
+            Log::error('Technician unlock failed', ['technician_id' => $technician->id, 'error' => $e->getMessage()]);
+            return $this->serverError('Unlock failed. Please try again.');
+        }
+
+        // Push + SMS + email, to the technician only. Never blocks the unlock.
+        try {
+            $notifier->notifyUnlocked($user, $technician->id);
+        } catch (\Throwable $e) {
+            Log::warning('Unlock notifier failed', [
+                'technician_id' => $technician->id,
+                'error'         => $e->getMessage(),
+            ]);
+        }
+
+        $this->logAudit(
+            'unlock_technician',
+            'technician',
+            $technician->id,
+            "Technician #{$technician->id} unlocked after failed-login lock"
+        );
+
+        return $this->successResponse($technician->fresh()->load('user'), 'Technician account unlocked.');
     }
 
     // ═══════════════════════════════════════════════════════

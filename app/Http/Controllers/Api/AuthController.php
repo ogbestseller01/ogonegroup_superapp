@@ -31,6 +31,16 @@ class AuthController extends BaseApiController
     /** Lifetime of the "remember me" token used for one-tap login. */
     private const REMEMBER_DAYS = 30;
 
+    /** Failed logins (within 30 min) before a lock. */
+    private const MAX_FAILED_ATTEMPTS = 5;
+
+    /** Fundi lock lasts until an admin unlocks it. */
+    private const FUNDI_LOCK_YEARS = 5;
+
+    private const FUNDI_LOCKED_MESSAGE =
+        'Your account has been locked after too many failed login attempts. '
+        . 'Please contact support to unlock it.';
+
     // ──────────────────────────────────────────────
     // REGISTRATION
     // ──────────────────────────────────────────────
@@ -412,6 +422,11 @@ class AuthController extends BaseApiController
         $user  = $this->findUserByIdentifier($login);
 
         if ($user && $user->locked_until && $user->locked_until->isFuture()) {
+            // Fundi locked by failed logins: stays locked until an admin unlocks it.
+            if ($user->isLockedByFailedLogins()) {
+                return $this->errorResponse(self::FUNDI_LOCKED_MESSAGE, 429);
+            }
+
             $minutes = now()->diffInMinutes($user->locked_until) + 1;
             return $this->errorResponse("Account temporarily locked. Try again in {$minutes} minute(s).", 429);
         }
@@ -453,7 +468,26 @@ class AuthController extends BaseApiController
                     ->where('created_at', '>', now()->subMinutes(30))
                     ->count();
 
-                if ($failures >= 5) {
+                if ($failures >= self::MAX_FAILED_ATTEMPTS) {
+                    if ($user->hasRole('FUNDI')) {
+                        // Fundi app: lock until an admin unlocks the account.
+                        $user->forceFill([
+                            'locked_until' => now()->addYears(self::FUNDI_LOCK_YEARS),
+                            'locked_at'    => now(),
+                        ])->save();
+
+                        Log::warning('Fundi account locked due to failed logins', ['user_id' => $user->id]);
+                        $this->logAudit(
+                            'fundi_account_locked',
+                            'auth',
+                            $user->id,
+                            "Fundi locked after {$failures} failed logins: {$login}"
+                        );
+
+                        return $this->errorResponse(self::FUNDI_LOCKED_MESSAGE, 429);
+                    }
+
+                    // Everyone else: unchanged (30-minute lock).
                     $user->update(['locked_until' => now()->addMinutes(30)]);
                     Log::warning('Account locked due to failed logins', ['user_id' => $user->id]);
                 }
@@ -463,8 +497,8 @@ class AuthController extends BaseApiController
             return $this->unauthorized('Invalid credentials.');
         }
 
-        if ($user->locked_until) {
-            $user->update(['locked_until' => null]);
+        if ($user->locked_until || $user->locked_at) {
+            $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
         }
 
         // Allow login if EITHER email OR phone is verified
@@ -539,7 +573,12 @@ class AuthController extends BaseApiController
         }
 
         if ($user->locked_until && $user->locked_until->isFuture()) {
-            return $this->errorResponse('Account temporarily locked. Try again later.', 429);
+            return $this->errorResponse(
+                $user->isLockedByFailedLogins()
+                    ? self::FUNDI_LOCKED_MESSAGE
+                    : 'Account temporarily locked. Try again later.',
+                429
+            );
         }
 
         if (!$user->is_active || $user->status !== 'active') {
@@ -1022,7 +1061,12 @@ class AuthController extends BaseApiController
         }
 
         if ($user && $user->locked_until && $user->locked_until->isFuture()) {
-            return $this->errorResponse('Account temporarily locked. Try again later.', 429);
+            return $this->errorResponse(
+                $user->isLockedByFailedLogins()
+                    ? self::FUNDI_LOCKED_MESSAGE
+                    : 'Account temporarily locked. Try again later.',
+                429
+            );
         }
 
         $isNew = false;
