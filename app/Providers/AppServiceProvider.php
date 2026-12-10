@@ -32,12 +32,10 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerSmsServices(): void
     {
-        // Register RafikiSmsService as a singleton
         $this->app->singleton(RafikiSmsService::class, function ($app) {
             return new RafikiSmsService();
         });
 
-        // Register SmsNotificationService with dependency injection
         $this->app->singleton(SmsNotificationService::class, function ($app) {
             return new SmsNotificationService(
                 $app->make(RafikiSmsService::class)
@@ -51,7 +49,6 @@ class AppServiceProvider extends ServiceProvider
     protected function configureDatabase(): void
     {
         // Fix for MySQL < 5.7.7 or MariaDB < 10.2.2
-        // Prevents "Specified key was too long" error
         if (method_exists(Schema::class, 'defaultStringLength')) {
             Schema::defaultStringLength(191);
         }
@@ -62,7 +59,6 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configurePagination(): void
     {
-        // Use Bootstrap 5 pagination styling
         if (class_exists(Paginator::class)) {
             Paginator::useBootstrapFive();
         }
