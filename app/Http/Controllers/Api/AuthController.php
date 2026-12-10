@@ -15,7 +15,7 @@ use App\Services\GeocodingService;
 use App\Services\LoginNotificationService;
 use App\Services\UnlockNotificationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache; // FIXED: needed for the failed-login counter
+use Illuminate\Support\Facades\Cache; // needed for the failed-login counter
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -33,11 +33,17 @@ class AuthController extends BaseApiController
     /** Lifetime of the "remember me" token used for one-tap login. */
     private const REMEMBER_DAYS = 30;
 
-    /** Failed logins (within 30 min) before a lock. */
+    /** Failed logins (within 30 min) before a lock. Not applied to exempt roles. */
     private const MAX_FAILED_ATTEMPTS = 5;
 
     /** Fundi lock lasts until an admin unlocks it. */
     private const FUNDI_LOCK_YEARS = 5;
+
+    /**
+     * CHANGED: roles that are never rate-limited and never locked on login.
+     * Add more role names here if needed (e.g. 'MANAGER').
+     */
+    private const LOCK_EXEMPT_ROLES = ['CUSTOMER', 'ADMINISTRATOR','MANAGER'];
 
     private const FUNDI_LOCKED_MESSAGE =
         'Your account has been locked after too many failed login attempts. '
@@ -393,9 +399,8 @@ class AuthController extends BaseApiController
 
     public function login(Request $request)
     {
-        $this->ensureNotRateLimited('login-ip:' . $request->ip(), 120, 60);
-        $this->ensureNotRateLimited('login:' . $request->ip() . ':' . $this->rateKey($request), 10, 60);
-
+        // Validate and look the user up first, so we know the role
+        // before applying any rate limit or lock.
         $request->validate([
             'email'       => 'required|string',
             'password'    => 'required|string',
@@ -405,7 +410,17 @@ class AuthController extends BaseApiController
         $login = trim($request->email);
         $user  = $this->findUserByIdentifier($login);
 
-        if ($user && $user->locked_until && $user->locked_until->isFuture()) {
+        // CHANGED: customers and admins have no "too many attempts" limit and no lock.
+        // Everyone else (fundi, other staff, unknown accounts) keeps the same limits.
+        $exempt = $this->isLockExempt($user);
+
+        if (!$exempt) {
+            $this->ensureNotRateLimited('login-ip:' . $request->ip(), 120, 60);
+            $this->ensureNotRateLimited('login:' . $request->ip() . ':' . $this->rateKey($request), 10, 60);
+        }
+
+        // Lock check does not apply to exempt roles (an old lock is cleared on success below).
+        if (!$exempt && $user && $user->locked_until && $user->locked_until->isFuture()) {
             if ($user->isLockedByFailedLogins()) {
                 return $this->errorResponse(self::FUNDI_LOCKED_MESSAGE, 429);
             }
@@ -443,14 +458,15 @@ class AuthController extends BaseApiController
 
             FailedLoginAttempt::record($login, $request->ip());
 
-            if ($user) {
-                // FIXED: one count per wrong password, 30-minute window, per user.
+            // CHANGED: counting and locking only for non-exempt roles.
+            if ($user && !$exempt) {
+                // One count per wrong password, 30-minute window, per user.
                 $failures = $this->registerFailure($user);
 
                 Log::info('Failed login count', ['user_id' => $user->id, 'failures' => $failures]);
 
                 if ($failures >= self::MAX_FAILED_ATTEMPTS) {
-                    // FIXED: start fresh after the lock (and after an unlock).
+                    // Start fresh after the lock (and after an unlock).
                     Cache::forget($this->failKey($user));
 
                     if ($user->hasRole('FUNDI')) {
@@ -489,7 +505,7 @@ class AuthController extends BaseApiController
             return $this->unauthorized('Invalid credentials.');
         }
 
-        // FIXED: correct password, reset the failure counter.
+        // Correct password: reset the failure counter.
         Cache::forget($this->failKey($user));
 
         if ($user->locked_until || $user->locked_at) {
@@ -558,7 +574,8 @@ class AuthController extends BaseApiController
             return $this->unauthorized('Saved login is no longer valid. Please sign in again.');
         }
 
-        if ($user->locked_until && $user->locked_until->isFuture()) {
+        // CHANGED: lock check does not apply to customers and admins.
+        if (!$this->isLockExempt($user) && $user->locked_until && $user->locked_until->isFuture()) {
             return $this->errorResponse(
                 $user->isLockedByFailedLogins()
                     ? self::FUNDI_LOCKED_MESSAGE
@@ -1036,7 +1053,8 @@ class AuthController extends BaseApiController
             return $this->forbidden('This email is linked to a different Google account.');
         }
 
-        if ($user && $user->locked_until && $user->locked_until->isFuture()) {
+        // CHANGED: lock check does not apply to customers and admins.
+        if ($user && !$this->isLockExempt($user) && $user->locked_until && $user->locked_until->isFuture()) {
             return $this->errorResponse(
                 $user->isLockedByFailedLogins()
                     ? self::FUNDI_LOCKED_MESSAGE
@@ -1122,7 +1140,7 @@ class AuthController extends BaseApiController
             'locked_at'         => null,
         ])->save();
 
-        // FIXED: successful Google sign-in resets the failure counter.
+        // Successful Google sign-in resets the failure counter.
         Cache::forget($this->failKey($user));
 
         if ($request->filled('fcm_token')) {
@@ -1153,6 +1171,18 @@ class AuthController extends BaseApiController
     // PRIVATE HELPERS
     // ──────────────────────────────────────────────
 
+    /**
+     * CHANGED (replaces isCustomer): customers and admins are exempt from login
+     * rate limits and the failed-login lock. A user who also has the FUNDI role
+     * is never exempt. Unknown accounts (null) are not exempt.
+     */
+    private function isLockExempt(?User $user): bool
+    {
+        return $user !== null
+            && !$user->hasRole('FUNDI')
+            && $user->hasAnyRole(self::LOCK_EXEMPT_ROLES);
+    }
+
     /** Cache key of a user's failed-login counter (shared with the unlock flow). */
     private function failKey(User $user): string
     {
@@ -1160,8 +1190,7 @@ class AuthController extends BaseApiController
     }
 
     /**
-     * FIXED (replaces countRecentFailures): adds 1 for this wrong password and
-     * returns the total within a 30-minute window.
+     * Adds 1 for this wrong password and returns the total within a 30-minute window.
      * FailedLoginAttempt::record() keeps ONE row per login and bumps attempt_count,
      * so counting rows always gave 1 and the lock never triggered.
      */
