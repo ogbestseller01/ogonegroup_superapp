@@ -21,9 +21,10 @@ class AppRoutes {
   static const String portfolio        = '/portfolio';
 
   // Jobs & tickets
-  static const String jobs      = '/jobs';
-  static const String jobDetail = '/job-detail';
-  static const String tickets   = '/tickets';
+  static const String jobs         = '/jobs';
+  static const String jobDetail    = '/job-detail';
+  static const String tickets      = '/tickets';
+  static const String ticketDetail = '/ticket-detail';
 
   // Chat
   static const String chatList   = '/chat-list';

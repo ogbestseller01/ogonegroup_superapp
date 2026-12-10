@@ -190,6 +190,33 @@ class JobProvider extends ChangeNotifier {
     }
   }
 
+  bool _rebooking = false;
+  bool get isRebooking => _rebooking;
+
+  /// Creates a new PENDING request with the same fundi/service.
+  /// Returns `true` on success, `false` on error (check [error]).
+  Future<bool> rebookJob(int jobId, {required String description}) async {
+    if (_rebooking) return false;
+    _rebooking = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final res = await _api.rebookJob(jobId, description: description);
+      if (res.success) {
+        return true;
+      }
+      _error = res.message.isNotEmpty ? res.message : 'Failed to submit';
+      return false;
+    } catch (e) {
+      _error = e.toString();
+      return false;
+    } finally {
+      _rebooking = false;
+      notifyListeners();
+    }
+  }
+
   void clearError() {
     _error = null;
     notifyListeners();

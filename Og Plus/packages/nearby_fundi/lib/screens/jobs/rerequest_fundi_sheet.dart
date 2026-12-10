@@ -1,46 +1,38 @@
-// lib/screens/jobs/rebook_fundi_sheet.dart
+// lib/screens/jobs/rerequest_fundi_sheet.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../config/app_routes.dart';
 import '../../config/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/job.dart';
-import '../../services/api_service.dart';
+import '../../providers/job_provider.dart';
 
-/// Opens the "request this fundi again" sheet for a job.
-///
-/// The fundi (technician_id) and service (service_id) come from the job,
-/// so no location / place filtering is needed. The customer only describes
-/// the issue. Returns true when a NEW request was created.
-Future<bool> showRebookFundiSheet(BuildContext context, Job job) async {
-  // Read from the calling screen so the sheet never depends on which
-  // navigator it is opened on.
+Future<bool?> showRerequestFundiSheet(BuildContext context, Job job) {
   final l10n = AppLocalizations.of(context)!;
-
-  final sent = await showModalBottomSheet<bool>(
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => RebookFundiSheet(job: job, l10n: l10n),
+    builder: (_) => RerequestFundiSheet(job: job, l10n: l10n),
   );
-  return sent == true;
 }
 
-class RebookFundiSheet extends StatefulWidget {
-  const RebookFundiSheet({super.key, required this.job, required this.l10n});
+class RerequestFundiSheet extends StatefulWidget {
+  const RerequestFundiSheet({super.key, required this.job, required this.l10n});
 
   final Job job;
   final AppLocalizations l10n;
 
   @override
-  State<RebookFundiSheet> createState() => _RebookFundiSheetState();
+  State<RerequestFundiSheet> createState() => _RerequestFundiSheetState();
 }
 
-class _RebookFundiSheetState extends State<RebookFundiSheet> {
+class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
   static const int _minLength = 10;
   static const int _maxLength = 1000;
 
-  final ApiService _api = ApiService();
   final TextEditingController _description = TextEditingController();
 
   bool _submitting = false;
@@ -73,31 +65,26 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
       _error = null;
     });
 
-    try {
-      final res = await _api.createRequest(
-        technicianId: widget.job.technicianId,
-        serviceId: widget.job.serviceId,
-        description: text,
-      );
-      if (!mounted) return;
+    final provider = context.read<JobProvider>();
+    final success = await provider.rebookJob(widget.job.id, description: text);
+    if (!mounted) return;
 
-      if (res.success) {
-        Navigator.of(context).pop(true);
-        return;
-      }
-
-      setState(() {
-        _submitting = false;
-        _error = res.message.isNotEmpty ? res.message : l10n.failedToSubmit;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _submitting = false;
-        _error = l10n.failedToSubmit;
-      });
+    if (success) {
+      Navigator.of(context).pop(true);
+      return;
     }
+
+    setState(() {
+      _submitting = false;
+      _error = (provider.error?.isNotEmpty == true)
+          ? provider.error
+          : l10n.failedToSubmit;
+    });
   }
+
+  // Helper to check if the error is the "already pending" backend error
+  bool get _isAlreadyPending =>
+      _error?.toLowerCase().contains('already have an open or pending request') ?? false;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +98,6 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
     return Align(
       alignment: Alignment.bottomCenter,
       child: ConstrainedBox(
-        // Full width on phones, capped on tablets.
         constraints: const BoxConstraints(maxWidth: 560),
         child: Container(
           width: double.infinity,
@@ -144,7 +130,7 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                   ),
                   const SizedBox(height: 14),
                   if (_submitting) ...[
-                    LinearProgressIndicator(
+                    const LinearProgressIndicator(
                       backgroundColor: Colors.transparent,
                       color: AppTheme.primary,
                       minHeight: 3,
@@ -152,7 +138,7 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                     const SizedBox(height: 12),
                   ],
 
-                  // ── Header: fundi ──
+                  // ── Header ──
                   Row(
                     children: [
                       _avatar(name, job.technicianPhoto),
@@ -196,11 +182,9 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded),
-                        tooltip:
-                        MaterialLocalizations.of(context).closeButtonTooltip,
                         onPressed: _submitting
                             ? null
-                            : () => Navigator.of(context).pop(false),
+                            : () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
@@ -215,7 +199,7 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                   ),
                   const SizedBox(height: 16),
 
-                  // ── Service (fixed, from the job) ──
+                  // ── Service ──
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 12),
@@ -236,8 +220,7 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                               style: TextStyle(
                                 fontSize: 14,
                                 color: onSurface,
-                                fontFamily:
-                                theme.textTheme.bodyMedium?.fontFamily,
+                                fontFamily: theme.textTheme.bodyMedium?.fontFamily,
                               ),
                               children: [
                                 TextSpan(
@@ -249,8 +232,7 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                                 ),
                                 TextSpan(
                                   text: job.serviceName,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700),
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
@@ -266,7 +248,7 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                   // ── Description ──
                   TextField(
                     controller: _description,
-                    enabled: !_submitting,
+                    enabled: !_submitting && !_isAlreadyPending, // Disable if already pending
                     autofocus: true,
                     minLines: 3,
                     maxLines: 6,
@@ -290,39 +272,64 @@ class _RebookFundiSheetState extends State<RebookFundiSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
 
-                  FilledButton.icon(
-                    onPressed: _submitting ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                  // ── NEW: Shortcut to My Requests if already pending ──
+                  if (_isAlreadyPending) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop(false); // Close sheet
+                        Navigator.of(context).pushNamedAndRemoveUntil(
+                          AppRoutes.myRequests,
+                              (route) => route.isFirst,
+                        );
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.list_alt_rounded, size: 19),
+                      label: Text(
+                        'View My Pending Requests', // Or add this to l10n
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                     ),
-                    icon: _submitting
-                        ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+                  ] else ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _submitting ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(50),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                    )
-                        : const Icon(Icons.send_rounded, size: 19),
-                    label: Text(
-                      _submitting ? l10n.sending : l10n.rebookSend,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700),
+                      icon: _submitting
+                          ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                          : const Icon(Icons.send_rounded, size: 19),
+                      label: Text(
+                        _submitting ? l10n.sending : l10n.rebookSend,
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
                     ),
-                  ),
+                  ],
+
                   const SizedBox(height: 4),
                   TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => Navigator.of(context).pop(false),
+                    onPressed: _submitting ? null : () => Navigator.of(context).pop(),
                     child: Text(l10n.cancel),
                   ),
                 ],

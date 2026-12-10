@@ -10,7 +10,7 @@ import '../../widgets/pay_job_dialog.dart';
 import 'complete_job_dialog.dart';
 import 'job_card.dart';
 import 'job_review_sheet.dart';
-import 'rebook_fundi_sheet.dart';
+import 'rerequest_fundi_sheet.dart';
 
 class JobsScreen extends StatefulWidget {
   const JobsScreen({super.key});
@@ -69,6 +69,21 @@ class _JobsScreenState extends State<JobsScreen> {
     Navigator.pushNamed(context, AppRoutes.jobDetail, arguments: job.id);
   }
 
+  void _openTicket(Job job) {
+    final t = job.ticket;
+    if (t == null) return;
+
+    // Navigate to TicketDetailScreen passing ticket ID and Job ID for caching
+    Navigator.pushNamed(
+      context,
+      AppRoutes.ticketDetail,
+      arguments: {
+        'ticketId': t.id,
+        'jobId': job.id,
+      },
+    );
+  }
+
   Future<void> _rate(Job job) async {
     final submitted = await showJobReviewSheet(context, job);
     if (submitted == true && mounted) {
@@ -79,15 +94,24 @@ class _JobsScreenState extends State<JobsScreen> {
   Future<void> _rebook(Job job) async {
     if (_rebookOpen || !job.canRebook) return;
     final l10n = AppLocalizations.of(context)!;
+    final navigator = Navigator.of(context);
 
     _rebookOpen = true;
     try {
-      final sent = await showRebookFundiSheet(context, job);
-      if (!sent || !mounted) return;
+      final success = await showRerequestFundiSheet(context, job);
+      if (success != true || !mounted) return;
+
       final name = job.technicianName.trim();
       _snack(l10n.rebookSuccess(name.isEmpty ? l10n.fundi : name));
+
+      // Redirect to the Requests screen so the user sees the new pending request!
+      navigator.pushNamedAndRemoveUntil(
+        AppRoutes.myRequests,
+            (route) => route.isFirst,
+      );
+
     } finally {
-      _rebookOpen = false;
+      if (mounted) _rebookOpen = false;
     }
   }
 
@@ -502,6 +526,7 @@ class _JobsScreenState extends State<JobsScreen> {
       onConfirm: _completingJobId == null ? () => _markComplete(job) : null,
       onPay: () => showPayJobDialog(context),
       onRebook: job.canRebook ? () => _rebook(job) : null,
+      onViewTicket: () => _openTicket(job), // Added Ticket button link
     );
   }
 }

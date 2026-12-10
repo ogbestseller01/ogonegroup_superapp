@@ -54,6 +54,23 @@ class AppLocalizationsSw extends AppLocalizations {
   String get becomeFundi => 'Kuwa Fundi';
 
   @override
+  String get viewTicket => 'Angalia tiketi';
+
+  @override
+  String get ticketDetailsTitle => 'Maelezo ya tiketi';
+
+  @override
+  String get backToJobs => 'Rudi kwenye kazi';
+
+  @override
+  String get openJob => 'Fungua kazi';
+
+  @override
+  String rebookJobCreated(String jobNumber) {
+    return 'Kazi mpya $jobNumber imeundwa na fundi huyu';
+  }
+
+  @override
   String get jobNumber => 'Namba ya Kazi';
 
   @override

@@ -537,6 +537,20 @@ class ApiService {
   Future<ApiResponse> completeJob(int id, {required String jobNumber}) =>
       _post('/v4/jobs/$id/complete', data: {'job_number': jobNumber});
 
+  /// Re-request the same fundi + service from an old job.
+  /// Server creates a new request (accepted) + job + ticket and returns the job.
+  Future<ApiResponse> rebookJob(
+      int jobId, {
+        required String description,
+        double? latitude,
+        double? longitude,
+      }) =>
+      _post('/v4/jobs/$jobId/rebook', data: {
+        'description': description,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+      });
+
   Future<ApiResponse> markRequestAsJob(int requestId) =>
       _post('/v4/requests/$requestId/mark-as-job', data: {});
 

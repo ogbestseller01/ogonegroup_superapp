@@ -23,6 +23,8 @@ import 'screens/home/home_screen.dart';
 import 'screens/home/post_detail_screen.dart';
 import 'screens/jobs/job_detail_screen.dart';
 import 'screens/jobs/jobs_screen.dart';
+// ✅ FIXED: Pointing to the correct local path (jobs, not tickets)
+import 'screens/jobs/ticket_detail_screen.dart';
 import 'screens/notifications/notifications_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/profile/edit_profile_screen.dart';
@@ -97,11 +99,19 @@ Route<dynamic> generateNearbyFundiRoute(RouteSettings routeSettings) {
       }
       return route(const ChatListScreen());
     case AppRoutes.jobs:
+    // Built WITH settings so AppRoutes.jobs stays on the stack and
+    // "Back to jobs" (popUntil) works from job/ticket detail.
       return route(const JobsScreen());
     case AppRoutes.jobDetail:
       return route(JobDetailScreen(jobId: _intArg(args)));
     case AppRoutes.tickets:
       return route(const TicketsScreen());
+    case AppRoutes.ticketDetail:
+    // ✅ FIXED: using builder properly to generate the widget from arguments
+      return MaterialPageRoute<dynamic>(
+        settings: routeSettings, // keep the name: "Back to jobs" relies on it
+        builder: (_) => TicketDetailScreen.fromArguments(routeSettings.arguments),
+      );
     case AppRoutes.notifications:
       return route(const NotificationsScreen());
     case AppRoutes.privacyPolicy:

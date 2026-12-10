@@ -185,6 +185,36 @@ abstract class AppLocalizations {
   /// **'Become a Fundi'**
   String get becomeFundi;
 
+  /// No description provided for @viewTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Angalia tiketi'**
+  String get viewTicket;
+
+  /// No description provided for @ticketDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Maelezo ya tiketi'**
+  String get ticketDetailsTitle;
+
+  /// No description provided for @backToJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'Rudi kwenye kazi'**
+  String get backToJobs;
+
+  /// No description provided for @openJob.
+  ///
+  /// In en, this message translates to:
+  /// **'Fungua kazi'**
+  String get openJob;
+
+  /// No description provided for @rebookJobCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Kazi mpya {jobNumber} imeundwa na fundi huyu'**
+  String rebookJobCreated(String jobNumber);
+
   /// No description provided for @jobNumber.
   ///
   /// In en, this message translates to:

@@ -24,6 +24,7 @@ class JobCard extends StatelessWidget {
     required this.onConfirm,
     required this.onPay,
     this.onRebook,
+    this.onViewTicket,
   });
 
   final Job job;
@@ -34,8 +35,11 @@ class JobCard extends StatelessWidget {
   final VoidCallback? onConfirm;
   final VoidCallback onPay;
   final VoidCallback? onRebook;
+  final VoidCallback? onViewTicket;
 
   bool get _showRebook => onRebook != null && job.canRebook;
+  bool get _showTicket =>
+      onViewTicket != null && job.ticket != null && job.ticket!.id > 0;
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +86,8 @@ class JobCard extends StatelessWidget {
                           radius: 23,
                           backgroundColor: AppTheme.primary,
                           child: name.isEmpty
-                              ? const Icon(Icons.handyman_rounded, color: Colors.white)
+                              ? const Icon(Icons.handyman_rounded,
+                              color: Colors.white)
                               : Text(
                             name.characters.first.toUpperCase(),
                             style: const TextStyle(
@@ -199,6 +204,19 @@ class JobCard extends StatelessWidget {
                         ),
                       ),
                     ],
+
+                    // ── View ticket (any status) ──
+                    if (_showTicket) ...[
+                      const SizedBox(height: 12),
+                      _button(
+                        icon: Icons.confirmation_number_outlined,
+                        label: l10n.viewTicket,
+                        onPressed: onViewTicket,
+                        foreground: AppTheme.primary,
+                      ),
+                    ],
+
+                    // ── Completed: review + request again ──
                     if (job.isCompleted) ...[
                       const SizedBox(height: 12),
                       if (job.review != null)
@@ -227,9 +245,17 @@ class JobCard extends StatelessWidget {
                         ),
                       if (_showRebook) ...[
                         const SizedBox(height: 10),
-                        _rebookButton(l10n),
+                        _button(
+                          icon: Icons.replay_rounded,
+                          label: l10n.rebookFundi,
+                          onPressed: onRebook,
+                          foreground: Colors.white,
+                          background: AppTheme.primary,
+                        ),
                       ],
                     ],
+
+                    // ── Active ──
                     if (job.technicianUserId != 0 && !job.isCompleted) ...[
                       const SizedBox(height: 14),
                       _button(
@@ -259,10 +285,6 @@ class JobCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (_showRebook) ...[
-                        const SizedBox(height: 10),
-                        _rebookButton(l10n),
-                      ],
                     ],
                     if (job.isOnProgress || job.isPending) ...[
                       const SizedBox(height: 14),
@@ -314,13 +336,6 @@ class JobCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _rebookButton(AppLocalizations l10n) => _button(
-    icon: Icons.replay_rounded,
-    label: l10n.rebookFundi,
-    onPressed: onRebook,
-    foreground: AppTheme.primary,
-  );
 
   Widget _statusPill() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

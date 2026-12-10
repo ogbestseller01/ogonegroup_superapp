@@ -105,8 +105,9 @@ class Job {
   bool get canReview => isCompleted && review == null;
   bool get hasReview => review != null;
 
-  /// Customer can send a new request to the same fundi for the same service.
-  bool get canRebook => technicianId > 0 && serviceId > 0;
+  /// Customer can re-request the same fundi for the same service
+  /// once this job is completed (server reads fundi + service from the job).
+  bool get canRebook => isCompleted && id > 0;
 
   bool get hasTechnicianContact =>
       (technicianPhone != null && technicianPhone!.isNotEmpty) ||
