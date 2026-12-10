@@ -13,6 +13,7 @@ use App\Services\ApprovalNotificationService;
 use App\Services\FundiRegistrationNotifier;
 use App\Services\GeocodingService;
 use App\Services\OtpDeliveryService;
+use App\Services\PushGateway;
 use App\Services\SmsNotificationService;
 use App\Services\UnlockNotificationService;
 use App\Traits\Auditable;
@@ -742,7 +743,7 @@ class TechnicianController extends BaseApiController
             DB::transaction(function () use ($user) {
                 $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
 
-                // FIXED: reset the live failed-login counter (used by AuthController::login),
+                // Reset the live failed-login counter (used by AuthController::login),
                 // so the next typo does not re-lock immediately.
                 Cache::forget('login_fail:' . $user->id);
 
@@ -767,7 +768,7 @@ class TechnicianController extends BaseApiController
             return $this->serverError('Unlock failed. Please try again.');
         }
 
-        // Pop-up (in-app + push) and email, to the technician only. No SMS. Never blocks the unlock.
+        // In-app notification and email, to the technician only. No SMS. Never blocks the unlock.
         try {
             $notifier->notifyUnlocked($user, $technician->id);
         } catch (\Throwable $e) {
@@ -777,6 +778,9 @@ class TechnicianController extends BaseApiController
             ]);
         }
 
+        // Header pop-up (push) to the fundi's device. Never blocks the unlock.
+        $this->sendUnlockPush($user, $technician->id);
+
         $this->logAudit(
             'unlock_technician',
             'technician',
@@ -785,6 +789,36 @@ class TechnicianController extends BaseApiController
         );
 
         return $this->successResponse($technician->fresh()->load('user'), 'Technician account unlocked.');
+    }
+
+    /** Visible header pop-up telling the fundi the account is unlocked (EN / SW). */
+    private function sendUnlockPush(User $user, int $technicianId): void
+    {
+        try {
+            $sw = $user->locale === 'sw';
+
+            $title = $sw ? 'Akaunti yako imefunguliwa' : 'Your account is unlocked';
+            $body  = $sw
+                ? 'Akaunti yako imefunguliwa. Sasa unaweza kuingia kwenye programu.'
+                : 'Your account has been unlocked. You can now log in to the app.';
+
+            // PushGateway never throws and logs undelivered pushes itself.
+            app(PushGateway::class)->toUser(
+                $user,
+                $title,
+                $body,
+                'fundi_account_unlocked',
+                [
+                    'technician_id' => $technicianId,
+                    'event'         => 'fundi_account_unlocked',
+                ]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Unlock push failed', [
+                'user_id' => $user->id,
+                'error'   => $e->getMessage(),
+            ]);
+        }
     }
 
     // ═══════════════════════════════════════════════════════
