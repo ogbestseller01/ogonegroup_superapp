@@ -16,6 +16,8 @@ class JobController extends BaseApiController
 {
     use Auditable;
 
+    // Full relations are loaded, so technician.id and request.service.id
+    // are always present (needed by the app's "Request this fundi again").
     private const WITH = [
         'request.service',
         'request.category',
@@ -116,7 +118,6 @@ class JobController extends BaseApiController
     // ============================================================
     // HISTOGRAM  →  GET /api/v4/admin/jobs/histogram (Line Chart)
     // ============================================================
-
     public function histogram(Request $request)
     {
         $user = $request->user();
@@ -282,22 +283,28 @@ class JobController extends BaseApiController
         $tech   = $job->technician;
         $sr     = $job->request;
         $ticket = $job->tickets->sortByDesc('id')->first();
-        
+
         return [
-            'id'           => $job->id,
-            'job_number'   => $job->job_number,
-            'status'       => $job->status,
-            'started_at'   => $job->started_at,
-            'completed_at' => $job->completed_at,
-            'notes'        => $job->notes,
-            'created_at'   => $job->created_at,
-            'request'      => $sr ? [
+            'id'            => $job->id,
+            'job_number'    => $job->job_number,
+            'status'        => $job->status,
+            'started_at'    => $job->started_at,
+            'completed_at'  => $job->completed_at,
+            'notes'         => $job->notes,
+            'created_at'    => $job->created_at,
+
+            // Flat ids for "Request this fundi again" (fallback if nested objects are missing).
+            'technician_id' => $job->technician_id,
+            'service_id'    => $sr?->service_id,
+
+            'request'       => $sr ? [
                 'id'          => $sr->id,
+                'service_id'  => $sr->service_id,
                 'description' => $sr->description,
                 'service'     => $sr->service ? ['id' => $sr->service->id, 'name' => $sr->service->name] : null,
                 'category'    => $sr->category ? ['id' => $sr->category->service_categoryID, 'name' => $sr->category->category_name] : null,
             ] : null,
-            'technician'   => $tech ? [
+            'technician'    => $tech ? [
                 'id'            => $tech->id,
                 'user_id'       => $tech->user_id,
                 'name'          => $tech->user->name ?? null,
@@ -307,8 +314,8 @@ class JobController extends BaseApiController
                 'area'          => $tech->area,
                 'rating'        => (float) ($tech->rating ?? 0),
             ] : null,
-            'customer'     => $job->customer ? ['id' => $job->customer->id, 'name' => $job->customer->name] : null,
-            'ticket'       => $ticket ? [
+            'customer'      => $job->customer ? ['id' => $job->customer->id, 'name' => $job->customer->name] : null,
+            'ticket'        => $ticket ? [
                 'id'            => $ticket->id,
                 'ticket_number' => $ticket->ticket_number,
                 'status'        => $ticket->status,
@@ -316,7 +323,7 @@ class JobController extends BaseApiController
                 'description'   => $ticket->description,
                 'completed_at'  => $ticket->completed_at,
             ] : null,
-            'review'       => $job->review ? [
+            'review'        => $job->review ? [
                 'id'         => $job->review->id,
                 'rating'     => (float) $job->review->rating,
                 'comment'    => $job->review->comment,
