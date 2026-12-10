@@ -234,7 +234,6 @@ class TechnicianController extends BaseApiController
         $otp      = $this->createVerificationOtpForDraft($draft, $plainOtp, $request);
         $delivery = $this->deliverVerificationOtpForDraft($draft, $otp, $plainOtp, $otpDelivery);
 
-        // Same behaviour as AuthController::resendOtp — nothing was delivered.
         if (!$delivery['success']) {
             return $this->errorResponse($delivery['message'], 502);
         }
@@ -585,16 +584,16 @@ class TechnicianController extends BaseApiController
         FundiRegistrationNotifier::notifyAdministrators($technician);
 
         return $this->successResponse([
-            'user'           => $user->only(['id', 'name', 'email', 'phone', 'status']),
-            'technician_id'  => $technician->id,
-            'status'         => 'pending_verification',
-            'phone_verified' => true,
-            'fcm_registered' => !empty($fcmToken),
+            'user'                => $user->only(['id', 'name', 'email', 'phone', 'status']),
+            'technician_id'       => $technician->id,
+            'status'              => 'pending_verification',
+            'phone_verified'      => true,
+            'fcm_registered'      => !empty($fcmToken),
             'has_payment_account' => $hasPaymentAccount,
-            'area'           => $technician->area,
-            'latitude'       => $technician->latitude,
-            'longitude'      => $technician->longitude,
-            'services'       => $technician->services()->get(['services.id', 'services.name']),
+            'area'                => $technician->area,
+            'latitude'            => $technician->latitude,
+            'longitude'           => $technician->longitude,
+            'services'            => $technician->services()->get(['services.id', 'services.name']),
         ], 'Registration submitted. Waiting for admin approval.');
     }
 
@@ -717,7 +716,7 @@ class TechnicianController extends BaseApiController
         return $this->performUnlock($technician, $notifier);
     }
 
-    /** POST /v20/admin/users/{userId}/unlock-technician  ({userId} = user id, used by the Users screen) */
+    /** POST /v20/admin/users/{userId}/unlock-technician  ({userId} = user id) */
     public function unlockByUser($userId, UnlockNotificationService $notifier): JsonResponse
     {
         $this->checkPermission('technicians.unlock');
@@ -743,8 +742,7 @@ class TechnicianController extends BaseApiController
             DB::transaction(function () use ($user) {
                 $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
 
-                // Reset the counter, or the very next typo would lock the account again.
-                // FailedLoginAttempt stores the login exactly as typed (email or phone).
+                // Reset the counter so the next typo does not re-lock immediately.
                 $logins = collect([$user->email])
                     ->merge($user->phone ? $this->phoneVariants((string) $user->phone) : [])
                     ->filter()
@@ -758,7 +756,10 @@ class TechnicianController extends BaseApiController
                 }
             });
         } catch (\Throwable $e) {
-            Log::error('Technician unlock failed', ['technician_id' => $technician->id, 'error' => $e->getMessage()]);
+            Log::error('Technician unlock failed', [
+                'technician_id' => $technician->id,
+                'error'         => $e->getMessage(),
+            ]);
             return $this->serverError('Unlock failed. Please try again.');
         }
 
@@ -1410,7 +1411,7 @@ class TechnicianController extends BaseApiController
     }
 
     // ═══════════════════════════════════════════════════════
-    // PRIVATE — OTP delivery (reads result array directly)
+    // PRIVATE — OTP delivery
     // ═══════════════════════════════════════════════════════
     private function deliverVerificationOtp(
         User $user,
@@ -1450,7 +1451,7 @@ class TechnicianController extends BaseApiController
 
         return [
             'success'         => $success,
-            'status'          => $result['status'] ?? 'none',   // both | sms_only | email_only | none
+            'status'          => $result['status'] ?? 'none',
             'sms_sent'        => $smsSent,
             'email_sent'      => (bool) ($result['email_sent'] ?? ($channel === 'email')),
             'failed_channels' => $result['failed_channels'] ?? [],

@@ -13,6 +13,7 @@ use App\Traits\Auditable;
 use App\Services\OtpDeliveryService;
 use App\Services\GeocodingService;
 use App\Services\LoginNotificationService;
+use App\Services\UnlockNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -45,24 +46,15 @@ class AuthController extends BaseApiController
     // REGISTRATION
     // ──────────────────────────────────────────────
 
-    /**
-     * Customer registration.
-     * An earlier UNVERIFIED customer sign-up with the same email/phone is
-     * reused (details updated, fresh OTP sent) so users are never locked out
-     * of their own email/phone after an abandoned attempt.
-     */
     public function register(Request $request, OtpDeliveryService $otpDelivery)
     {
         $this->ensureNotRateLimited('register:' . $request->ip(), 10, 60);
 
-        // Normalise BEFORE validating so "0712…", "+255712…" and "255712…"
-        // are all stored (and later matched) as "255712…".
         $request->merge([
             'email' => strtolower(trim((string) $request->input('email', ''))),
             'phone' => $this->normalizePhone($request->input('phone')),
         ]);
 
-        // Clear message for soft-deleted accounts (unique rule still counts them).
         if ($msg = $this->deletedAccountConflict($request->input('email'), $request->input('phone'))) {
             return $this->errorResponse($msg, 422);
         }
@@ -73,7 +65,6 @@ class AuthController extends BaseApiController
             ? $this->findAbandonedCustomer($request->input('email'), $request->input('phone'))
             : null;
 
-        // Same number typed in another format.
         if (!$abandoned
             && $request->filled('phone')
             && $this->findUserByIdentifier((string) $request->input('phone'))) {
@@ -124,7 +115,6 @@ class AuthController extends BaseApiController
             return $this->serverError('Registration failed. Please try again.');
         }
 
-        // The code goes out by SMS AND email. Delivery must never break or hang the registration.
         try {
             $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery);
         } catch (\Throwable $e) {
@@ -246,12 +236,10 @@ class AuthController extends BaseApiController
         $identifier = $request->input('identifier', $request->input('email'));
         $user = $this->findUserByIdentifier((string) $identifier);
 
-        // Same response whether or not the user exists (no account enumeration)
         if (!$user) {
             return $this->successResponse(null, 'If the account exists, a new OTP was sent.');
         }
 
-        // Check both email and phone verified status
         if ($user->email_verified_at || $user->phone_verified_at) {
             return $this->errorResponse('Account is already verified.', 422);
         }
@@ -313,7 +301,6 @@ class AuthController extends BaseApiController
 
         $isFundi = $user->hasRole('FUNDI');
 
-        // Detect if identifier was an email or phone and update the correct column
         $isEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) || $identifier === $user->email;
 
         $updateData = [
@@ -329,7 +316,6 @@ class AuthController extends BaseApiController
 
         $user->update($updateData);
 
-        // Persist FCM token arriving with verification
         if ($request->filled('fcm_token') && empty($user->fcm_device_token)) {
             $user->update(['fcm_device_token' => $request->fcm_token]);
         }
@@ -338,8 +324,6 @@ class AuthController extends BaseApiController
         if (!$isFundi) {
             $token = $this->issueToken($user);
             $this->createSession($user, $request, $token);
-
-            // Login detection: verification signs the customer in
             LoginNotificationService::dispatch($user, $request, 'otp');
         }
 
@@ -403,12 +387,11 @@ class AuthController extends BaseApiController
     }
 
     // ──────────────────────────────────────────────
-    // LOGIN  (clear message for Google-linked accounts)
+    // LOGIN
     // ──────────────────────────────────────────────
 
     public function login(Request $request)
     {
-        // Broad per-IP ceiling (shared mobile-carrier IPs) + strict per IP+account limit.
         $this->ensureNotRateLimited('login-ip:' . $request->ip(), 120, 60);
         $this->ensureNotRateLimited('login:' . $request->ip() . ':' . $this->rateKey($request), 10, 60);
 
@@ -422,7 +405,6 @@ class AuthController extends BaseApiController
         $user  = $this->findUserByIdentifier($login);
 
         if ($user && $user->locked_until && $user->locked_until->isFuture()) {
-            // Fundi locked by failed logins: stays locked until an admin unlocks it.
             if ($user->isLockedByFailedLogins()) {
                 return $this->errorResponse(self::FUNDI_LOCKED_MESSAGE, 429);
             }
@@ -433,9 +415,6 @@ class AuthController extends BaseApiController
 
         if (!$user || !Hash::check($request->password, $user->password)) {
 
-            // Fundi who verified the phone but never finished the 6-step
-            // registration has no user row yet: say so instead of
-            // "Invalid credentials".
             if (!$user && $this->pendingDraftFor($login, (string) $request->password)) {
                 return $this->errorResponse(
                     'Your fundi registration is not finished yet. Please continue the registration steps, '
@@ -444,9 +423,6 @@ class AuthController extends BaseApiController
                 );
             }
 
-            // Google-linked account: the password may never have been set.
-            // Give a helpful message instead of a generic "Invalid credentials".
-            // These attempts are NOT counted toward the lockout.
             if ($user && !empty($user->google_id)) {
                 $this->logAudit(
                     'login_failed_google_account',
@@ -464,13 +440,14 @@ class AuthController extends BaseApiController
             FailedLoginAttempt::record($login, $request->ip());
 
             if ($user) {
-                $failures = FailedLoginAttempt::where('login', $login)
-                    ->where('created_at', '>', now()->subMinutes(30))
-                    ->count();
+                // CHANGED: count failures across every identifier the user can log in with
+                // (email, phone variants, and what was typed), case-insensitive.
+                $failures = $this->countRecentFailures($user, $login);
+
+                Log::info('Failed login count', ['user_id' => $user->id, 'failures' => $failures]);
 
                 if ($failures >= self::MAX_FAILED_ATTEMPTS) {
                     if ($user->hasRole('FUNDI')) {
-                        // Fundi app: lock until an admin unlocks the account.
                         $user->forceFill([
                             'locked_until' => now()->addYears(self::FUNDI_LOCK_YEARS),
                             'locked_at'    => now(),
@@ -484,10 +461,19 @@ class AuthController extends BaseApiController
                             "Fundi locked after {$failures} failed logins: {$login}"
                         );
 
+                        // CHANGED: email only (no SMS, no push), sent once at the moment of locking.
+                        try {
+                            app(UnlockNotificationService::class)->notifyLocked($user);
+                        } catch (\Throwable $e) {
+                            Log::warning('Lock email failed', [
+                                'user_id' => $user->id,
+                                'error'   => $e->getMessage(),
+                            ]);
+                        }
+
                         return $this->errorResponse(self::FUNDI_LOCKED_MESSAGE, 429);
                     }
 
-                    // Everyone else: unchanged (30-minute lock).
                     $user->update(['locked_until' => now()->addMinutes(30)]);
                     Log::warning('Account locked due to failed logins', ['user_id' => $user->id]);
                 }
@@ -501,7 +487,6 @@ class AuthController extends BaseApiController
             $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
         }
 
-        // Allow login if EITHER email OR phone is verified
         if (is_null($user->email_verified_at) && is_null($user->phone_verified_at)) {
             return $this->forbidden('Please verify your account first.');
         }
@@ -538,12 +523,10 @@ class AuthController extends BaseApiController
             'token' => $token,
         ];
 
-        // "Remember me": separate long-lived token used ONLY for one-tap login
         if ($request->boolean('remember_me')) {
             $payload['remember_token'] = $this->issueRememberToken($user);
         }
 
-        // Login detection: history row + email (after the response is sent)
         LoginNotificationService::dispatch($user, $request, 'password');
 
         return $this->successResponse($payload, 'Login successful.');
@@ -553,11 +536,6 @@ class AuthController extends BaseApiController
     // REMEMBER ME / ONE-TAP LOGIN
     // ──────────────────────────────────────────────
 
-    /**
-     * POST /v1/auth/quick-login   (Authorization: Bearer <remember_token>)
-     * Exchanges the remembered token for a fresh session token.
-     * The remember token is rotated (sliding 30 days).
-     */
     public function quickLogin(Request $request)
     {
         $this->ensureNotRateLimited('quick-login:' . $request->ip(), 30, 60);
@@ -567,7 +545,6 @@ class AuthController extends BaseApiController
         $user    = $request->user();
         $current = $user?->currentAccessToken();
 
-        // Only a token minted by "remember me" may be used here.
         if (!$user || !$current || $current->name !== 'remember_token' || !$current->can('quick-login')) {
             return $this->unauthorized('Saved login is no longer valid. Please sign in again.');
         }
@@ -592,7 +569,6 @@ class AuthController extends BaseApiController
             }
         }
 
-        // Rotate: old remember token out, new one in
         $current->delete();
         $rememberToken = $this->issueRememberToken($user);
 
@@ -621,7 +597,6 @@ class AuthController extends BaseApiController
         ], 'Login successful.');
     }
 
-    /** POST /v1/auth/quick-login/forget  ("Switch account": revoke the remember token). */
     public function forgetRemembered(Request $request)
     {
         $current = $request->user()?->currentAccessToken();
@@ -650,13 +625,10 @@ class AuthController extends BaseApiController
             ->where('token', $token->id)
             ->update(['is_active' => false]);
 
-        // Stop pushes for this user on this device
         if ($request->filled('fcm_token')) {
             $this->releaseDeviceToken($request->fcm_token);
         }
 
-        // Only the session token is deleted: the remember token (saved
-        // account for one-tap login) is kept on a normal logout.
         $token->delete();
 
         $this->logAudit('logout', 'auth', $user->id, 'User logged out: ' . ($user->email ?? $user->phone));
@@ -673,7 +645,6 @@ class AuthController extends BaseApiController
         $user->tokens()->delete();
         UserSession::where('user_id', $user->id)->update(['is_active' => false]);
 
-        // Disconnect FCM tokens associated with the user
         UserDeviceToken::where('user_id', $user->id)->delete();
         $user->forceFill(['fcm_device_token' => null])->save();
 
@@ -697,7 +668,6 @@ class AuthController extends BaseApiController
         }
 
         $userData = $user->only(['id', 'name', 'email', 'phone', 'status', 'locale', 'fcm_device_token']);
-        // Keeps the Google photo after an app restart / profile refresh.
         $userData['profile_photo'] = $user->google_avatar;
 
         return $this->successResponse([
@@ -806,7 +776,6 @@ class AuthController extends BaseApiController
 
         $otp->update(['is_used' => true]);
 
-        // Also revokes remember tokens: a new password invalidates saved logins.
         $user->tokens()->delete();
         UserSession::where('user_id', $user->id)->update(['is_active' => false]);
 
@@ -1021,7 +990,7 @@ class AuthController extends BaseApiController
     }
 
     // ──────────────────────────────────────────────
-    // GOOGLE SIGN-IN (mobile ID-token flow)
+    // GOOGLE SIGN-IN
     // ──────────────────────────────────────────────
 
     public function googleLogin(Request $request)
@@ -1047,7 +1016,6 @@ class AuthController extends BaseApiController
             return $this->errorResponse('Your Google email is not verified.', 422);
         }
 
-        // 1) match by google_id  2) match by email (links an existing account)
         $user = User::withTrashed()->where('google_id', $googleId)->first()
              ?? User::withTrashed()->where('email', $email)->first();
 
@@ -1055,7 +1023,6 @@ class AuthController extends BaseApiController
             return $this->forbidden('This account has been deleted. Please contact support.');
         }
 
-        // Prevent a different Google account taking over this email
         if ($user && $user->google_id && $user->google_id !== $googleId) {
             return $this->forbidden('This email is linked to a different Google account.');
         }
@@ -1079,7 +1046,7 @@ class AuthController extends BaseApiController
                 $user = User::create([
                     'name'              => $name,
                     'email'             => $email,
-                    'password'          => Hash::make(Str::random(40)), // unused; column is NOT NULL
+                    'password'          => Hash::make(Str::random(40)),
                     'status'            => 'active',
                     'is_active'         => true,
                     'email_verified_at' => now(),
@@ -1099,8 +1066,6 @@ class AuthController extends BaseApiController
                     && empty($user->google_id);
 
                 if ($neverVerified) {
-                    // Someone may have pre-registered this email with a password.
-                    // Google proves the real owner, so kill that credential.
                     $user->forceFill(['password' => Hash::make(Str::random(40))]);
                     $user->tokens()->delete();
                     UserSession::where('user_id', $user->id)->update(['is_active' => false]);
@@ -1112,9 +1077,6 @@ class AuthController extends BaseApiController
                     'email_verified_at' => $user->email_verified_at ?: now(),
                 ]);
 
-                // Email is now proven: activate customers still waiting on
-                // verification. Only 'pending' is touched, so admin-suspended
-                // accounts stay suspended. Fundis still need admin approval.
                 if ($user->status === 'pending' && !$user->hasRole('FUNDI')) {
                     $user->forceFill(['status' => 'active', 'is_active' => true]);
                 }
@@ -1129,7 +1091,6 @@ class AuthController extends BaseApiController
             return $this->serverError('Google sign-in failed. Please try again.');
         }
 
-        // Same gates as password login
         if (!$user->is_active || $user->status !== 'active') {
             return $this->forbidden('Account is not active.');
         }
@@ -1144,12 +1105,13 @@ class AuthController extends BaseApiController
         $token = $this->issueToken($user);
         $this->createSession($user, $request, $token);
 
-        $user->update([
+        $user->forceFill([
             'last_login_at'     => now(),
             'last_login_ip'     => $request->ip(),
             'last_login_device' => LoginNotificationService::deviceFrom($request),
             'locked_until'      => null,
-        ]);
+            'locked_at'         => null, // CHANGED: clear the fundi lock marker too
+        ])->save();
 
         if ($request->filled('fcm_token')) {
             $this->storeFcmToken($user, $request->fcm_token);
@@ -1179,14 +1141,37 @@ class AuthController extends BaseApiController
     // PRIVATE HELPERS
     // ──────────────────────────────────────────────
 
-    /** Standard OTP result fields for every sign-up / resend / reset response. */
+    /**
+     * CHANGED (new): failed logins in the last 30 minutes for this user,
+     * across email, every phone variant and what was typed. Case-insensitive.
+     */
+    private function countRecentFailures(User $user, string $typedLogin): int
+    {
+        $logins = collect([$user->email, $typedLogin])
+            ->merge($user->phone ? $this->phoneVariants((string) $user->phone) : [])
+            ->merge($this->phoneVariants($typedLogin))
+            ->filter()
+            ->map(fn ($v) => mb_strtolower(trim((string) $v)))
+            ->unique()
+            ->values()
+            ->all();
+
+        if (empty($logins)) {
+            return 0;
+        }
+
+        return FailedLoginAttempt::whereIn(DB::raw('LOWER(login)'), $logins)
+            ->where('created_at', '>', now()->subMinutes(30))
+            ->count();
+    }
+
     private function otpPayload(array $d): array
     {
         $ok = (bool) ($d['success'] ?? false);
 
         return [
             'otp_sent'            => $ok,
-            'otp_status'          => $d['status'] ?? 'none',           // both | sms_only | email_only | none
+            'otp_status'          => $d['status'] ?? 'none',
             'otp_channel'         => $ok ? ($d['channel'] ?? 'none') : 'none',
             'sent_to'             => $ok ? ($d['otp_sent_to'] ?? null) : null,
             'otp_sent_sms'        => (bool) ($d['sms_sent'] ?? false),
@@ -1195,10 +1180,6 @@ class AuthController extends BaseApiController
         ];
     }
 
-    /**
-     * Reject a remember_token on any endpoint that is not quick-login / forget.
-     * Remember tokens must only be exchangeable at /auth/quick-login.
-     */
     private function rejectRememberToken(Request $request): void
     {
         $current = $request->user()?->currentAccessToken();
@@ -1207,22 +1188,16 @@ class AuthController extends BaseApiController
         }
     }
 
-    /** Sanctum token with a real expiry (matches UserSession expires_at). */
     private function issueToken(User $user): string
     {
         return $user->createToken('auth_token', ['*'], now()->addDays(30))->plainTextToken;
     }
 
-    /** Long-lived token that can ONLY be exchanged at /auth/quick-login. */
     private function issueRememberToken(User $user): string
     {
         return $user->createToken('remember_token', ['quick-login'], now()->addDays(self::REMEMBER_DAYS))->plainTextToken;
     }
 
-    /**
-     * Normalise a phone to digits-only international form (Tanzania default):
-     *   0712345678 / +255712345678 / 255712345678 / 2550712345678 -> 255712345678
-     */
     private function normalizePhone(?string $raw): ?string
     {
         $digits = preg_replace('/\D+/', '', (string) $raw) ?? '';
@@ -1234,7 +1209,6 @@ class AuthController extends BaseApiController
         if (str_starts_with($digits, '00')) {
             $digits = substr($digits, 2);
         }
-        // "255" + leading 0 typed by mistake (Tanzanian mobiles never start 2550…)
         if (str_starts_with($digits, '2550')) {
             return '255' . substr($digits, 4);
         }
@@ -1245,7 +1219,6 @@ class AuthController extends BaseApiController
         return $digits;
     }
 
-    /** Every format a phone may already be stored in (incl. legacy broken rows). */
     private function phoneVariants(string $raw): array
     {
         $raw = trim($raw);
@@ -1254,8 +1227,8 @@ class AuthController extends BaseApiController
         $variants = [$n, '+' . $n, $raw];
 
         if (str_starts_with($n, '255')) {
-            $variants[] = '0' . substr($n, 3);      // 0712…
-            $variants[] = '2550' . substr($n, 3);   // legacy broken rows
+            $variants[] = '0' . substr($n, 3);
+            $variants[] = '2550' . substr($n, 3);
         }
 
         return array_values(array_unique(array_filter(
@@ -1264,7 +1237,6 @@ class AuthController extends BaseApiController
         )));
     }
 
-    /** Find a user by email (case-insensitive) or by phone in ANY format. */
     private function findUserByIdentifier(string $identifier): ?User
     {
         $identifier = trim($identifier);
@@ -1280,12 +1252,6 @@ class AuthController extends BaseApiController
         return User::whereIn('phone', $this->phoneVariants($identifier))->first();
     }
 
-    /**
-     * The single customer account matching this email/phone that was never
-     * verified (no email/phone verification, no Google link, still pending).
-     * Null if nothing matches, if email and phone belong to DIFFERENT users,
-     * or if the matching account is real/active.
-     */
     private function findAbandonedCustomer(?string $email, ?string $phone): ?User
     {
         $matches = collect();
@@ -1320,7 +1286,6 @@ class AuthController extends BaseApiController
         return $abandoned ? $u : null;
     }
 
-    /** Message when the email/phone belongs to a soft-deleted account. */
     private function deletedAccountConflict(?string $email, ?string $phone): ?string
     {
         if ($email && User::onlyTrashed()->whereRaw('LOWER(email) = ?', [strtolower($email)])->exists()) {
@@ -1336,10 +1301,6 @@ class AuthController extends BaseApiController
         return null;
     }
 
-    /**
-     * A fundi who verified their phone but has not finished step 6 only exists
-     * as a draft. Reveal it only when the password matches (no enumeration).
-     */
     private function pendingDraftFor(string $login, string $password): ?RegistrationDraft
     {
         try {
@@ -1362,7 +1323,6 @@ class AuthController extends BaseApiController
         }
     }
 
-    /** Per-account part of a rate-limit key (shared carrier IPs must not block everyone). */
     private function rateKey(Request $request): string
     {
         return strtolower(trim((string) (
@@ -1370,10 +1330,6 @@ class AuthController extends BaseApiController
         )));
     }
 
-    /**
-     * A device FCM token may belong to ONE user at a time. Release it from
-     * everyone else (or from everyone if $exceptUserId is null).
-     */
     private function releaseDeviceToken(string $token, ?int $exceptUserId = null): void
     {
         UserDeviceToken::where('token', $token)
@@ -1385,10 +1341,6 @@ class AuthController extends BaseApiController
             ->update(['fcm_device_token' => null]);
     }
 
-    /**
-     * Verification OTPs belonging to THIS user only (by phone and/or email).
-     * Null phone/email are skipped so we never match other users' null rows.
-     */
     private function verificationOtps(User $user)
     {
         $query = Otp::where('type', Otp::TYPE_EMAIL_VERIFICATION);
@@ -1407,10 +1359,6 @@ class AuthController extends BaseApiController
         });
     }
 
-    /**
-     * Safe OTP check. Old rows stored as plain text would make Hash::check()
-     * throw "This password does not use the Bcrypt algorithm"; treat as no match.
-     */
     private function otpMatches(string $plain, ?string $stored): bool
     {
         if (empty($stored)) {
@@ -1490,7 +1438,7 @@ class AuthController extends BaseApiController
         }
 
         try {
-            $this->releaseDeviceToken($token, $user->id);   // no more ghost pushes
+            $this->releaseDeviceToken($token, $user->id);
             $user->fcm_device_token = $token;
             $user->save();
         } catch (\Throwable $e) {
@@ -1512,10 +1460,6 @@ class AuthController extends BaseApiController
         return $coords;
     }
 
-    /**
-     * Verifies a Google ID token (signature, expiry, issuer, audience).
-     * Returns the payload, or null if invalid.
-     */
     private function verifyGoogleIdToken(string $idToken): ?array
     {
         $clientIds = config('services.google.client_ids', []);

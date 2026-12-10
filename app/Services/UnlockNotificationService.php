@@ -2,20 +2,13 @@
 
 namespace App\Services;
 
+use App\Mail\FundiUnlockedMail;
 use App\Models\Notification;
 use App\Models\User;
-use App\Notifications\FundiAccountUnlocked;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-/**
- * "Your fundi account was unlocked" on every channel:
- *   1. In-app notification + FCM push
- *   2. SMS
- *   3. Email
- * Each channel has its own try/catch, so one failure never blocks the others.
- * Call it AFTER the unlock has been saved.
- */
 class UnlockNotificationService
 {
     public function __construct(protected SmsNotificationService $sms)
@@ -54,16 +47,20 @@ class UnlockNotificationService
         try {
             $text = self::text($user->locale);
 
+            $user->loadMissing('roles'); // push routing calls hasRole()
+
             $notification = Notification::create([
                 'user_id' => $user->id,
                 'title'   => $text['title'],
                 'body'    => $text['body'],
                 'type'    => 'technician_unlocked',
-                'data'    => json_encode(['technician_id' => $technicianId]),
+                'data'    => ['technician_id' => $technicianId],
                 'is_read' => false,
             ]);
 
-            app(FcmService::class)->sendFromNotification($notification->fresh('user'));
+            $notification->setRelation('user', $user);
+
+            app(FcmService::class)->sendFromNotification($notification);
 
             return true;
         } catch (Throwable $e) {
@@ -103,7 +100,7 @@ class UnlockNotificationService
         }
 
         try {
-            $user->notify(new FundiAccountUnlocked());
+            Mail::to($user->email)->send(new FundiUnlockedMail($user));
             return true;
         } catch (Throwable $e) {
             Log::error('Unlock email failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
