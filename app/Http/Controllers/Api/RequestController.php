@@ -792,7 +792,8 @@ class RequestController extends BaseApiController
         ];
     }
 
-    private function formatSingleRequest($request): array
+    // 👇 THIS IS THE METHOD THAT WAS CHANGED FROM PRIVATE TO PUBLIC
+    public function formatSingleRequest($request): array
     {
         $request->loadMissing('job');
 

@@ -58,13 +58,7 @@
                             {{ $description }}
                         </div>
 
-                        {{-- Action Button --}}
-                        <p style="margin:22px 0 0;text-align:center;">
-                            <a href="{{ config('app.url') }}/requests/{{ $requestId }}"
-                               style="display:inline-block;background:#0b3d5c;color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 28px;border-radius:10px;">
-                                View Request
-                            </a>
-                        </p>
+                       
                     </td>
                 </tr>
 
