@@ -742,7 +742,11 @@ class TechnicianController extends BaseApiController
             DB::transaction(function () use ($user) {
                 $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
 
-                // Reset the counter so the next typo does not re-lock immediately.
+                // FIXED: reset the live failed-login counter (used by AuthController::login),
+                // so the next typo does not re-lock immediately.
+                Cache::forget('login_fail:' . $user->id);
+
+                // Also clear the stored attempt rows for every identifier.
                 $logins = collect([$user->email])
                     ->merge($user->phone ? $this->phoneVariants((string) $user->phone) : [])
                     ->filter()
@@ -763,7 +767,7 @@ class TechnicianController extends BaseApiController
             return $this->serverError('Unlock failed. Please try again.');
         }
 
-        // Push + SMS + email, to the technician only. Never blocks the unlock.
+        // Pop-up (in-app + push) and email, to the technician only. No SMS. Never blocks the unlock.
         try {
             $notifier->notifyUnlocked($user, $technician->id);
         } catch (\Throwable $e) {

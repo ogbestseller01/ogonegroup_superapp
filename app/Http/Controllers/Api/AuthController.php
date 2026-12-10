@@ -15,6 +15,7 @@ use App\Services\GeocodingService;
 use App\Services\LoginNotificationService;
 use App\Services\UnlockNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache; // FIXED: needed for the failed-login counter
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -423,9 +424,9 @@ class AuthController extends BaseApiController
                 );
             }
 
-            // FIXED: only Google-created accounts get the Google message.
+            // Only Google-created accounts get the Google message.
             // Accounts with a real password (even if Google is linked) fall through,
-            // so failures are recorded and the account can lock.
+            // so failures are counted and the account can lock.
             if ($user && !empty($user->google_id) && $user->auth_provider === 'google') {
                 $this->logAudit(
                     'login_failed_google_account',
@@ -443,13 +444,15 @@ class AuthController extends BaseApiController
             FailedLoginAttempt::record($login, $request->ip());
 
             if ($user) {
-                // Count failures across every identifier the user can log in with
-                // (email, phone variants, and what was typed), case-insensitive.
-                $failures = $this->countRecentFailures($user, $login);
+                // FIXED: one count per wrong password, 30-minute window, per user.
+                $failures = $this->registerFailure($user);
 
                 Log::info('Failed login count', ['user_id' => $user->id, 'failures' => $failures]);
 
                 if ($failures >= self::MAX_FAILED_ATTEMPTS) {
+                    // FIXED: start fresh after the lock (and after an unlock).
+                    Cache::forget($this->failKey($user));
+
                     if ($user->hasRole('FUNDI')) {
                         $user->forceFill([
                             'locked_until' => now()->addYears(self::FUNDI_LOCK_YEARS),
@@ -485,6 +488,9 @@ class AuthController extends BaseApiController
             $this->logAudit('login_failed', 'auth', null, "Failed login for: {$login}");
             return $this->unauthorized('Invalid credentials.');
         }
+
+        // FIXED: correct password, reset the failure counter.
+        Cache::forget($this->failKey($user));
 
         if ($user->locked_until || $user->locked_at) {
             $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
@@ -1116,6 +1122,9 @@ class AuthController extends BaseApiController
             'locked_at'         => null,
         ])->save();
 
+        // FIXED: successful Google sign-in resets the failure counter.
+        Cache::forget($this->failKey($user));
+
         if ($request->filled('fcm_token')) {
             $this->storeFcmToken($user, $request->fcm_token);
         }
@@ -1144,28 +1153,25 @@ class AuthController extends BaseApiController
     // PRIVATE HELPERS
     // ──────────────────────────────────────────────
 
-    /**
-     * Failed logins in the last 30 minutes for this user, across email,
-     * every phone variant and what was typed. Case-insensitive.
-     */
-    private function countRecentFailures(User $user, string $typedLogin): int
+    /** Cache key of a user's failed-login counter (shared with the unlock flow). */
+    private function failKey(User $user): string
     {
-        $logins = collect([$user->email, $typedLogin])
-            ->merge($user->phone ? $this->phoneVariants((string) $user->phone) : [])
-            ->merge($this->phoneVariants($typedLogin))
-            ->filter()
-            ->map(fn ($v) => mb_strtolower(trim((string) $v)))
-            ->unique()
-            ->values()
-            ->all();
+        return 'login_fail:' . $user->id;
+    }
 
-        if (empty($logins)) {
-            return 0;
-        }
+    /**
+     * FIXED (replaces countRecentFailures): adds 1 for this wrong password and
+     * returns the total within a 30-minute window.
+     * FailedLoginAttempt::record() keeps ONE row per login and bumps attempt_count,
+     * so counting rows always gave 1 and the lock never triggered.
+     */
+    private function registerFailure(User $user): int
+    {
+        $key = $this->failKey($user);
 
-        return FailedLoginAttempt::whereIn(DB::raw('LOWER(login)'), $logins)
-            ->where('created_at', '>', now()->subMinutes(30))
-            ->count();
+        Cache::add($key, 0, now()->addMinutes(30));
+
+        return (int) Cache::increment($key);
     }
 
     private function otpPayload(array $d): array
