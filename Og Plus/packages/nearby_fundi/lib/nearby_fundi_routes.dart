@@ -37,7 +37,6 @@ import 'screens/static/faq_screen.dart';
 import 'screens/static/privacy_policy_screen.dart';
 import 'screens/static/terms_screen.dart';
 import 'screens/technicians/technician_detail_screen.dart';
-import 'screens/tickets/tickets_screen.dart';
 import 'services/api_service.dart';
 
 Route<dynamic> generateNearbyFundiRoute(RouteSettings routeSettings) {
@@ -104,8 +103,6 @@ Route<dynamic> generateNearbyFundiRoute(RouteSettings routeSettings) {
       return route(const JobsScreen());
     case AppRoutes.jobDetail:
       return route(JobDetailScreen(jobId: _intArg(args)));
-    case AppRoutes.tickets:
-      return route(const TicketsScreen());
     case AppRoutes.ticketDetail:
     // ✅ FIXED: using builder properly to generate the widget from arguments
       return MaterialPageRoute<dynamic>(
