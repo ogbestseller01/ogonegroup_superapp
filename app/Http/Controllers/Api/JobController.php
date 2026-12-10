@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Models\Job;
 use App\Models\RequestLog;
 use App\Models\ServiceRequest;
+use App\Models\Ticket;
 use App\Services\JobNotificationService;
+use App\Services\RequestNotificationService;
 use App\Traits\Auditable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -252,6 +254,121 @@ class JobController extends BaseApiController
         $this->logAudit('complete_job', 'job', $job->id, "Job {$job->job_number} completed");
 
         return $this->successResponse($this->format($job), 'Job completed.');
+    }
+
+    // ============================================================
+    // REBOOK  →  POST /api/v4/jobs/{id}/rebook
+    // Same fundi + same service as the old job. Skips the "nearby / verified /
+    // offers service" discovery checks: the customer already worked with them.
+    // Creates request (accepted) + job (on-progress) + ticket (on-progress).
+    // ============================================================
+    public function rebook(Request $request, $id)
+    {
+        try {
+            $data = $request->validate([
+                'description' => 'required|string|min:5|max:1000',
+                'latitude'    => 'nullable|numeric|between:-90,90',
+                'longitude'   => 'nullable|numeric|between:-180,180',
+            ]);
+        } catch (ValidationException $e) {
+            return $this->validationError($e->errors());
+        }
+
+        $user = $request->user();
+        if (!$user || !$user->hasRole('CUSTOMER')) {
+            return $this->forbidden('Only customers can request a fundi again.');
+        }
+
+        $old = Job::with(['request', 'technician.user'])->find($id);
+        if (!$old || (int) $old->customer_id !== (int) $user->id) {
+            return $this->notFound('Job not found.');
+        }
+
+        $oldRequest = $old->request;
+        $tech       = $old->technician;
+        $serviceId  = $oldRequest?->service_id;
+
+        // Only hard stop: the fundi account or the service link is gone.
+        if (!$tech || !$tech->user || !$serviceId) {
+            return $this->errorResponse(
+                'This job is missing its fundi or service, so it cannot be requested again.',
+                422
+            );
+        }
+        if ((int) $tech->user_id === (int) $user->id) {
+            return $this->errorResponse('You cannot send a request to yourself.', 422);
+        }
+
+        // Stop double taps / duplicates: one open job per fundi + service.
+        $open = Job::where('customer_id', $user->id)
+            ->where('technician_id', $tech->id)
+            ->whereIn('status', [Job::STATUS_PENDING, Job::STATUS_ON_PROGRESS])
+            ->whereHas('request', fn ($q) => $q->where('service_id', $serviceId))
+            ->first();
+
+        if ($open) {
+            return $this->errorResponse(
+                "You already have an open job ({$open->job_number}) with this fundi for this service.",
+                422
+            );
+        }
+
+        try {
+            [$newRequest, $newJob] = DB::transaction(function () use ($user, $tech, $serviceId, $oldRequest, $data) {
+                $sr = ServiceRequest::create([
+                    'customer_id'   => $user->id,
+                    'technician_id' => $tech->id,
+                    'service_id'    => $serviceId,
+                    'category_id'   => $oldRequest->category_id,
+                    'description'   => $data['description'],
+                    'latitude'      => $data['latitude']  ?? $oldRequest->latitude,
+                    'longitude'     => $data['longitude'] ?? $oldRequest->longitude,
+                    'status'        => ServiceRequest::STATUS_ACCEPTED,
+                ]);
+
+                $job = Job::create([
+                    'request_id'    => $sr->id,
+                    'technician_id' => $tech->id,
+                    'customer_id'   => $user->id,
+                    'status'        => Job::STATUS_ON_PROGRESS,
+                    'started_at'    => now(),
+                ]);
+
+                Ticket::create([
+                    'job_id'      => $job->id,
+                    'status'      => Ticket::STATUS_ON_PROGRESS,
+                    'title'       => ($sr->service->name ?? 'Service') . ' — ' . $job->job_number,
+                    'description' => $sr->description,
+                ]);
+
+                return [$sr, $job];
+            });
+        } catch (\Throwable $e) {
+            Log::error('Job rebook failed: ' . $e->getMessage(), ['job_id' => $old->id]);
+            return $this->errorResponse('Failed to request this fundi again. Please try again.', 500);
+        }
+
+        $ip = $request->ip();
+        $this->logRequestAction($newRequest->id, $user->id, 'rebooked', null, ServiceRequest::STATUS_ACCEPTED,
+            "Rebooked from job {$old->job_number}", $ip);
+        $this->logRequestAction($newRequest->id, $user->id, 'job_created', ServiceRequest::STATUS_ACCEPTED,
+            ServiceRequest::STATUS_ACCEPTED, "Job {$newJob->job_number} created from rebook", $ip);
+
+        // Tell the fundi after the response is sent (never blocks the customer).
+        $newRequest->load(['customer', 'technician.user', 'service', 'category']);
+        app()->terminating(function () use ($newRequest) {
+            try {
+                app(RequestNotificationService::class)->notifyFundiNewRequest($newRequest);
+            } catch (\Throwable $e) {
+                Log::error('Rebook notify failed: ' . $e->getMessage());
+            }
+        });
+
+        $this->logAudit('rebook_job', 'job', $newJob->id, "Rebooked from job {$old->job_number}");
+
+        $newJob->load(self::WITH);
+
+        return $this->successResponse($this->format($newJob), 'New job created with this fundi.', 201);
     }
 
     // ============================================================

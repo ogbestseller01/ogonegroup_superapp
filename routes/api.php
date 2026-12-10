@@ -207,7 +207,11 @@ Route::prefix('v4')->middleware(['auth:sanctum', 'active.session'])->group(funct
     Route::get('jobs/{id}', [JobController::class, 'show'])->whereNumber('id');
     // Mark a job complete (no OTP): the caller confirms by sending the job number.
     Route::post('jobs/{id}/complete', [JobController::class, 'complete']);
-    
+
+    // Re-request the same fundi + same service from an existing job.
+    // Creates a NEW request (accepted) + NEW job + NEW ticket in one go.
+    Route::post('jobs/{id}/rebook', [JobController::class, 'rebook'])
+        ->whereNumber('id')->middleware('throttle:10,1');
 
     Route::get('admin/jobs/stats', [JobController::class, 'stats']);
     Route::get('admin/jobs/histogram', [JobController::class, 'histogram']);
