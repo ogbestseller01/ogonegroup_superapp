@@ -284,6 +284,66 @@ abstract class AppLocalizations {
   /// **'View Details'**
   String get updateViewDetails;
 
+  /// No description provided for @qrScanner_qrNotOurs.
+  ///
+  /// In en, this message translates to:
+  /// **'This QR code is not an OG ONE GROUP app code.'**
+  String get qrScanner_qrNotOurs;
+
+  /// No description provided for @qrScanner_back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get qrScanner_back;
+
+  /// No description provided for @qrScanner_torch.
+  ///
+  /// In en, this message translates to:
+  /// **'Torch'**
+  String get qrScanner_torch;
+
+  /// No description provided for @qrScanner_switchCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch camera'**
+  String get qrScanner_switchCamera;
+
+  /// No description provided for @qrScanner_scanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at an app QR code'**
+  String get qrScanner_scanHint;
+
+  /// No description provided for @qrScanner_cameraPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera permission needed'**
+  String get qrScanner_cameraPermissionTitle;
+
+  /// No description provided for @qrScanner_cameraNotAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera not available'**
+  String get qrScanner_cameraNotAvailableTitle;
+
+  /// No description provided for @qrScanner_cameraPermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow camera access in your phone Settings, then try again.'**
+  String get qrScanner_cameraPermissionBody;
+
+  /// No description provided for @qrScanner_cameraNotAvailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera could not be started. Please try again.'**
+  String get qrScanner_cameraNotAvailableBody;
+
+  /// No description provided for @qrScanner_tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get qrScanner_tryAgain;
+
   /// No description provided for @nearbyFundi.
   ///
   /// In en, this message translates to:

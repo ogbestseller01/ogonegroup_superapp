@@ -12,7 +12,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../../services/qr_service.dart';
+// TODO: import your generated localizations, e.g.:
+// import '../../l10n/app_localizations.dart';
 
 const Color _navy = Color(0xFF1A2B4A);
 const Color _gold = Color(0xFFFFB300);
@@ -42,7 +45,9 @@ class _QrScannerScreenState extends State<QrScannerScreen>
   String? _error;
   DateTime _lastErrorAt = DateTime.fromMillisecondsSinceEpoch(0);
 
-  bool get _sw => Localizations.localeOf(context).languageCode == 'sw';
+  /// Localization shortcut. Replace the body with your app's lookup, e.g.
+  ///   AppLocalizations get _l10n => AppLocalizations.of(context)!;
+  AppLocalizations get _l10n => AppLocalizations.of(context)!;
 
   @override
   void initState() {
@@ -94,9 +99,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
     if (now.difference(_lastErrorAt) < const Duration(seconds: 2)) return;
     _lastErrorAt = now;
     HapticFeedback.heavyImpact();
-    setState(() => _error = _sw
-        ? 'QR hii si ya OG ONE GROUP.'
-        : 'This QR code is not an OG ONE GROUP app code.');
+    setState(() => _error = _l10n.qrScanner_qrNotOurs);
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _error = null);
     });
@@ -136,7 +139,6 @@ class _QrScannerScreenState extends State<QrScannerScreen>
               errorBuilder: (context, error) => _CameraError(
                 denied:
                 error.errorCode == MobileScannerErrorCode.permissionDenied,
-                sw: _sw,
                 onRetry: () => _controller.start(),
                 onBack: () => Navigator.of(context).pop(),
               ),
@@ -188,7 +190,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                   children: [
                     _RoundButton(
                       icon: Icons.arrow_back_rounded,
-                      tooltip: _sw ? 'Rudi' : 'Back',
+                      tooltip: _l10n.qrScanner_back,
                       onTap: () => Navigator.of(context).pop(),
                     ),
                     const Spacer(),
@@ -196,14 +198,14 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                       icon: _torchOn
                           ? Icons.flash_on_rounded
                           : Icons.flash_off_rounded,
-                      tooltip: _sw ? 'Tochi' : 'Torch',
+                      tooltip: _l10n.qrScanner_torch,
                       active: _torchOn,
                       onTap: _toggleTorch,
                     ),
                     const SizedBox(width: 10),
                     _RoundButton(
                       icon: Icons.cameraswitch_rounded,
-                      tooltip: _sw ? 'Badili kamera' : 'Switch camera',
+                      tooltip: _l10n.qrScanner_switchCamera,
                       onTap: () => _controller.switchCamera(),
                     ),
                   ],
@@ -227,9 +229,7 @@ class _QrScannerScreenState extends State<QrScannerScreen>
                 )
                     : _Pill(
                   key: const ValueKey('hint'),
-                  text: _sw
-                      ? 'Elekeza kamera kwenye QR ya app'
-                      : 'Point the camera at an app QR code',
+                  text: _l10n.qrScanner_scanHint,
                   color: Colors.white24,
                   icon: Icons.qr_code_scanner_rounded,
                 ),
@@ -391,29 +391,24 @@ class _Pill extends StatelessWidget {
 
 class _CameraError extends StatelessWidget {
   final bool denied;
-  final bool sw;
   final VoidCallback onRetry;
   final VoidCallback onBack;
 
   const _CameraError({
     required this.denied,
-    required this.sw,
     required this.onRetry,
     required this.onBack,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final title = denied
-        ? (sw ? 'Ruhusa ya kamera inahitajika' : 'Camera permission needed')
-        : (sw ? 'Kamera haipatikani' : 'Camera not available');
+        ? l10n.qrScanner_cameraPermissionTitle
+        : l10n.qrScanner_cameraNotAvailableTitle;
     final body = denied
-        ? (sw
-        ? 'Washa ruhusa ya kamera kwenye Mipangilio ya simu, kisha jaribu tena.'
-        : 'Allow camera access in your phone Settings, then try again.')
-        : (sw
-        ? 'Imeshindwa kuwasha kamera. Jaribu tena.'
-        : 'The camera could not be started. Please try again.');
+        ? l10n.qrScanner_cameraPermissionBody
+        : l10n.qrScanner_cameraNotAvailableBody;
 
     return Container(
       color: _navy,
@@ -451,12 +446,12 @@ class _CameraError extends StatelessWidget {
                 foregroundColor: _navy,
               ),
               icon: const Icon(Icons.refresh_rounded),
-              label: Text(sw ? 'Jaribu tena' : 'Try again'),
+              label: Text(l10n.qrScanner_tryAgain),
             ),
             TextButton(
               onPressed: onBack,
               child: Text(
-                sw ? 'Rudi' : 'Back',
+                l10n.qrScanner_back,
                 style: const TextStyle(color: Colors.white70),
               ),
             ),

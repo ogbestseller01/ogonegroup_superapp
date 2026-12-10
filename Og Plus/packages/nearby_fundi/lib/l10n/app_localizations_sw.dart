@@ -54,6 +54,78 @@ class AppLocalizationsSw extends AppLocalizations {
   String get becomeFundi => 'Kuwa Fundi';
 
   @override
+  String get jobNumber => 'Namba ya Kazi';
+
+  @override
+  String get jobCompleteButton => 'Kamilisha kazi';
+
+  @override
+  String get jobCompleteDialogTitle => 'Kamilisha kazi hii?';
+
+  @override
+  String get jobCompleteWarnTitle => 'Soma kabla ya kuendelea';
+
+  @override
+  String get jobCompleteWarnReview => 'Kagua kazi yako kwanza. Hakikisha kazi imefanyika vizuri kabla ya kuiweka kuwa imekamilika.';
+
+  @override
+  String get jobCompleteWarnPay => 'Ukishaweka kazi kuwa imekamilika, mfumo utakulipa (fundi) moja kwa moja.';
+
+  @override
+  String get jobCompleteWarnNoRefund => 'Baada ya kazi kuwekwa kuwa imekamilika, OG-ONE GROUP wala mtu mwingine yeyote hatarejesha pesa.';
+
+  @override
+  String get jobCompleteTypeNumber => 'Andika namba ya kazi hapa chini kuthibitisha una uhakika.';
+
+  @override
+  String get jobCompleteConfirmBtn => 'Kamilisha kazi';
+
+  @override
+  String get jobCompleting => 'Inakamilisha…';
+
+  @override
+  String get jobCompleteDoneTitle => 'Imekamilika!';
+
+  @override
+  String jobCompleteDoneBody(Object number) {
+    return 'Kazi $number imewekwa kuwa imekamilika.';
+  }
+
+  @override
+  String get jobCompleteDemoPaid => 'Demo: malipo ya kazi hii yamekutumia.';
+
+  @override
+  String get jobCompleteFailed => 'Imeshindikana kukamilisha kazi. Tafadhali jaribu tena.';
+
+  @override
+  String get jobDialogClose => 'Funga';
+
+  @override
+  String get rebookFundi => 'Mwombe fundi huyu tena';
+
+  @override
+  String rebookTitle(String name) {
+    return 'Mwombe $name tena';
+  }
+
+  @override
+  String get rebookSubtitle => 'Fundi yule yule, huduma ile ile. Eleza tu unachohitaji safari hii.';
+
+  @override
+  String get rebookDescriptionRequired => 'Tafadhali eleza tatizo.';
+
+  @override
+  String get rebookDescriptionTooShort => 'Ongeza maelezo kidogo (angalau herufi 10).';
+
+  @override
+  String get rebookSend => 'Tuma ombi';
+
+  @override
+  String rebookSuccess(String name) {
+    return 'Ombi limetumwa kwa $name.';
+  }
+
+  @override
   String get notifBlockedByOs => 'Arifa zimezuiwa kwenye mipangilio ya simu yako. Ziruhusu kwa programu hii kisha jaribu tena.';
 
   @override

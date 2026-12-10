@@ -1,4 +1,3 @@
-// lib/providers/job_provider.dart
 import 'package:flutter/material.dart';
 
 import '../models/job.dart';
@@ -38,14 +37,6 @@ class JobProvider extends ChangeNotifier {
     return [];
   }
 
-  /// [silent] = refresh in the background, no spinner and no error banner.
-  ///
-  /// Optional server-side filters (all safe to omit):
-  ///   [search] free-text
-  ///   [sort]   created_at | completed_at | status | title | ticket_number
-  ///   [order]  asc | desc
-  ///   [limit]  1..200
-  ///   [status] pending | on-progress | completed
   Future<void> loadJobs({
     bool silent = false,
     String? search,
@@ -87,7 +78,6 @@ class JobProvider extends ChangeNotifier {
     }
   }
 
-  /// Re-fetch ONE job from the server and replace it in the list.
   Future<void> refreshJob(int id) async {
     try {
       final res = await _api.getJob(id);
@@ -115,28 +105,15 @@ class JobProvider extends ChangeNotifier {
     return getJobById(id);
   }
 
-  Future<bool> requestCompletion(int jobId) async {
+  /// New completion flow – no OTP / SMS
+  Future<bool> completeJob(int jobId, {required String jobNumber}) async {
     _error = null;
     try {
-      final res = await _api.requestCompletion(jobId);
-      if (res.success) return true;
-      _error = res.message;
-      notifyListeners();
-      return false;
-    } catch (e) {
-      _error = e.toString();
-      notifyListeners();
-      return false;
-    }
-  }
-
-  Future<bool> verifyCompletion(int jobId, String code) async {
-    _error = null;
-    try {
-      final res = await _api.verifyCompletion(jobId, code);
+      final res = await _api.completeJob(jobId, jobNumber: jobNumber);
       if (res.success) {
         await refreshJob(jobId);
 
+        // Optimistic update
         final j = getJobById(jobId);
         if (j != null && !j.isCompleted) {
           _jobs = _jobs

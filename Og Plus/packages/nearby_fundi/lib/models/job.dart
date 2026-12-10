@@ -54,11 +54,19 @@ class Job {
   final String description;
   final String jobNumber;
 
+  /// technicians.id — what POST /v4/requests expects as technician_id.
+  /// 0 = unknown (rebook is hidden).
+  final int technicianId;
+
+  /// services.id of the original request. 0 = unknown (rebook is hidden).
+  final int serviceId;
+
   final String technicianName;
   final String? technicianArea;
   final int technicianUserId;
   final String? technicianPhone;
   final String? technicianEmail;
+  final String? technicianPhoto;
 
   final String status;
   final DateTime? startedAt;
@@ -73,11 +81,14 @@ class Job {
     required this.serviceName,
     required this.description,
     required this.jobNumber,
+    this.technicianId = 0,
+    this.serviceId = 0,
     required this.technicianName,
     this.technicianArea,
     required this.technicianUserId,
     this.technicianPhone,
     this.technicianEmail,
+    this.technicianPhoto,
     required this.status,
     this.startedAt,
     this.completedAt,
@@ -93,6 +104,9 @@ class Job {
   /// Customer can leave a review only once the job is completed (one per job).
   bool get canReview => isCompleted && review == null;
   bool get hasReview => review != null;
+
+  /// Customer can send a new request to the same fundi for the same service.
+  bool get canRebook => technicianId > 0 && serviceId > 0;
 
   bool get hasTechnicianContact =>
       (technicianPhone != null && technicianPhone!.isNotEmpty) ||
@@ -202,6 +216,9 @@ class Job {
       serviceName: _string(service?['name'] ?? json['service_name'], 'Service'),
       description: _string(req?['description'] ?? json['description']),
       jobNumber: jobNumber,
+      technicianId: _int(
+          tech?['id'] ?? json['technician_id'] ?? req?['technician_id']),
+      serviceId: _int(service?['id'] ?? req?['service_id'] ?? json['service_id']),
       technicianName: technicianName,
       technicianArea: (tech?['area'] ?? json['technician_area'])?.toString(),
       technicianUserId: _int(tech?['user_id'] ?? json['technician_user_id']),
@@ -209,6 +226,8 @@ class Job {
           tech?['phone'] ?? techUser?['phone'] ?? json['technician_phone']),
       technicianEmail: _nullableString(
           tech?['email'] ?? techUser?['email'] ?? json['technician_email']),
+      technicianPhoto: _nullableString(
+          tech?['profile_photo'] ?? json['technician_photo']),
       status: _string(json['status'], pendingStatus),
       startedAt: _date(json['started_at']),
       completedAt: _date(json['completed_at']),
@@ -223,11 +242,14 @@ class Job {
     'service_name': serviceName,
     'description': description,
     'job_number': jobNumber,
+    'technician_id': technicianId,
+    'service_id': serviceId,
     'technician_name': technicianName,
     'technician_area': technicianArea,
     'technician_user_id': technicianUserId,
     'technician_phone': technicianPhone,
     'technician_email': technicianEmail,
+    'technician_photo': technicianPhoto,
     'status': status,
     'started_at': startedAt?.toIso8601String(),
     'completed_at': completedAt?.toIso8601String(),
@@ -247,11 +269,14 @@ class Job {
       serviceName: serviceName,
       description: description,
       jobNumber: jobNumber,
+      technicianId: technicianId,
+      serviceId: serviceId,
       technicianName: technicianName,
       technicianArea: technicianArea,
       technicianUserId: technicianUserId,
       technicianPhone: technicianPhone,
       technicianEmail: technicianEmail,
+      technicianPhoto: technicianPhoto,
       status: status ?? this.status,
       startedAt: startedAt,
       completedAt: completedAt ?? this.completedAt,

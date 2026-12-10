@@ -1,4 +1,3 @@
-// lib/screens/jobs/jobs_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,10 +7,10 @@ import '../../l10n/app_localizations.dart';
 import '../../models/job.dart';
 import '../../providers/job_provider.dart';
 import '../../widgets/pay_job_dialog.dart';
-import 'confirm_completion_modal.dart';
-import 'confirm_completion_prompt_modal.dart';
+import 'complete_job_dialog.dart';
 import 'job_card.dart';
 import 'job_review_sheet.dart';
+import 'rebook_fundi_sheet.dart';
 
 class JobsScreen extends StatefulWidget {
   const JobsScreen({super.key});
@@ -22,12 +21,12 @@ class JobsScreen extends StatefulWidget {
 
 class _JobsScreenState extends State<JobsScreen> {
   bool _initialLoadDone = false;
-  int? _sendingJobId; // job whose SMS code is being sent
+  int? _completingJobId;
+  bool _rebookOpen = false;
 
-  // ── Filter state ──────────────────────────────────────────
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String? _statusFilter; // null = All
+  String? _statusFilter;
 
   @override
   void initState() {
@@ -50,14 +49,10 @@ class _JobsScreenState extends State<JobsScreen> {
 
   void _handleBack() {
     final navigator = Navigator.of(context);
-
     if (navigator.canPop()) {
       navigator.pop();
     } else {
-      navigator.pushNamedAndRemoveUntil(
-        AppRoutes.home,
-            (route) => false,
-      );
+      navigator.pushNamedAndRemoveUntil(AppRoutes.home, (route) => false);
     }
   }
 
@@ -81,6 +76,21 @@ class _JobsScreenState extends State<JobsScreen> {
     }
   }
 
+  Future<void> _rebook(Job job) async {
+    if (_rebookOpen || !job.canRebook) return;
+    final l10n = AppLocalizations.of(context)!;
+
+    _rebookOpen = true;
+    try {
+      final sent = await showRebookFundiSheet(context, job);
+      if (!sent || !mounted) return;
+      final name = job.technicianName.trim();
+      _snack(l10n.rebookSuccess(name.isEmpty ? l10n.fundi : name));
+    } finally {
+      _rebookOpen = false;
+    }
+  }
+
   void _snack(String message, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -90,41 +100,20 @@ class _JobsScreenState extends State<JobsScreen> {
       ));
   }
 
-  // Same flow as JobDetailScreen: prompt → send SMS → enter code → review.
   Future<void> _markComplete(Job job) async {
-    if (_sendingJobId != null) return;
+    if (_completingJobId != null) return;
     final l10n = AppLocalizations.of(context)!;
-
-    final shouldSend = await ConfirmCompletionPromptModal.show(context);
-    if (shouldSend != true || !mounted || _sendingJobId != null) return;
-
     final provider = context.read<JobProvider>();
-    setState(() => _sendingJobId = job.id);
 
-    final sent = await provider.requestCompletion(job.id);
+    setState(() => _completingJobId = job.id);
+    final done = await CompleteJobDialog.show(context, job);
     if (!mounted) return;
-    setState(() => _sendingJobId = null);
+    setState(() => _completingJobId = null);
 
-    if (!sent) {
-      _snack(provider.error ?? l10n.couldNotSendSms, error: true);
-      return;
-    }
+    if (done != true) return;
 
-    final done = await ConfirmCompletionModal.show(context, job.id);
-    if (done != true || !mounted) return;
-
-    // ─────────────────────────────────────────────────────────
-    // AUTOMATIC PAYMENT LOGIC
-    // ─────────────────────────────────────────────────────────
-    // Once the OTP is verified, the job is marked as completed.
-    // We then show the message that payment was released automatically.
     _snack(l10n.jobCompletedSuccess);
 
-    // Optional: If you have a provider method to trigger the automatic payout,
-    // call it here before refreshing.
-    // await provider.releasePayment(job.id);
-
-    // Refresh the job to get its updated state (Completed + Paid)
     final updated = provider.getJobById(job.id);
     if (updated != null && updated.canReview) {
       await _rate(updated);
@@ -133,9 +122,6 @@ class _JobsScreenState extends State<JobsScreen> {
 
   Future<void> _refresh() => context.read<JobProvider>().loadJobs(silent: true);
 
-  // ─────────────────────────────────────────────────────────────
-  // Filtering helpers
-  // ─────────────────────────────────────────────────────────────
   bool _matchesFilter(Job job) {
     if (_searchQuery.isNotEmpty) {
       final name = job.serviceName.toLowerCase();
@@ -162,9 +148,7 @@ class _JobsScreenState extends State<JobsScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) {
-          _handleBack();
-        }
+        if (!didPop) _handleBack();
       },
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
@@ -204,7 +188,11 @@ class _JobsScreenState extends State<JobsScreen> {
   }
 
   Widget _body(
-      JobProvider provider, AppLocalizations l10n, ThemeData theme, double hPad) {
+      JobProvider provider,
+      AppLocalizations l10n,
+      ThemeData theme,
+      double hPad,
+      ) {
     if (provider.jobs.isEmpty && (provider.isLoading || !_initialLoadDone)) {
       return const Center(
         child: CircularProgressIndicator(color: AppTheme.primary),
@@ -246,13 +234,11 @@ class _JobsScreenState extends State<JobsScreen> {
       );
     }
 
-    // ── Counts (from full list, not filtered) ─────────────────
     final allJobs = provider.jobs;
     final total = allJobs.length;
     final pendingCount = allJobs.where((j) => j.isPending).length;
     final inProgressCount = allJobs.where((j) => j.isOnProgress).length;
 
-    // ── Filtered list ────────────────────────────────────────
     final filtered = allJobs.where(_matchesFilter).toList();
     final active = filtered.where((j) => !j.isCompleted).toList();
     final done = filtered.where((j) => j.isCompleted).toList();
@@ -312,7 +298,6 @@ class _JobsScreenState extends State<JobsScreen> {
           ],
         ),
         const SizedBox(height: 22),
-
         if (filtered.isEmpty) ...[
           const SizedBox(height: 40),
           Icon(
@@ -332,7 +317,6 @@ class _JobsScreenState extends State<JobsScreen> {
           ),
           const SizedBox(height: 20),
         ],
-
         if (active.isNotEmpty) ...[
           _sectionTitle(l10n.activeJobs, active.length, theme),
           const SizedBox(height: 10),
@@ -385,8 +369,7 @@ class _JobsScreenState extends State<JobsScreen> {
           ),
           filled: true,
           fillColor: Colors.transparent,
-          contentPadding:
-          const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
         ),
         style: TextStyle(
           fontSize: 14,
@@ -512,12 +495,13 @@ class _JobsScreenState extends State<JobsScreen> {
     return JobCard(
       key: ValueKey(job.id),
       job: job,
-      sending: _sendingJobId == job.id,
+      sending: _completingJobId == job.id,
       onOpen: () => _openJob(job),
       onChat: () => _openChat(job),
       onRate: () => _rate(job),
-      onConfirm: _sendingJobId == null ? () => _markComplete(job) : null,
+      onConfirm: _completingJobId == null ? () => _markComplete(job) : null,
       onPay: () => showPayJobDialog(context),
+      onRebook: job.canRebook ? () => _rebook(job) : null,
     );
   }
 }

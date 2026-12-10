@@ -54,6 +54,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get becomeFundi => 'Become a Fundi';
 
   @override
+  String get jobNumber => 'Job Number';
+
+  @override
+  String get jobCompleteButton => 'Mark job as complete';
+
+  @override
+  String get jobCompleteDialogTitle => 'Complete this job?';
+
+  @override
+  String get jobCompleteWarnTitle => 'Read before you continue';
+
+  @override
+  String get jobCompleteWarnReview => 'Review your work first. Make sure the job is done well before you mark it as complete.';
+
+  @override
+  String get jobCompleteWarnPay => 'Once you mark the job as complete, the system pays you (the fundi) automatically.';
+
+  @override
+  String get jobCompleteWarnNoRefund => 'After a job is marked as complete, neither OG-ONE GROUP nor anyone else gives a refund.';
+
+  @override
+  String get jobCompleteTypeNumber => 'Enter the job number below to confirm you are sure.';
+
+  @override
+  String get jobCompleteConfirmBtn => 'Mark job complete';
+
+  @override
+  String get jobCompleting => 'Completing…';
+
+  @override
+  String get jobCompleteDoneTitle => 'Done!';
+
+  @override
+  String jobCompleteDoneBody(Object number) {
+    return 'Job $number is marked as complete.';
+  }
+
+  @override
+  String get jobCompleteDemoPaid => 'Demo: payment for this job has been sent to you.';
+
+  @override
+  String get jobCompleteFailed => 'Could not complete the job. Please try again.';
+
+  @override
+  String get jobDialogClose => 'Close';
+
+  @override
+  String get rebookFundi => 'Request this fundi again';
+
+  @override
+  String rebookTitle(String name) {
+    return 'Request $name again';
+  }
+
+  @override
+  String get rebookSubtitle => 'Same fundi, same service. Just describe what you need this time.';
+
+  @override
+  String get rebookDescriptionRequired => 'Please describe the issue.';
+
+  @override
+  String get rebookDescriptionTooShort => 'Add a bit more detail (at least 10 characters).';
+
+  @override
+  String get rebookSend => 'Send request';
+
+  @override
+  String rebookSuccess(String name) {
+    return 'Request sent to $name.';
+  }
+
+  @override
   String get notifBlockedByOs => 'Notifications are blocked in your phone settings. Allow them for this app, then try again.';
 
   @override

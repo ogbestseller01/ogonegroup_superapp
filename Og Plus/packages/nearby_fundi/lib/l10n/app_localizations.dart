@@ -185,6 +185,138 @@ abstract class AppLocalizations {
   /// **'Become a Fundi'**
   String get becomeFundi;
 
+  /// No description provided for @jobNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Job Number'**
+  String get jobNumber;
+
+  /// No description provided for @jobCompleteButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark job as complete'**
+  String get jobCompleteButton;
+
+  /// No description provided for @jobCompleteDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete this job?'**
+  String get jobCompleteDialogTitle;
+
+  /// No description provided for @jobCompleteWarnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read before you continue'**
+  String get jobCompleteWarnTitle;
+
+  /// No description provided for @jobCompleteWarnReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your work first. Make sure the job is done well before you mark it as complete.'**
+  String get jobCompleteWarnReview;
+
+  /// No description provided for @jobCompleteWarnPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Once you mark the job as complete, the system pays you (the fundi) automatically.'**
+  String get jobCompleteWarnPay;
+
+  /// No description provided for @jobCompleteWarnNoRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'After a job is marked as complete, neither OG-ONE GROUP nor anyone else gives a refund.'**
+  String get jobCompleteWarnNoRefund;
+
+  /// No description provided for @jobCompleteTypeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the job number below to confirm you are sure.'**
+  String get jobCompleteTypeNumber;
+
+  /// No description provided for @jobCompleteConfirmBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark job complete'**
+  String get jobCompleteConfirmBtn;
+
+  /// No description provided for @jobCompleting.
+  ///
+  /// In en, this message translates to:
+  /// **'Completing…'**
+  String get jobCompleting;
+
+  /// No description provided for @jobCompleteDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Done!'**
+  String get jobCompleteDoneTitle;
+
+  /// No description provided for @jobCompleteDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Job {number} is marked as complete.'**
+  String jobCompleteDoneBody(Object number);
+
+  /// No description provided for @jobCompleteDemoPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo: payment for this job has been sent to you.'**
+  String get jobCompleteDemoPaid;
+
+  /// No description provided for @jobCompleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the job. Please try again.'**
+  String get jobCompleteFailed;
+
+  /// No description provided for @jobDialogClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get jobDialogClose;
+
+  /// No description provided for @rebookFundi.
+  ///
+  /// In en, this message translates to:
+  /// **'Request this fundi again'**
+  String get rebookFundi;
+
+  /// No description provided for @rebookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request {name} again'**
+  String rebookTitle(String name);
+
+  /// No description provided for @rebookSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Same fundi, same service. Just describe what you need this time.'**
+  String get rebookSubtitle;
+
+  /// No description provided for @rebookDescriptionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please describe the issue.'**
+  String get rebookDescriptionRequired;
+
+  /// No description provided for @rebookDescriptionTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a bit more detail (at least 10 characters).'**
+  String get rebookDescriptionTooShort;
+
+  /// No description provided for @rebookSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send request'**
+  String get rebookSend;
+
+  /// No description provided for @rebookSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Request sent to {name}.'**
+  String rebookSuccess(String name);
+
   /// No description provided for @notifBlockedByOs.
   ///
   /// In en, this message translates to:

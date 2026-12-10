@@ -533,6 +533,10 @@ class ApiService {
 
   Future<ApiResponse> getJob(int jobId) => _get('/v4/jobs/$jobId');
 
+  /// NEW – Mark job complete by typing the job number (no OTP / SMS)
+  Future<ApiResponse> completeJob(int id, {required String jobNumber}) =>
+      _post('/v4/jobs/$id/complete', data: {'job_number': jobNumber});
+
   Future<ApiResponse> markRequestAsJob(int requestId) =>
       _post('/v4/requests/$requestId/mark-as-job', data: {});
 

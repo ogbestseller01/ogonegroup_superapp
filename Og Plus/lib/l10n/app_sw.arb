@@ -9,6 +9,17 @@
   "english": "Kiingereza",
   "swahili": "Kiswahili",
 
+   "qrScanner_qrNotOurs": "QR hii si ya OG ONE GROUP.",
+    "qrScanner_back": "Rudi",
+    "qrScanner_torch": "Tochi",
+    "qrScanner_switchCamera": "Badili kamera",
+    "qrScanner_scanHint": "Elekeza kamera kwenye QR ya app",
+    "qrScanner_cameraPermissionTitle": "Ruhusa ya kamera inahitajika",
+    "qrScanner_cameraNotAvailableTitle": "Kamera haipatikani",
+    "qrScanner_cameraPermissionBody": "Washa ruhusa ya kamera kwenye Mipangilio ya simu, kisha jaribu tena.",
+    "qrScanner_cameraNotAvailableBody": "Imeshindwa kuwasha kamera. Jaribu tena.",
+    "qrScanner_tryAgain": "Jaribu tena",
+
   "chooseService": "Chagua huduma unayotaka kuendelea",
   "services": "Huduma",
   "continueText": "Endelea",

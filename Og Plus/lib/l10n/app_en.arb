@@ -84,6 +84,17 @@
     "retry": "Retry",
     "updateViewDetails": "View Details",
 
+    "qrScanner_qrNotOurs": "This QR code is not an OG ONE GROUP app code.",
+      "qrScanner_back": "Back",
+      "qrScanner_torch": "Torch",
+      "qrScanner_switchCamera": "Switch camera",
+      "qrScanner_scanHint": "Point the camera at an app QR code",
+      "qrScanner_cameraPermissionTitle": "Camera permission needed",
+      "qrScanner_cameraNotAvailableTitle": "Camera not available",
+      "qrScanner_cameraPermissionBody": "Allow camera access in your phone Settings, then try again.",
+      "qrScanner_cameraNotAvailableBody": "The camera could not be started. Please try again.",
+      "qrScanner_tryAgain": "Try again",
+
 
   "nearbyFundi": "NearbyFundi",
   "msosi": "Msosi Chap Chap",

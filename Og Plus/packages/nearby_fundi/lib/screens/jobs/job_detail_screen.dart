@@ -1,4 +1,3 @@
-// lib/screens/jobs/job_detail_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,8 +6,7 @@ import '../../config/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/job.dart';
 import '../../providers/job_provider.dart';
-import 'confirm_completion_modal.dart';
-import 'confirm_completion_prompt_modal.dart';
+import 'complete_job_dialog.dart';
 import 'job_review_sheet.dart';
 
 String _formatDate(DateTime? d) {
@@ -29,13 +27,10 @@ class JobDetailScreen extends StatefulWidget {
   const JobDetailScreen({
     super.key,
     required this.jobId,
-    this.onPay, // NEW: optional, keeps existing callers compiling.
+    this.onPay,
   });
 
   final int jobId;
-
-  /// Optional callback to open the payment flow.
-  /// When null, the pay button is hidden (backward compatible).
   final VoidCallback? onPay;
 
   @override
@@ -44,7 +39,7 @@ class JobDetailScreen extends StatefulWidget {
 
 class _JobDetailScreenState extends State<JobDetailScreen> {
   bool _fetched = false;
-  bool _sendingCode = false;
+  bool _completing = false;
 
   @override
   void initState() {
@@ -93,35 +88,21 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
   }
 
   Future<void> _markComplete(Job job) async {
-    if (_sendingCode) return;
+    if (_completing) return;
     final l10n = AppLocalizations.of(context)!;
 
-    final shouldSend = await ConfirmCompletionPromptModal.show(context);
-    if (shouldSend != true || !mounted) return;
-
-    final provider = context.read<JobProvider>();
-    setState(() => _sendingCode = true);
-
-    final sent = await provider.requestCompletion(job.id);
+    setState(() => _completing = true);
+    final done = await CompleteJobDialog.show(context, job);
     if (!mounted) return;
+    setState(() => _completing = false);
 
-    if (!sent) {
-      setState(() => _sendingCode = false);
-      _snack(provider.error ?? l10n.couldNotSendSms, error: true);
-      return;
-    }
+    if (done != true) return;
 
-    setState(() => _sendingCode = false);
+    _snack(l10n.jobCompletedSuccess);
 
-    final done = await ConfirmCompletionModal.show(context, job.id);
-    if (done == true && mounted) {
-      // AUTOMATIC PAYMENT LOGIC TRIGGER
-      _snack(l10n.jobCompletedSuccess);
-
-      final updated = context.read<JobProvider>().getJobById(job.id);
-      if (updated != null && updated.canReview) {
-        await _openReview(updated);
-      }
+    final updated = context.read<JobProvider>().getJobById(job.id);
+    if (updated != null && updated.canReview) {
+      await _openReview(updated);
     }
   }
 
@@ -180,7 +161,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
           job.serviceName,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        bottom: _sendingCode
+        bottom: _completing
             ? const PreferredSize(
           preferredSize: Size.fromHeight(4),
           child: LinearProgressIndicator(
@@ -195,7 +176,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
         color: AppTheme.primary,
         child: Center(
           child: ConstrainedBox(
-            // Adaptive: cap content width on tablets/desktop.
             constraints: BoxConstraints(maxWidth: wide ? 720 : double.infinity),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -218,7 +198,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                               ),
                             ),
                           ),
-                          // ── STATUS with Label ──
                           Row(
                             children: [
                               Text(
@@ -226,7 +205,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.55),
                                 ),
                               ),
                               _pill(job.statusLabel, job.statusColor),
@@ -234,49 +214,23 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 10),
-
-                      // ── SERVICE with Label ──
-                      _row(
-                        Icons.handyman_outlined,
-                        job.serviceName,
-                        theme,
-                        label: l10n.serviceLabel,
-                      ),
-
+                      _row(Icons.handyman_outlined, job.serviceName, theme,
+                          label: l10n.serviceLabel),
                       if (job.jobNumber.isNotEmpty) ...[
                         const SizedBox(height: 8),
-                        // ── JOB NUMBER with Label ──
-                        _row(
-                          Icons.tag_rounded,
-                          job.jobNumber,
-                          theme,
-                          label: l10n.jobNumberLabel,
-                        ),
+                        _row(Icons.tag_rounded, job.jobNumber, theme,
+                            label: l10n.jobNumberLabel),
                       ],
-
                       const SizedBox(height: 8),
-
-                      // ── FUNDI NAME with Label ──
-                      _row(
-                        Icons.handyman_rounded,
-                        job.technicianName,
-                        theme,
-                        label: l10n.fundiNameLabel,
-                      ),
-
+                      _row(Icons.handyman_rounded, job.technicianName, theme,
+                          label: l10n.fundiNameLabel),
                       if (job.technicianArea != null &&
                           job.technicianArea!.isNotEmpty) ...[
                         const SizedBox(height: 8),
-
-                        // ── PLACE with Label ──
-                        _row(
-                          Icons.location_on_outlined,
-                          job.technicianArea!,
-                          theme,
-                          label: l10n.placeLabel,
-                        ),
+                        _row(Icons.location_on_outlined, job.technicianArea!,
+                            theme,
+                            label: l10n.placeLabel),
                       ],
                       if (job.startedAt != null) ...[
                         const SizedBox(height: 8),
@@ -297,7 +251,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 14),
                 _card(
                   theme: theme,
@@ -309,8 +262,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.55),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -319,14 +272,13 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         style: TextStyle(
                           fontSize: 14.5,
                           height: 1.5,
-                          color:
-                          theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                          color: theme.colorScheme.onSurface
+                              .withValues(alpha: 0.85),
                         ),
                       ),
                     ],
                   ),
                 ),
-
                 if (ticket != null) ...[
                   const SizedBox(height: 14),
                   _card(
@@ -352,11 +304,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         ),
                         const SizedBox(height: 10),
                         if (ticket.ticketNumber.isNotEmpty) ...[
-                          _row(
-                            Icons.confirmation_number_outlined,
-                            ticket.ticketNumber,
-                            theme,
-                          ),
+                          _row(Icons.confirmation_number_outlined,
+                              ticket.ticketNumber, theme),
                           const SizedBox(height: 8),
                         ],
                         _row(
@@ -382,7 +331,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     ),
                   ),
                 ],
-
                 if (job.isCompleted) ...[
                   const SizedBox(height: 14),
                   _card(
@@ -415,13 +363,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     ),
                   ),
                 ],
-
                 const SizedBox(height: 20),
-
-                // ─────────────────────────────────────────────────
-                // NEW ORDER: Pay for Job → Confirm Completion
-                // ─────────────────────────────────────────────────
-                if (job.isOnProgress) ...[
+                if (job.isOnProgress || job.isPending) ...[
                   if (widget.onPay != null) ...[
                     ElevatedButton.icon(
                       onPressed: widget.onPay,
@@ -435,8 +378,8 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                     const SizedBox(height: 10),
                   ],
                   ElevatedButton.icon(
-                    onPressed: _sendingCode ? null : () => _markComplete(job),
-                    icon: _sendingCode
+                    onPressed: _completing ? null : () => _markComplete(job),
+                    icon: _completing
                         ? const SizedBox(
                       width: 18,
                       height: 18,
@@ -445,17 +388,16 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                         color: Colors.white,
                       ),
                     )
-                        : const Icon(Icons.verified_user_rounded),
+                        : const Icon(Icons.task_alt_rounded),
                     label: Text(
-                      _sendingCode
-                          ? l10n.sendingSmsCode
-                          : l10n.confirmCompletion,
+                      _completing
+                          ? l10n.jobCompleting
+                          : l10n.jobCompleteButton,
                     ),
                     style: _btnStyle(AppTheme.success),
                   ),
                   const SizedBox(height: 10),
                 ],
-
                 if (job.canReview) ...[
                   ElevatedButton.icon(
                     onPressed: () => _openReview(job),
@@ -468,8 +410,6 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-
-                // Hide chat button if the job is completed
                 if (!job.isCompleted && job.technicianUserId != 0)
                   ElevatedButton.icon(
                     onPressed: () {
@@ -521,40 +461,41 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
     child: child,
   );
 
-  // Updated to support an optional label prefix with distinct styling
-  Widget _row(IconData icon, String text, ThemeData theme, {String? label}) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Icon(
-        icon,
-        size: 16,
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: RichText(
-          text: TextSpan(
-            style: TextStyle(
-              fontSize: 13.5,
-              fontFamily: theme.textTheme.bodyMedium?.fontFamily,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
-            ),
-            children: [
-              if (label != null)
-                TextSpan(
-                  text: '$label: ',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                  ),
-                ),
-              TextSpan(text: text),
-            ],
+  Widget _row(IconData icon, String text, ThemeData theme, {String? label}) =>
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
           ),
-        ),
-      ),
-    ],
-  );
+          const SizedBox(width: 8),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                ),
+                children: [
+                  if (label != null)
+                    TextSpan(
+                      text: '$label: ',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.55),
+                      ),
+                    ),
+                  TextSpan(text: text),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
 
   Widget _pill(String label, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

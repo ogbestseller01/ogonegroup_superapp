@@ -111,6 +111,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateViewDetails => 'View Details';
 
   @override
+  String get qrScanner_qrNotOurs =>
+      'This QR code is not an OG ONE GROUP app code.';
+
+  @override
+  String get qrScanner_back => 'Back';
+
+  @override
+  String get qrScanner_torch => 'Torch';
+
+  @override
+  String get qrScanner_switchCamera => 'Switch camera';
+
+  @override
+  String get qrScanner_scanHint => 'Point the camera at an app QR code';
+
+  @override
+  String get qrScanner_cameraPermissionTitle => 'Camera permission needed';
+
+  @override
+  String get qrScanner_cameraNotAvailableTitle => 'Camera not available';
+
+  @override
+  String get qrScanner_cameraPermissionBody =>
+      'Allow camera access in your phone Settings, then try again.';
+
+  @override
+  String get qrScanner_cameraNotAvailableBody =>
+      'The camera could not be started. Please try again.';
+
+  @override
+  String get qrScanner_tryAgain => 'Try again';
+
+  @override
   String get nearbyFundi => 'NearbyFundi';
 
   @override

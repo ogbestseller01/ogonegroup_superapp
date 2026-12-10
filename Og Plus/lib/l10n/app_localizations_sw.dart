@@ -111,6 +111,38 @@ class AppLocalizationsSw extends AppLocalizations {
   String get updateViewDetails => 'Tazama Maelezo';
 
   @override
+  String get qrScanner_qrNotOurs => 'QR hii si ya OG ONE GROUP.';
+
+  @override
+  String get qrScanner_back => 'Rudi';
+
+  @override
+  String get qrScanner_torch => 'Tochi';
+
+  @override
+  String get qrScanner_switchCamera => 'Badili kamera';
+
+  @override
+  String get qrScanner_scanHint => 'Elekeza kamera kwenye QR ya app';
+
+  @override
+  String get qrScanner_cameraPermissionTitle => 'Ruhusa ya kamera inahitajika';
+
+  @override
+  String get qrScanner_cameraNotAvailableTitle => 'Kamera haipatikani';
+
+  @override
+  String get qrScanner_cameraPermissionBody =>
+      'Washa ruhusa ya kamera kwenye Mipangilio ya simu, kisha jaribu tena.';
+
+  @override
+  String get qrScanner_cameraNotAvailableBody =>
+      'Imeshindwa kuwasha kamera. Jaribu tena.';
+
+  @override
+  String get qrScanner_tryAgain => 'Jaribu tena';
+
+  @override
   String get nearbyFundi => 'NearbyFundi';
 
   @override

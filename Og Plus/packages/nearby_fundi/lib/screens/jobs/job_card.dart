@@ -1,10 +1,8 @@
-// lib/screens/jobs/job_card.dart
 import 'package:flutter/material.dart';
 
 import '../../config/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/job.dart';
-import 'job_completion_tile.dart';
 import 'job_review_sheet.dart';
 
 String _formatDate(DateTime? d) {
@@ -25,6 +23,7 @@ class JobCard extends StatelessWidget {
     required this.onRate,
     required this.onConfirm,
     required this.onPay,
+    this.onRebook,
   });
 
   final Job job;
@@ -34,6 +33,9 @@ class JobCard extends StatelessWidget {
   final VoidCallback onRate;
   final VoidCallback? onConfirm;
   final VoidCallback onPay;
+  final VoidCallback? onRebook;
+
+  bool get _showRebook => onRebook != null && job.canRebook;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +45,6 @@ class JobCard extends StatelessWidget {
     final sub = onSurface.withValues(alpha: 0.65);
     final name = job.technicianName.trim();
 
-    // Adaptive horizontal padding: tighter on very narrow phones.
     final narrow = MediaQuery.sizeOf(context).width < 360;
     final pad = narrow ? 12.0 : 16.0;
 
@@ -68,14 +69,12 @@ class JobCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Status colour strip
               Container(height: 5, color: job.statusColor),
               Padding(
                 padding: EdgeInsets.all(pad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // ── HEADER ──
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -83,8 +82,7 @@ class JobCard extends StatelessWidget {
                           radius: 23,
                           backgroundColor: AppTheme.primary,
                           child: name.isEmpty
-                              ? const Icon(Icons.handyman_rounded,
-                              color: Colors.white)
+                              ? const Icon(Icons.handyman_rounded, color: Colors.white)
                               : Text(
                             name.characters.first.toUpperCase(),
                             style: const TextStyle(
@@ -99,7 +97,6 @@ class JobCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              // ── SERVICE with Label ──
                               _info(
                                 Icons.handyman_outlined,
                                 job.serviceName,
@@ -107,10 +104,8 @@ class JobCard extends StatelessWidget {
                                 label: l10n.serviceLabel,
                                 isTitle: true,
                               ),
-
                               if (job.jobNumber.isNotEmpty) ...[
                                 const SizedBox(height: 4),
-                                // ── JOB NUMBER with Label ──
                                 _info(
                                   Icons.tag_rounded,
                                   job.jobNumber,
@@ -118,20 +113,14 @@ class JobCard extends StatelessWidget {
                                   label: l10n.jobNumberLabel,
                                 ),
                               ],
-
                               const SizedBox(height: 4),
-
-                              // ── FUNDI NAME with Label ──
                               _info(
                                 Icons.person_outline_rounded,
                                 job.technicianName,
                                 sub,
                                 label: l10n.fundiNameLabel,
                               ),
-
                               const SizedBox(height: 6),
-
-                              // ── STATUS with Label ──
                               Row(
                                 children: [
                                   Text(
@@ -150,13 +139,9 @@ class JobCard extends StatelessWidget {
                         ),
                       ],
                     ),
-
-                    // ── INFO ──
                     if (job.technicianArea != null &&
                         job.technicianArea!.isNotEmpty) ...[
                       const SizedBox(height: 12),
-
-                      // ── PLACE with Label ──
                       _info(
                         Icons.location_on_outlined,
                         job.technicianArea!,
@@ -182,8 +167,6 @@ class JobCard extends StatelessWidget {
                     ],
                     if (job.description.isNotEmpty) ...[
                       const SizedBox(height: 12),
-
-                      // ── DESCRIPTION with Label ──
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -216,8 +199,6 @@ class JobCard extends StatelessWidget {
                         ),
                       ),
                     ],
-
-                    // ── REVIEW ──
                     if (job.isCompleted) ...[
                       const SizedBox(height: 12),
                       if (job.review != null)
@@ -244,13 +225,11 @@ class JobCard extends StatelessWidget {
                           foreground: AppTheme.primary,
                           background: AppTheme.secondary,
                         ),
+                      if (_showRebook) ...[
+                        const SizedBox(height: 10),
+                        _rebookButton(l10n),
+                      ],
                     ],
-
-                    // ─────────────────────────────────────────────────
-                    // UPDATED ORDER: Chat, View/Contact, Pay, Confirm
-                    // ─────────────────────────────────────────────────
-
-                    // 1. Chat
                     if (job.technicianUserId != 0 && !job.isCompleted) ...[
                       const SizedBox(height: 14),
                       _button(
@@ -261,8 +240,6 @@ class JobCard extends StatelessWidget {
                         background: AppTheme.primary,
                       ),
                     ],
-
-                    // 2. View Details & Contact Fundi
                     if (!job.isCompleted) ...[
                       const SizedBox(height: 10),
                       IntrinsicHeight(
@@ -282,10 +259,12 @@ class JobCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (_showRebook) ...[
+                        const SizedBox(height: 10),
+                        _rebookButton(l10n),
+                      ],
                     ],
-
-                    // 3 & 4. Pay & Confirm Completion (at the bottom)
-                    if (job.isOnProgress) ...[
+                    if (job.isOnProgress || job.isPending) ...[
                       const SizedBox(height: 14),
                       _button(
                         icon: Icons.account_balance_wallet_rounded,
@@ -295,9 +274,35 @@ class JobCard extends StatelessWidget {
                         background: AppTheme.secondary,
                       ),
                       const SizedBox(height: 10),
-                      JobCompletionTile(
-                        sending: sending,
-                        onPressed: onConfirm,
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: sending ? null : onConfirm,
+                          icon: sending
+                              ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                              : const Icon(Icons.task_alt_rounded, size: 19),
+                          label: Text(
+                            sending
+                                ? l10n.jobCompleting
+                                : l10n.jobCompleteButton,
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.success,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 48),
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ],
@@ -309,6 +314,13 @@ class JobCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _rebookButton(AppLocalizations l10n) => _button(
+    icon: Icons.replay_rounded,
+    label: l10n.rebookFundi,
+    onPressed: onRebook,
+    foreground: AppTheme.primary,
+  );
 
   Widget _statusPill() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -326,47 +338,46 @@ class JobCard extends StatelessWidget {
     ),
   );
 
-  // Updated to support an optional label prefix with distinct styling
   Widget _info(
       IconData icon,
       String text,
       Color color, {
         String? label,
         bool isTitle = false,
-      }) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Icon(icon, size: 16, color: color),
-      ),
-      const SizedBox(width: 6),
-      Expanded(
-        child: RichText(
-          text: TextSpan(
-            style: TextStyle(
-              fontSize: isTitle ? 16.5 : 13,
-              fontFamily: 'Roboto', // Ensure this matches your app font
-              color: color,
-              fontWeight: isTitle ? FontWeight.w800 : FontWeight.normal,
-            ),
-            children: [
-              if (label != null)
-                TextSpan(
-                  text: '$label: ',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: isTitle ? 15 : 13,
-                    color: color.withValues(alpha: 0.65),
-                  ),
-                ),
-              TextSpan(text: text),
-            ],
+      }) =>
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 16, color: color),
           ),
-        ),
-      ),
-    ],
-  );
+          const SizedBox(width: 6),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: TextStyle(
+                  fontSize: isTitle ? 16.5 : 13,
+                  color: color,
+                  fontWeight: isTitle ? FontWeight.w800 : FontWeight.normal,
+                ),
+                children: [
+                  if (label != null)
+                    TextSpan(
+                      text: '$label: ',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: isTitle ? 15 : 13,
+                        color: color.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  TextSpan(text: text),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
 
   Widget _button({
     required IconData icon,
