@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Mail\CustomerOtpMail; // CHANGED
 use App\Models\User;
 use App\Models\Otp;
 use App\Models\FailedLoginAttempt;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Cache; // needed for the failed-login counter
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Google\Client as GoogleClient;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\RateLimiter;
@@ -39,11 +41,14 @@ class AuthController extends BaseApiController
     /** Fundi lock lasts until an admin unlocks it. */
     private const FUNDI_LOCK_YEARS = 5;
 
+    /** Verification code lifetime in minutes (also shown in the email). */
+    private const OTP_MINUTES = 10; 
+
     /**
-     * CHANGED: roles that are never rate-limited and never locked on login.
-     * Add more role names here if needed (e.g. 'MANAGER').
+     * Roles that are never rate-limited and never locked on login.
+     * Add more role names here if needed.
      */
-    private const LOCK_EXEMPT_ROLES = ['CUSTOMER', 'ADMINISTRATOR','MANAGER'];
+    private const LOCK_EXEMPT_ROLES = ['CUSTOMER', 'ADMINISTRATOR', 'MANAGER'];
 
     private const FUNDI_LOCKED_MESSAGE =
         'Your account has been locked after too many failed login attempts. '
@@ -122,8 +127,10 @@ class AuthController extends BaseApiController
             return $this->serverError('Registration failed. Please try again.');
         }
 
+        $otpMeta = []; // CHANGED: filled by issueVerificationOtp (plain code + link)
+
         try {
-            $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery);
+            $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery, $otpMeta); // CHANGED
         } catch (\Throwable $e) {
             Log::error('Register OTP delivery failed', [
                 'user_id' => $user->id,
@@ -135,6 +142,11 @@ class AuthController extends BaseApiController
                 'channel' => 'failed',
                 'message' => trans('mail.otp.none'),
             ];
+        }
+
+        // CHANGED: customers always get the verification code by email as well.
+        if (($data['role'] ?? 'CUSTOMER') === 'CUSTOMER') {
+            $delivery = $this->sendCustomerOtpEmail($user, $delivery, $otpMeta);
         }
 
         $sent = (bool) ($delivery['success'] ?? false);
@@ -410,7 +422,7 @@ class AuthController extends BaseApiController
         $login = trim($request->email);
         $user  = $this->findUserByIdentifier($login);
 
-        // CHANGED: customers and admins have no "too many attempts" limit and no lock.
+        // Customers and admins have no "too many attempts" limit and no lock.
         // Everyone else (fundi, other staff, unknown accounts) keeps the same limits.
         $exempt = $this->isLockExempt($user);
 
@@ -458,7 +470,7 @@ class AuthController extends BaseApiController
 
             FailedLoginAttempt::record($login, $request->ip());
 
-            // CHANGED: counting and locking only for non-exempt roles.
+            // Counting and locking only for non-exempt roles.
             if ($user && !$exempt) {
                 // One count per wrong password, 30-minute window, per user.
                 $failures = $this->registerFailure($user);
@@ -574,7 +586,7 @@ class AuthController extends BaseApiController
             return $this->unauthorized('Saved login is no longer valid. Please sign in again.');
         }
 
-        // CHANGED: lock check does not apply to customers and admins.
+        // Lock check does not apply to exempt roles.
         if (!$this->isLockExempt($user) && $user->locked_until && $user->locked_until->isFuture()) {
             return $this->errorResponse(
                 $user->isLockedByFailedLogins()
@@ -1053,7 +1065,7 @@ class AuthController extends BaseApiController
             return $this->forbidden('This email is linked to a different Google account.');
         }
 
-        // CHANGED: lock check does not apply to customers and admins.
+        // Lock check does not apply to exempt roles.
         if ($user && !$this->isLockExempt($user) && $user->locked_until && $user->locked_until->isFuture()) {
             return $this->errorResponse(
                 $user->isLockedByFailedLogins()
@@ -1172,15 +1184,63 @@ class AuthController extends BaseApiController
     // ──────────────────────────────────────────────
 
     /**
-     * CHANGED (replaces isCustomer): customers and admins are exempt from login
-     * rate limits and the failed-login lock. A user who also has the FUNDI role
-     * is never exempt. Unknown accounts (null) are not exempt.
+     * Customers and admins are exempt from login rate limits and the
+     * failed-login lock. A user who also has the FUNDI role is never exempt.
+     * Unknown accounts (null) are not exempt.
      */
     private function isLockExempt(?User $user): bool
     {
         return $user !== null
             && !$user->hasRole('FUNDI')
             && $user->hasAnyRole(self::LOCK_EXEMPT_ROLES);
+    }
+
+    /**
+     * CHANGED (new): emails the verification code to a new customer.
+     * - Skipped when OtpDeliveryService already emailed the code (no duplicates).
+     * - Never throws: a mail problem must not break sign-up.
+     * - If the earlier delivery (e.g. SMS) failed but this email works, the
+     *   response now reports the code as sent.
+     *
+     * @param array{plain?:string,url?:?string} $meta from issueVerificationOtp()
+     */
+    private function sendCustomerOtpEmail(User $user, array $delivery, array $meta): array
+    {
+        if (empty($user->email) || empty($meta['plain'])) {
+            return $delivery;
+        }
+
+        if (!empty($delivery['email_sent'])) {
+            return $delivery;
+        }
+
+        try {
+            Mail::to($user->email)->send(new CustomerOtpMail(
+                (string) $user->name,
+                (string) $meta['plain'],
+                $user->locale === 'sw' ? 'sw' : 'en',
+                self::OTP_MINUTES,
+                $meta['url'] ?? null
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Customer OTP email failed', [
+                'user_id' => $user->id,
+                'error'   => $e->getMessage(),
+            ]);
+
+            return $delivery;
+        }
+
+        $delivery['email_sent'] = true;
+
+        if (!($delivery['success'] ?? false)) {
+            $delivery['success']     = true;
+            $delivery['channel']     = 'email';
+            $delivery['otp_sent_to'] = $user->email;
+            $delivery['message']     = "A verification code has been sent to your email ({$user->email}).";
+        }
+
+        return $delivery;
     }
 
     /** Cache key of a user's failed-login counter (shared with the unlock flow). */
@@ -1410,8 +1470,17 @@ class AuthController extends BaseApiController
         }
     }
 
-    private function issueVerificationOtp(User $user, Request $request, OtpDeliveryService $otpDelivery): array
-    {
+    /**
+     * CHANGED: new optional 4th argument $meta (by reference). It receives the
+     * plain code and the verification link so the caller can email them.
+     * Existing callers that pass 3 arguments keep working.
+     */
+    private function issueVerificationOtp(
+        User $user,
+        Request $request,
+        OtpDeliveryService $otpDelivery,
+        array &$meta = []
+    ): array {
         $this->verificationOtps($user)->delete();
 
         $plainOtp = Otp::generateOtp();
@@ -1423,7 +1492,7 @@ class AuthController extends BaseApiController
             'token'      => Otp::generateToken(),
             'type'       => Otp::TYPE_EMAIL_VERIFICATION,
             'name'       => $user->name,
-            'expires_at' => now()->addMinutes(10),
+            'expires_at' => now()->addMinutes(self::OTP_MINUTES),
             'is_used'    => false,
             'attempts'   => 0,
             'ip_address' => $request->ip(),
@@ -1432,11 +1501,14 @@ class AuthController extends BaseApiController
 
         $otp->plain_otp = $plainOtp;
 
-        return $otpDelivery->deliver(
-            $user,
-            $otp,
-            method_exists($otp, 'getVerificationUrl') ? $otp->getVerificationUrl() : null
-        );
+        $url = method_exists($otp, 'getVerificationUrl') ? $otp->getVerificationUrl() : null;
+
+        $meta = [
+            'plain' => $plainOtp,
+            'url'   => $url,
+        ];
+
+        return $otpDelivery->deliver($user, $otp, $url);
     }
 
     private function createSession(User $user, Request $request, string $token): void

@@ -14,7 +14,7 @@
 
                 {{-- Header --}}
                 <tr>
-                    <td style="background:#0b3d5c;padding:22px 26px;color:#ffffff;">
+                    <td style="bxackground:#0b3d5c;padding:22px 26px;color:#ffffff;">
                         <div style="font-size:20px;font-weight:700;letter-spacing:.2px;">Nearby Fundi</div>
                         <div style="font-size:13px;opacity:.8;margin-top:3px;">Admin notification</div>
                     </td>
