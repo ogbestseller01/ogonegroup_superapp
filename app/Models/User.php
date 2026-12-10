@@ -38,6 +38,8 @@ class User extends Authenticatable
 
     // google_id / apple_id are deliberately NOT mass-assignable:
     // SocialAuthController sets them with forceFill() after verifying the token.
+    // locked_at is also intentionally omitted: it must always go through
+    // forceFill() so a casual ->update([...]) can never clear a fundi lock.
     protected $hidden = [
         'password',
         'remember_token',
@@ -50,6 +52,7 @@ class User extends Authenticatable
         'phone_verified_at'       => 'datetime',
         'last_login_at'           => 'datetime',
         'locked_until'            => 'datetime',
+        'locked_at'               => 'datetime',
         'is_active'               => 'boolean',
         'subscription_expires_at' => 'datetime',
     ];
@@ -261,6 +264,18 @@ class User extends Authenticatable
     {
         return in_array($this->subscription_status, ['expired', 'inactive']) ||
                ($this->subscription_status === 'active' && $this->isSubscriptionExpired());
+    }
+
+    /**
+     * True when the account was locked by too many failed logins.
+     * Fundi: permanent — stays true until an admin runs the unlock endpoint.
+     * Everyone else: temporary — 30-minute window.
+     */
+    public function isLockedByFailedLogins(): bool
+    {
+        return $this->locked_at !== null
+            && $this->locked_until !== null
+            && $this->locked_until->isFuture();
     }
 
     public function lockAccount(): void
