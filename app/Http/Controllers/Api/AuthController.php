@@ -423,7 +423,10 @@ class AuthController extends BaseApiController
                 );
             }
 
-            if ($user && !empty($user->google_id)) {
+            // FIXED: only Google-created accounts get the Google message.
+            // Accounts with a real password (even if Google is linked) fall through,
+            // so failures are recorded and the account can lock.
+            if ($user && !empty($user->google_id) && $user->auth_provider === 'google') {
                 $this->logAudit(
                     'login_failed_google_account',
                     'auth',
@@ -440,7 +443,7 @@ class AuthController extends BaseApiController
             FailedLoginAttempt::record($login, $request->ip());
 
             if ($user) {
-                // CHANGED: count failures across every identifier the user can log in with
+                // Count failures across every identifier the user can log in with
                 // (email, phone variants, and what was typed), case-insensitive.
                 $failures = $this->countRecentFailures($user, $login);
 
@@ -461,7 +464,7 @@ class AuthController extends BaseApiController
                             "Fundi locked after {$failures} failed logins: {$login}"
                         );
 
-                        // CHANGED: email only (no SMS, no push), sent once at the moment of locking.
+                        // Email only (no SMS, no push), sent once at the moment of locking.
                         try {
                             app(UnlockNotificationService::class)->notifyLocked($user);
                         } catch (\Throwable $e) {
@@ -1110,7 +1113,7 @@ class AuthController extends BaseApiController
             'last_login_ip'     => $request->ip(),
             'last_login_device' => LoginNotificationService::deviceFrom($request),
             'locked_until'      => null,
-            'locked_at'         => null, // CHANGED: clear the fundi lock marker too
+            'locked_at'         => null,
         ])->save();
 
         if ($request->filled('fcm_token')) {
@@ -1142,8 +1145,8 @@ class AuthController extends BaseApiController
     // ──────────────────────────────────────────────
 
     /**
-     * CHANGED (new): failed logins in the last 30 minutes for this user,
-     * across email, every phone variant and what was typed. Case-insensitive.
+     * Failed logins in the last 30 minutes for this user, across email,
+     * every phone variant and what was typed. Case-insensitive.
      */
     private function countRecentFailures(User $user, string $typedLogin): int
     {
