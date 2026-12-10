@@ -82,7 +82,6 @@ class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
     });
   }
 
-  // Helper to check if the error is the "already pending" backend error
   bool get _isAlreadyPending =>
       _error?.toLowerCase().contains('already have an open or pending request') ?? false;
 
@@ -138,7 +137,6 @@ class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
                     const SizedBox(height: 12),
                   ],
 
-                  // ── Header ──
                   Row(
                     children: [
                       _avatar(name, job.technicianPhoto),
@@ -199,7 +197,6 @@ class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
                   ),
                   const SizedBox(height: 16),
 
-                  // ── Service ──
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 12),
@@ -245,10 +242,9 @@ class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
                   ),
                   const SizedBox(height: 16),
 
-                  // ── Description ──
                   TextField(
                     controller: _description,
-                    enabled: !_submitting && !_isAlreadyPending, // Disable if already pending
+                    enabled: !_submitting && !_isAlreadyPending,
                     autofocus: true,
                     minLines: 3,
                     maxLines: 6,
@@ -273,12 +269,11 @@ class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
                     ),
                   ),
 
-                  // ── NEW: Shortcut to My Requests if already pending ──
                   if (_isAlreadyPending) ...[
                     const SizedBox(height: 8),
                     FilledButton.icon(
                       onPressed: () {
-                        Navigator.of(context).pop(false); // Close sheet
+                        Navigator.of(context).pop(false);
                         Navigator.of(context).pushNamedAndRemoveUntil(
                           AppRoutes.myRequests,
                               (route) => route.isFirst,
@@ -294,7 +289,7 @@ class _RerequestFundiSheetState extends State<RerequestFundiSheet> {
                       ),
                       icon: const Icon(Icons.list_alt_rounded, size: 19),
                       label: Text(
-                        'View My Pending Requests', // Or add this to l10n
+                        l10n.viewMyPendingRequests,
                         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                     ),

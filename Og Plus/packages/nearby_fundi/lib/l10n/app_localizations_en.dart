@@ -54,20 +54,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get becomeFundi => 'Become a Fundi';
 
   @override
-  String get viewTicket => 'Angalia tiketi';
+  String get viewTicket => 'View ticket';
 
   @override
-  String get ticketDetailsTitle => 'Maelezo ya tiketi';
+  String get ticketDetailsTitle => 'Ticket details';
 
   @override
-  String get backToJobs => 'Rudi kwenye kazi';
+  String get backToJobs => 'Back to jobs';
 
   @override
-  String get openJob => 'Fungua kazi';
+  String get openJob => 'Open job';
 
   @override
   String rebookJobCreated(String jobNumber) {
-    return 'Kazi mpya $jobNumber imeundwa na fundi huyu';
+    return 'New job $jobNumber created with this fundi';
   }
 
   @override
@@ -141,6 +141,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String rebookSuccess(String name) {
     return 'Request sent to $name.';
   }
+
+  @override
+  String get viewMyPendingRequests => 'View My Pending Requests';
 
   @override
   String get notifBlockedByOs => 'Notifications are blocked in your phone settings. Allow them for this app, then try again.';

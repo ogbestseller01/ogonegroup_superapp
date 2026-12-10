@@ -188,31 +188,31 @@ abstract class AppLocalizations {
   /// No description provided for @viewTicket.
   ///
   /// In en, this message translates to:
-  /// **'Angalia tiketi'**
+  /// **'View ticket'**
   String get viewTicket;
 
   /// No description provided for @ticketDetailsTitle.
   ///
   /// In en, this message translates to:
-  /// **'Maelezo ya tiketi'**
+  /// **'Ticket details'**
   String get ticketDetailsTitle;
 
   /// No description provided for @backToJobs.
   ///
   /// In en, this message translates to:
-  /// **'Rudi kwenye kazi'**
+  /// **'Back to jobs'**
   String get backToJobs;
 
   /// No description provided for @openJob.
   ///
   /// In en, this message translates to:
-  /// **'Fungua kazi'**
+  /// **'Open job'**
   String get openJob;
 
   /// No description provided for @rebookJobCreated.
   ///
   /// In en, this message translates to:
-  /// **'Kazi mpya {jobNumber} imeundwa na fundi huyu'**
+  /// **'New job {jobNumber} created with this fundi'**
   String rebookJobCreated(String jobNumber);
 
   /// No description provided for @jobNumber.
@@ -346,6 +346,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request sent to {name}.'**
   String rebookSuccess(String name);
+
+  /// No description provided for @viewMyPendingRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'View My Pending Requests'**
+  String get viewMyPendingRequests;
 
   /// No description provided for @notifBlockedByOs.
   ///
