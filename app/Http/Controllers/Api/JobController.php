@@ -256,9 +256,7 @@ class JobController extends BaseApiController
         return $this->successResponse($this->format($job), 'Job completed.');
     }
 
-
-
-        // ============================================================
+    // ============================================================
     // REBOOK  →  POST /api/v4/jobs/{id}/rebook
     // ============================================================
     public function rebook(Request $request, $id)
@@ -294,16 +292,17 @@ class JobController extends BaseApiController
             return $this->errorResponse('You cannot send a request to yourself.', 422);
         }
 
-        // Stop double taps / duplicates: one open request/job per fundi + service.
+        // Stop duplicate requests: only check for an existing PENDING request. 
+        // Old 'accepted' requests that were abandoned should not block a new booking.
         $open = ServiceRequest::where('customer_id', $user->id)
             ->where('technician_id', $tech->id)
-            ->whereIn('status', [ServiceRequest::STATUS_PENDING, ServiceRequest::STATUS_ACCEPTED])
+            ->where('status', ServiceRequest::STATUS_PENDING)
             ->where('service_id', $serviceId)
             ->first();
 
         if ($open) {
             return $this->errorResponse(
-                "You already have an open or pending request with this fundi for this service.",
+                "You already have a pending request with this fundi for this service. Please wait for them to accept or cancel it first.",
                 422
             );
         }
