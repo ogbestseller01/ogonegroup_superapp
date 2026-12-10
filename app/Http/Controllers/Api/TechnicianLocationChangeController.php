@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Technician;
 use App\Models\TechnicianLocationChangeRequest as ChangeRequest;
+use App\Models\User;
 use App\Services\GeocodingService;
 use App\Services\LocationChangeNotificationService;
+use App\Support\FundiDecisionPush;
 use App\Traits\Auditable;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -15,25 +17,6 @@ use Illuminate\Support\Facades\Log;
 class TechnicianLocationChangeController extends BaseApiController
 {
     use Auditable;
-
-    private const MESSAGES = [
-        'en' => [
-            'pending' => 'You already have a location change waiting for approval.',
-            'blocked' => 'This location was rejected before and cannot be set on your account.',
-            'same'    => 'This is already your current location.',
-            'geocode' => 'We could not find that area. Please pick it on the map.',
-            'outside' => 'Please choose a location inside Tanzania.',
-            'sent'    => 'Location change sent. It will update after admin approval.',
-        ],
-        'sw' => [
-            'pending' => 'Tayari una ombi la kubadili eneo linalosubiri idhini.',
-            'blocked' => 'Eneo hili lilikataliwa awali na haliwezi kuwekwa kwenye akaunti yako.',
-            'same'    => 'Hili tayari ni eneo lako la sasa.',
-            'geocode' => 'Hatukuweza kupata eneo hilo. Tafadhali lichague kwenye ramani.',
-            'outside' => 'Tafadhali chagua eneo lililopo ndani ya Tanzania.',
-            'sent'    => 'Ombi limetumwa. Eneo litabadilika baada ya msimamizi kuidhinisha.',
-        ],
-    ];
 
     // ───────────── FUNDI ─────────────
 
@@ -230,6 +213,7 @@ class TechnicianLocationChangeController extends BaseApiController
 
         $this->audit('approve_location_change', $result->id, "Location change #{$result->id} approved");
         LocationChangeNotificationService::dispatchDecision($result->id);
+        FundiDecisionPush::dispatchLocation($result->id);   // pop-up to the fundi
 
         return $this->successResponse($result->load('technician.user'), 'Location change approved.');
     }
@@ -267,6 +251,7 @@ class TechnicianLocationChangeController extends BaseApiController
 
         $this->audit('reject_location_change', $result->id, "Location change #{$result->id} rejected");
         LocationChangeNotificationService::dispatchDecision($result->id);
+        FundiDecisionPush::dispatchLocation($result->id);   // pop-up to the fundi
 
         return $this->successResponse($result, 'Location change rejected.');
     }
@@ -314,11 +299,23 @@ class TechnicianLocationChangeController extends BaseApiController
             && ChangeRequest::distanceMeters((float) $t->latitude, (float) $t->longitude, $lat, $lng) < 50;
     }
 
+    /** Accept-Language first, then the user's saved locale, then English. */
+    private function locale(Request $request): string
+    {
+        $user   = $request->user();
+        $header = strtolower(substr((string) $request->header('Accept-Language', ''), 0, 2));
+
+        if (in_array($header, ['en', 'sw'], true)) {
+            return $header;
+        }
+
+        return $user instanceof User && $user->locale === 'sw' ? 'sw' : 'en';
+    }
+
+    /** Text lives in lang/{en,sw}/fundi.php under "location". */
     private function msg(Request $request, string $key): string
     {
-        $lang = str_starts_with(strtolower((string) $request->header('Accept-Language')), 'sw') ? 'sw' : 'en';
-
-        return self::MESSAGES[$lang][$key];
+        return trans("fundi.location.{$key}", [], $this->locale($request));
     }
 
     private function audit(string $action, int $id, string $description): void

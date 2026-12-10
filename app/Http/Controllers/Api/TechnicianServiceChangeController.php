@@ -8,6 +8,7 @@ use App\Models\TechnicianBlockedService;
 use App\Models\TechnicianServiceChangeRequest as ChangeRequest;
 use App\Models\User;
 use App\Services\ServiceChangeNotificationService;
+use App\Support\FundiDecisionPush;
 use App\Traits\Auditable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -24,41 +25,6 @@ class TechnicianServiceChangeController extends BaseApiController
     private const PERM_VIEW    = 'service-changes.view';
     private const PERM_APPROVE = 'service-changes.approve';
     private const PERM_REJECT  = 'service-changes.reject';
-
-    private const MESSAGES = [
-        'no_profile' => [
-            'en' => 'Technician profile not found.',
-            'sw' => 'Wasifu wa fundi haujapatikana.',
-        ],
-        'pending_exists' => [
-            'en' => 'You already have a service change waiting for approval.',
-            'sw' => 'Tayari una ombi la kubadili huduma linalosubiri idhini.',
-        ],
-        'no_change' => [
-            'en' => 'You have not changed any service.',
-            'sw' => 'Hujabadilisha huduma yoyote.',
-        ],
-        'blocked' => [
-            'en' => 'These services were rejected for your account and cannot be added: ',
-            'sw' => 'Huduma hizi zilikataliwa kwenye akaunti yako na haziwezi kuongezwa: ',
-        ],
-        'submitted' => [
-            'en' => 'Your request was submitted for admin approval.',
-            'sw' => 'Ombi lako limetumwa kwa msimamizi kwa idhini.',
-        ],
-        'reason_required' => [
-            'en' => 'Give a reason for the change.',
-            'sw' => 'Eleza sababu ya mabadiliko.',
-        ],
-        'reason_length' => [
-            'en' => 'The reason must be 10 to 1000 characters.',
-            'sw' => 'Sababu iwe na herufi 10 hadi 1000.',
-        ],
-        'services_required' => [
-            'en' => 'Select at least one valid service.',
-            'sw' => 'Chagua angalau huduma moja sahihi.',
-        ],
-    ];
 
     // ═══════════════════════════════════════════════════════
     // FUNDI
@@ -352,6 +318,7 @@ class TechnicianServiceChangeController extends BaseApiController
         $this->logAudit($action, 'technician', $change->technician_id, "{$message} Request #{$change->id}");
 
         ServiceChangeNotificationService::dispatchDecision($change->id);
+        FundiDecisionPush::dispatchService($change->id);   // pop-up to the fundi
 
         return $this->successResponse(
             $this->presentForAdmin($change->fresh(['technician.user', 'reviewer'])),
@@ -422,8 +389,9 @@ class TechnicianServiceChangeController extends BaseApiController
         return $user instanceof User && $user->locale === 'sw' ? 'sw' : 'en';
     }
 
+    /** Text lives in lang/{en,sw}/fundi.php under "service". */
     private function msg(Request $request, string $key): string
     {
-        return self::MESSAGES[$key][$this->locale($request)];
+        return trans("fundi.service.{$key}", [], $this->locale($request));
     }
 }
