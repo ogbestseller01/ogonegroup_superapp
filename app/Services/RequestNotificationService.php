@@ -12,19 +12,6 @@ use App\Mail\NotificationMail;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-/**
- * Every booking event is sent on EVERY channel:
- *   in-app row + FCM push, SMS, Email.
- * Each channel is isolated: one failing never blocks the others.
- *
- *   new request  → fundi
- *   accepted     → customer
- *   rejected     → customer
- *   cancelled    → fundi
- *
- * Pop-up (in-app + push) text always ends with LOGIN_HINT.
- * SMS and email keep their own wording.
- */
 class RequestNotificationService
 {
     public const LOGIN_HINT = 'Log in to the app for more details.';
@@ -58,7 +45,12 @@ class RequestNotificationService
                . " from {$customer}.";
 
         return $this->send(
-            $request, 'new_request', $fundi, $title, $body, 'new_request',
+            $request, 
+            'new_request', 
+            $fundi, 
+            $title, 
+            $body, 
+            'new_request', 
             [
                 'request_id'    => $request->id,
                 'customer_id'   => $request->customer_id,
@@ -67,6 +59,8 @@ class RequestNotificationService
                 'category_name' => $category,
                 'description'   => $request->description,
                 'status'        => $request->status,
+                'click_action'  => 'FLUTTER_NOTIFICATION_CLICK',
+                'route'         => 'requests',
             ],
             fn () => $this->sms->notifyTechnicianNewRequest($request, $technician),
             function (string $email) use ($request) {
@@ -99,6 +93,8 @@ class RequestNotificationService
                 'technician_id'   => $request->technician_id,
                 'technician_name' => $techName,
                 'status'          => $request->status,
+                'click_action'    => 'FLUTTER_NOTIFICATION_CLICK',
+                'route'           => 'jobs',
             ],
             fn () => $this->sms->notifyCustomerRequestAccepted($request, $request->technician),
             function (string $email) use ($request) {
@@ -131,6 +127,8 @@ class RequestNotificationService
                 'technician_id'   => $request->technician_id,
                 'technician_name' => $techName,
                 'status'          => $request->status,
+                'click_action'    => 'FLUTTER_NOTIFICATION_CLICK',
+                'route'           => 'requests',
             ],
             fn () => $this->sms->notifyCustomerRequestRejected($request, $request->technician),
             fn (string $email) => $this->plainEmail($email, $title, $body)
@@ -162,6 +160,8 @@ class RequestNotificationService
                 'request_id'    => $request->id,
                 'customer_name' => $customer,
                 'status'        => $request->status,
+                'click_action'  => 'FLUTTER_NOTIFICATION_CLICK',
+                'route'         => 'requests',
             ],
             fn () => $this->sms->notifyTechnicianRequestCancelled($request, $technician),
             fn (string $email) => $this->plainEmail($email, $title, $body)
@@ -172,7 +172,6 @@ class RequestNotificationService
     // INTERNALS
     // ──────────────────────────────────────────────
 
-    /** in-app + push, SMS, email — each isolated. */
     protected function send(
         ServiceRequest $request,
         string $event,
@@ -185,7 +184,6 @@ class RequestNotificationService
         callable $emailCall
     ): array {
         $result = [
-            // Pop-up: body + "Log in to the app for more details."
             'in_app' => $this->attempt('in_app', fn () => $this->inApp($to, $title, $this->withHint($body), $type, $data)),
             'sms'    => $this->attempt('sms', fn () => (bool) ($smsCall()['success'] ?? false)),
             'email'  => $this->attempt('email', function () use ($to, $emailCall) {
@@ -202,7 +200,6 @@ class RequestNotificationService
         return $result;
     }
 
-    /** Adds the standard closing line to a pop-up body (once). */
     protected function withHint(string $body): string
     {
         $body = trim($body);
@@ -212,8 +209,7 @@ class RequestNotificationService
             : trim($body . ' ' . self::LOGIN_HINT);
     }
 
-   
-        protected function plainEmail(string $email, string $subject, string $body): void
+    protected function plainEmail(string $email, string $subject, string $body): void
     {
         Mail::to($email)->send(new NotificationMail($subject . ' - Nearby Fundi', [
             'locale'   => 'en',
@@ -226,7 +222,6 @@ class RequestNotificationService
             'footer'   => 'This is an automatic message from Nearby Fundi.',
         ]));
     }
-
 
     protected function inApp(User $user, string $title, string $body, string $type, array $data): bool
     {
