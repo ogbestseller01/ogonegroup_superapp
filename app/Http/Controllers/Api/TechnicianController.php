@@ -959,7 +959,9 @@ class TechnicianController extends BaseApiController
 
     private function recordHeartbeatKeepingLocation(Technician $technician): void
     {
-        DB::transaction(function () use ($technician) {
+        $approved = null;
+
+        DB::transaction(function () use ($technician, &$approved) {
             $row = DB::table('technicians')->where('id', $technician->id);
 
             $approved = (clone $row)->lockForUpdate()->first(['latitude', 'longitude']);
@@ -972,7 +974,15 @@ class TechnicianController extends BaseApiController
             ]);
         }, 3);
 
-        $technician->refresh();
+        // SPEED: this used to be $technician->refresh(), which re-read EVERY column
+        // (including the big face / fingerprint images) on every heartbeat.
+        // Only the approved location needs to be put back in memory.
+        if ($approved) {
+            $technician->forceFill([
+                'latitude'  => $approved->latitude,
+                'longitude' => $approved->longitude,
+            ])->syncOriginalAttributes(['latitude', 'longitude']);
+        }
     }
 
     private function saveLiveLocation(Technician $technician, float $lat, float $lng): void
@@ -990,7 +1000,14 @@ class TechnicianController extends BaseApiController
     // ═══════════════════════════════════════════════════════
     public function publicIndex(Request $request)
     {
-        $query = Technician::with(['user', 'services', 'portfolios'])
+        // SPEED: portfolios are loaded only when the app asks for them (_fields).
+        // With no _fields this loads exactly what it loaded before.
+        $with = ['user', 'services'];
+        if ($this->wantsField('data.portfolios')) {
+            $with[] = 'portfolios';
+        }
+
+        $query = Technician::with($with)
             ->where('verified', true)
             ->whereHas('user', fn ($q) => $q->where('is_active', true));
 
@@ -1145,7 +1162,9 @@ class TechnicianController extends BaseApiController
     {
         $this->checkPermission('technicians.view');
 
-        $technician = Technician::with(['user', 'services'])->find($id);
+        // The 'lean' scope skips the big face / fingerprint images on normal queries.
+        // This screen is the one place that needs them, so the scope is switched off here.
+        $technician = Technician::withoutGlobalScope('lean')->with(['user', 'services'])->find($id);
 
         if (!$technician) {
             return $this->notFound('Technician not found.');

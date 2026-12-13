@@ -13,9 +13,10 @@ class PortfolioController extends BaseApiController
     /**
      * Turn debug logging on/off. Logs go to storage/logs/laravel.log
      * Filter with:  tail -f storage/logs/laravel.log | grep PORTFOLIO-DEBUG
-     * Set to false when you are done debugging.
+     * SPEED: now false for production (it logged every payload and the user's
+     * full permission list on each status change). Set to true only while debugging.
      */
-    private const DEBUG = true;
+    private const DEBUG = false;
 
     /**
      * GET /v3/portfolios
