@@ -85,10 +85,10 @@ class JobJourneyController extends BaseApiController
 
         if ($created) {
             $this->audit('start_journey', $job->id, "Journey started for job {$job->job_number}");
+            // Always tell the customer the journey started (push + in-app + email).
+            JourneyNotificationService::dispatchStarted($journey->id);
             // If the fundi is already at the place, arrive straight away.
-            if (!$this->checkArrival($journey, $lat, $lng)) {
-                JourneyNotificationService::dispatchStarted($journey->id);
-            }
+            $this->checkArrival($journey, $lat, $lng);
         }
 
         return $this->successResponse(
@@ -249,7 +249,15 @@ class JobJourneyController extends BaseApiController
     {
         $sr   = $job->request;
         $dest = ($sr && $sr->latitude !== null && $sr->longitude !== null)
-            ? ['lat' => (float) $sr->latitude, 'lng' => (float) $sr->longitude]
+            ? [
+                'lat'   => (float) $sr->latitude,
+                'lng'   => (float) $sr->longitude,
+                'place' => app(\App\Services\ReverseGeocodingService::class)->name(
+                    (float) $sr->latitude,
+                    (float) $sr->longitude,
+                    request()->user()?->locale === 'sw' ? 'sw' : 'en'
+                ),
+            ]
             : null;
 
         return [

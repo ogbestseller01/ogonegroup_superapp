@@ -12,7 +12,7 @@ use Throwable;
 /**
  * Journey messages to the CUSTOMER. Runs AFTER the HTTP response and never
  * breaks the request.
- *   started   → push + in-app
+ *   started   → push (pop-up) + in-app + email
  *   arrived   → push (pop-up) + in-app + email
  *   cancelled → push + in-app
  */
@@ -22,6 +22,8 @@ class JourneyNotificationService
         'en' => [
             'started_title'   => 'Your fundi is on the way',
             'started_body'    => ':fundi has left for job :job. You can follow the journey in the app.',
+            'started_badge'   => 'On the way',
+            'started_time'    => 'Start time',
             'arrived_title'   => 'Your fundi has arrived',
             'arrived_body'    => ':fundi has arrived at your location for job :job.',
             'cancelled_title' => 'The fundi stopped the journey',
@@ -36,6 +38,8 @@ class JourneyNotificationService
         'sw' => [
             'started_title'   => 'Fundi wako yuko njiani',
             'started_body'    => ':fundi ameondoka kwa kazi :job. Unaweza kufuatilia safari ndani ya programu.',
+            'started_badge'   => 'Yuko njiani',
+            'started_time'    => 'Muda wa kuondoka',
             'arrived_title'   => 'Fundi wako amefika',
             'arrived_body'    => ':fundi amefika ulipo kwa kazi :job.',
             'cancelled_title' => 'Fundi amesitisha safari',
@@ -103,20 +107,21 @@ class JourneyNotificationService
                 Log::warning('Journey push failed', ['error' => $e->getMessage()]);
             }
 
-            // 3) Email only when the fundi arrives
-            if ($event === 'arrived' && !empty($customer->email)) {
-                $time = $journey->arrived_at?->copy()->timezone('Africa/Dar_es_Salaam')->format('d/m/Y H:i') . ' (EAT)';
+            // 3) Email when the fundi starts and when the fundi arrives
+            if (in_array($event, ['started', 'arrived'], true) && !empty($customer->email)) {
+                $at   = $event === 'started' ? $journey->started_at : $journey->arrived_at;
+                $time = $at?->copy()->timezone('Africa/Dar_es_Salaam')->format('d/m/Y H:i') . ' (EAT)';
 
                 Mail::to($customer->email)->send(new JourneyMail($title, [
                     'locale'   => $locale,
-                    'badge'    => $t['badge'],
+                    'badge'    => $event === 'started' ? $t['started_badge'] : $t['badge'],
                     'title'    => $title,
                     'greeting' => strtr($t['greeting'], $swap),
                     'intro'    => $body,
                     'rows'     => [
                         $t['fundi'] => $swap[':fundi'],
                         $t['job']   => $swap[':job'],
-                        $t['time']  => $time,
+                        ($event === 'started' ? $t['started_time'] : $t['time']) => $time,
                     ],
                     'footer'   => $t['footer'],
                 ]));

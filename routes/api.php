@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\RequestController;
 use App\Http\Controllers\Api\JobController;
 use App\Http\Controllers\Api\JobReassignmentController;
 use App\Http\Controllers\Api\JobJourneyController;
+use App\Http\Controllers\Api\CustomerPlaceController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\PostController;
 use App\Http\Controllers\Api\CommentController;
@@ -214,15 +215,21 @@ Route::prefix('v4')->middleware(['auth:sanctum', 'active.session'])->group(funct
     Route::post('jobs/{id}/rebook', [JobController::class, 'rebook'])
         ->whereNumber('id')->middleware('throttle:10,1');
 
+    // Customer place name for job cards and request cards
+    Route::get('requests/{id}/place', [CustomerPlaceController::class, 'forRequest'])
+        ->whereNumber('id')->middleware('throttle:120,1,place');
+    Route::get('jobs/{id}/place', [CustomerPlaceController::class, 'forJob'])
+        ->whereNumber('id')->middleware('throttle:120,1,place');
+
     // Fundi journey to the customer (OpenStreetMap tracking)
     Route::get('jobs/{id}/journey', [JobJourneyController::class, 'show'])
         ->whereNumber('id');
     Route::post('jobs/{id}/journey/start', [JobJourneyController::class, 'start'])
-        ->whereNumber('id')->middleware('throttle:20,1');
+        ->whereNumber('id')->middleware('throttle:20,1,journey-start');
     Route::post('jobs/{id}/journey/location', [JobJourneyController::class, 'location'])
-        ->whereNumber('id')->middleware('throttle:90,1');
+        ->whereNumber('id')->middleware('throttle:90,1,journey-location');
     Route::post('jobs/{id}/journey/cancel', [JobJourneyController::class, 'cancel'])
-        ->whereNumber('id')->middleware('throttle:20,1');
+        ->whereNumber('id')->middleware('throttle:20,1,journey-cancel');
 
     Route::get('admin/jobs/stats', [JobController::class, 'stats']);
     Route::get('admin/jobs/histogram', [JobController::class, 'histogram']);
