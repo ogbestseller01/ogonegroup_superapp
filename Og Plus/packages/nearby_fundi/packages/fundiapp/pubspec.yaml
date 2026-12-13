@@ -20,6 +20,8 @@ dependencies:
   toastification: ^2.3.0
   font_awesome_flutter: ^10.8.0
   scrollable_positioned_list: ^0.3.8
+  country_flags: ^4.1.2
+  emoji_picker_flutter: ^4.4.0
 
   # ── Camera & Face check ──
   camera: ^0.11.0+2
@@ -29,23 +31,30 @@ dependencies:
   # ── Media & Files ──
   image_picker: ^1.1.2
   cached_network_image: ^3.4.1
+  flutter_cache_manager: ^3.4.1
+  video_player: ^2.10.1
   record: ^7.1.1
   audioplayers: ^6.0.0
-  emoji_picker_flutter: ^4.4.0
   file_picker: ^12.3.0
   open_file: ^4.0.0
   path_provider: ^2.1.4
   path: ^1.9.0
   gal: ^2.3.1
-  country_flags: ^4.1.2
   gallery_saver_plus: ^3.0.0
   pdf: ^3.10.8
   printing: ^5.13.1
   share_plus: ^13.3.1
-  video_player: ^2.10.1
 
-  # ── Biometric ──
+  # ── Maps, Location & Journey ──
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  geolocator: ^13.0.1
+  flutter_tts: ^4.2.5       # spoken directions
+  wakelock_plus: ^1.8.0     # keeps screen on; newer versions clash with file_picker
+
+  # ── Security & Biometrics ──
   local_auth: ^3.0.2
+  flutter_secure_storage: ^10.0.0
 
   # ── YouTube & Browser ──
   youtube_player_flutter: ^9.0.1
@@ -57,8 +66,7 @@ dependencies:
   http: ^1.2.2
   shared_preferences: ^2.3.2
   intl: ^0.20.2
-  flutter_cache_manager: ^3.4.1
-  sensors_plus: ^6.1.2
+  uuid: ^4.5.1
 
   # ── Firebase & Notifications ──
   firebase_core: ^4.15.0
@@ -68,21 +76,11 @@ dependencies:
     path: ../../../flutter_app_badger_plus_fixed
 
   # ── Device ──
-  geolocator: ^13.0.1
   permission_handler: ^12.0.3
   connectivity_plus: ^7.2.0
-
-  # ── Maps ──
-  flutter_map: ^7.0.2
-  latlong2: ^0.9.1
-
-  # ── QR Scanner ──
-  qr_code_scanner_plus: ^2.0.10
-
-  # ── Security / Device ──
-  flutter_secure_storage: ^10.0.0
-  uuid: ^4.5.1
   device_info_plus: ^13.3.0
+  sensors_plus: ^6.1.2
+  qr_code_scanner_plus: ^2.0.10
 
 dev_dependencies:
   flutter_test:
@@ -97,8 +95,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
-    # WARNING: these two ship every file in the folder inside the app, including
-    # .dart source. Move any images to assets/ and then delete these two lines.
+    # These two pack the .dart files in these folders into the app.
     - lib/screens/fundi/
     - lib/screens/fundi/profile/
 

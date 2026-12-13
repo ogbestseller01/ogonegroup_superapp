@@ -754,6 +754,37 @@ class ApiService {
 
   Future<ApiResponse> getTicketDetail(int id) => _get('/v4/tickets/$id');
 
+  // ── Customer place name (job cards / request cards) ───────
+  Future<ApiResponse> getJobPlace(int jobId) => _get('/v4/jobs/$jobId/place');
+
+  Future<ApiResponse> getRequestPlace(int requestId) =>
+      _get('/v4/requests/$requestId/place');
+
+  // ── Fundi journey to the customer ─────────────────────────
+  Future<ApiResponse> getJobJourney(int jobId) =>
+      _get('/v4/jobs/$jobId/journey');
+
+  Future<ApiResponse> startJobJourney(
+      int jobId, {
+        required double latitude,
+        required double longitude,
+      }) =>
+      _post('/v4/jobs/$jobId/journey/start',
+          data: {'latitude': latitude, 'longitude': longitude});
+
+  Future<ApiResponse> sendJourneyLocation(
+      int jobId, {
+        required double latitude,
+        required double longitude,
+      }) =>
+      _post('/v4/jobs/$jobId/journey/location',
+          data: {'latitude': latitude, 'longitude': longitude});
+
+  Future<ApiResponse> cancelJobJourney(int jobId, {String? reason}) =>
+      _post('/v4/jobs/$jobId/journey/cancel', data: {
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      });
+
   // ============================================================
   // SECTION 10: PUBLIC BLOG & SOCIAL
   // ============================================================

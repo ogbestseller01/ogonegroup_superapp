@@ -6,6 +6,8 @@ import '../../../config/app_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../models/job.dart';
 import '../../../widgets/work_status_widgets.dart';
+import '../journey/customer_place_row.dart';
+import '../journey/fundi_journey_screen.dart';
 import 'fundi_ui_helpers.dart';
 import 'job_chat_button.dart';
 import 'job_status_badge.dart';
@@ -24,10 +26,26 @@ class JobCard extends StatelessWidget {
     required this.onTicket,
   });
 
+  /// Opens the journey screen.
+  /// [startPrompt] = true asks "Start journey?" as soon as the map opens.
+  void _openJourney(BuildContext context, {required bool startPrompt}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FundiJourneyScreen(
+          jobId: job.id,
+          jobNumber: job.jobNumber,
+          promptStart: startPrompt,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isSw = Localizations.localeOf(context).languageCode == 'sw';
     final ink = fundiInk(isDark);
     final accent = isDark ? AppTheme.secondary : AppTheme.primary;
     final statusColor = workStatusColor(job.status);
@@ -167,6 +185,8 @@ class JobCard extends StatelessWidget {
               labelColor: labelColor,
             ),
 
+            CustomerPlaceRow(jobId: job.id, ink: ink, labelColor: labelColor),
+
             // ── Actions ─────────────────────────────────────
             const SizedBox(height: 8),
             LayoutBuilder(
@@ -244,6 +264,80 @@ class JobCard extends StatelessWidget {
                 );
               },
             ),
+
+            // ── Journey: customer place + start journey ─────
+            // Hidden once the job is finished.
+            if (!job.isCompleted) ...[
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, c) {
+                  final location = OutlinedButton.icon(
+                    onPressed: () => _openJourney(context, startPrompt: false),
+                    icon: const Icon(Icons.location_on_outlined, size: 17),
+                    label: Text(
+                      isSw ? 'Mahali pa mteja' : 'Customer location',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  );
+
+                  final journey = ElevatedButton.icon(
+                    onPressed: () => _openJourney(context, startPrompt: true),
+                    icon: const Icon(Icons.navigation_rounded, size: 17),
+                    label: Text(
+                      isSw ? 'Anza safari' : 'Start journey',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.secondary,
+                      foregroundColor: AppTheme.primary,
+                      elevation: 0,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  );
+
+                  if (c.maxWidth < 300) {
+                    return Column(
+                      children: [
+                        SizedBox(width: double.infinity, child: location),
+                        const SizedBox(height: 8),
+                        SizedBox(width: double.infinity, child: journey),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      Expanded(child: location),
+                      const SizedBox(width: 8),
+                      Expanded(child: journey),
+                    ],
+                  );
+                },
+              ),
+            ],
           ],
         ),
       ),

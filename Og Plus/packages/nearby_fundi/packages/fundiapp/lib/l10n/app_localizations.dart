@@ -1019,6 +1019,450 @@ abstract class AppLocalizations {
   /// **'Blink your eyes'**
   String get faceHintBlink;
 
+  /// No description provided for @journeyEtaMin.
+  ///
+  /// In en, this message translates to:
+  /// **'{min} min'**
+  String journeyEtaMin(int min);
+
+  /// No description provided for @journeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey'**
+  String get journeyTitle;
+
+  /// No description provided for @journeyVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get journeyVoice;
+
+  /// No description provided for @journeyRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get journeyRefresh;
+
+  /// No description provided for @journeyRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get journeyRetry;
+
+  /// No description provided for @journeyBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get journeyBack;
+
+  /// No description provided for @journeyOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get journeyOk;
+
+  /// No description provided for @journeyCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get journeyCustomer;
+
+  /// No description provided for @journeyFindingRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding road route…'**
+  String get journeyFindingRoute;
+
+  /// No description provided for @journeyZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get journeyZoomIn;
+
+  /// No description provided for @journeyZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get journeyZoomOut;
+
+  /// No description provided for @journeyWholeRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole route'**
+  String get journeyWholeRoute;
+
+  /// No description provided for @journeyTurnMapWithMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn map with me'**
+  String get journeyTurnMapWithMe;
+
+  /// No description provided for @journeyFollow.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow'**
+  String get journeyFollow;
+
+  /// No description provided for @journeyRoadsYouWillPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Roads you will pass'**
+  String get journeyRoadsYouWillPass;
+
+  /// No description provided for @journeyNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get journeyNotStarted;
+
+  /// No description provided for @journeyFundiOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Fundi is on the way'**
+  String get journeyFundiOnTheWay;
+
+  /// No description provided for @journeyOnTheWay.
+  ///
+  /// In en, this message translates to:
+  /// **'On the way'**
+  String get journeyOnTheWay;
+
+  /// No description provided for @journeyFundiArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'Fundi has arrived'**
+  String get journeyFundiArrived;
+
+  /// No description provided for @journeyYouArrived.
+  ///
+  /// In en, this message translates to:
+  /// **'You have arrived'**
+  String get journeyYouArrived;
+
+  /// No description provided for @journeyCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey cancelled'**
+  String get journeyCancelled;
+
+  /// No description provided for @journeyNowOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Now on'**
+  String get journeyNowOn;
+
+  /// No description provided for @journeyDistanceLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance left'**
+  String get journeyDistanceLeft;
+
+  /// No description provided for @journeyTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Time left'**
+  String get journeyTimeLeft;
+
+  /// No description provided for @journeyArrival.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrival'**
+  String get journeyArrival;
+
+  /// No description provided for @journeyCancelJourney.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel journey'**
+  String get journeyCancelJourney;
+
+  /// No description provided for @journeyStartJourney.
+  ///
+  /// In en, this message translates to:
+  /// **'Start journey'**
+  String get journeyStartJourney;
+
+  /// No description provided for @journeyStartConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start journey?'**
+  String get journeyStartConfirmTitle;
+
+  /// No description provided for @journeyStartConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer will get a notification and an email that you are on the way, and again when you arrive.'**
+  String get journeyStartConfirmBody;
+
+  /// No description provided for @journeyStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get journeyStart;
+
+  /// No description provided for @journeyCancelConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel journey?'**
+  String get journeyCancelConfirmTitle;
+
+  /// No description provided for @journeyCancelConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer will be told you stopped the journey.'**
+  String get journeyCancelConfirmBody;
+
+  /// No description provided for @journeyCancelledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey cancelled.'**
+  String get journeyCancelledSnack;
+
+  /// No description provided for @journeyStartedSpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey started.'**
+  String get journeyStartedSpeak;
+
+  /// No description provided for @journeyYouArrivedSpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'You have arrived.'**
+  String get journeyYouArrivedSpeak;
+
+  /// No description provided for @journeyFundiArrivedSpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fundi has arrived.'**
+  String get journeyFundiArrivedSpeak;
+
+  /// No description provided for @journeyYouArrivedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You have arrived'**
+  String get journeyYouArrivedTitle;
+
+  /// No description provided for @journeyFundiArrivedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fundi has arrived'**
+  String get journeyFundiArrivedTitle;
+
+  /// No description provided for @journeyYouArrivedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You reached the customer. The customer is being notified by push notification and email.'**
+  String get journeyYouArrivedBody;
+
+  /// No description provided for @journeyFundiArrivedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The fundi is at your location.'**
+  String get journeyFundiArrivedBody;
+
+  /// No description provided for @journeyNoLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer did not share a location for this job.'**
+  String get journeyNoLocation;
+
+  /// No description provided for @journeyEnableGps.
+  ///
+  /// In en, this message translates to:
+  /// **'Please turn on your phone location (GPS).'**
+  String get journeyEnableGps;
+
+  /// No description provided for @journeyLocationPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission is needed to start the journey.'**
+  String get journeyLocationPermission;
+
+  /// No description provided for @journeyOutsideTanzania.
+  ///
+  /// In en, this message translates to:
+  /// **'Your location is outside Tanzania.'**
+  String get journeyOutsideTanzania;
+
+  /// No description provided for @journeyLocationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not get your location. Try again.'**
+  String get journeyLocationFailed;
+
+  /// No description provided for @journeyInProgressNotifTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Journey in progress'**
+  String get journeyInProgressNotifTitle;
+
+  /// No description provided for @journeyInProgressNotifText.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing your location with the customer'**
+  String get journeyInProgressNotifText;
+
+  /// No description provided for @journeyPlaceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Place: '**
+  String get journeyPlaceLabel;
+
+  /// No description provided for @journeyPlaceFinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding…'**
+  String get journeyPlaceFinding;
+
+  /// No description provided for @journeyPlaceNotShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Location not shared'**
+  String get journeyPlaceNotShared;
+
+  /// No description provided for @journeyArriveAtCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrive at the customer'**
+  String get journeyArriveAtCustomer;
+
+  /// No description provided for @journeyHeadOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Head out'**
+  String get journeyHeadOut;
+
+  /// No description provided for @journeyHeadOutOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Head out on {road}'**
+  String journeyHeadOutOn(String road);
+
+  /// No description provided for @journeyEnterRoundabout.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the roundabout'**
+  String get journeyEnterRoundabout;
+
+  /// No description provided for @journeyEnterRoundaboutOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the roundabout onto {road}'**
+  String journeyEnterRoundaboutOnto(String road);
+
+  /// No description provided for @journeyRoundaboutExit.
+  ///
+  /// In en, this message translates to:
+  /// **'At the roundabout, take exit {exit}'**
+  String journeyRoundaboutExit(int exit);
+
+  /// No description provided for @journeyRoundaboutExitOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'At the roundabout, take exit {exit} onto {road}'**
+  String journeyRoundaboutExitOnto(int exit, String road);
+
+  /// No description provided for @journeyTurnLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn left'**
+  String get journeyTurnLeft;
+
+  /// No description provided for @journeyTurnLeftOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn left onto {road}'**
+  String journeyTurnLeftOnto(String road);
+
+  /// No description provided for @journeyTurnRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn right'**
+  String get journeyTurnRight;
+
+  /// No description provided for @journeyTurnRightOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn right onto {road}'**
+  String journeyTurnRightOnto(String road);
+
+  /// No description provided for @journeySlightLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep slightly left'**
+  String get journeySlightLeft;
+
+  /// No description provided for @journeySlightLeftOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep slightly left onto {road}'**
+  String journeySlightLeftOnto(String road);
+
+  /// No description provided for @journeySlightRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep slightly right'**
+  String get journeySlightRight;
+
+  /// No description provided for @journeySlightRightOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep slightly right onto {road}'**
+  String journeySlightRightOnto(String road);
+
+  /// No description provided for @journeySharpLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn sharp left'**
+  String get journeySharpLeft;
+
+  /// No description provided for @journeySharpLeftOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn sharp left onto {road}'**
+  String journeySharpLeftOnto(String road);
+
+  /// No description provided for @journeySharpRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn sharp right'**
+  String get journeySharpRight;
+
+  /// No description provided for @journeySharpRightOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn sharp right onto {road}'**
+  String journeySharpRightOnto(String road);
+
+  /// No description provided for @journeyUturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a U-turn'**
+  String get journeyUturn;
+
+  /// No description provided for @journeyUturnOnto.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a U-turn onto {road}'**
+  String journeyUturnOnto(String road);
+
+  /// No description provided for @journeyContinueStraight.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue straight'**
+  String get journeyContinueStraight;
+
+  /// No description provided for @journeyContinueStraightOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue straight on {road}'**
+  String journeyContinueStraightOn(String road);
+
+  /// No description provided for @journeyInMetres.
+  ///
+  /// In en, this message translates to:
+  /// **'In {metres} metres, {instruction}'**
+  String journeyInMetres(int metres, String instruction);
+
   /// No description provided for @regStep1Failed.
   ///
   /// In en, this message translates to:
@@ -2114,7 +2558,7 @@ abstract class AppLocalizations {
   /// No description provided for @jobNumberLabel.
   ///
   /// In en, this message translates to:
-  /// **'Job ID'**
+  /// **'Job Number'**
   String get jobNumberLabel;
 
   /// No description provided for @categoryLabel.

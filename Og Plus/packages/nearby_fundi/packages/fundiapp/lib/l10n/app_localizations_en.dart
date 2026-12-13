@@ -479,6 +479,256 @@ class AppLocalizationsEn extends AppLocalizations {
   String get faceHintBlink => 'Blink your eyes';
 
   @override
+  String journeyEtaMin(int min) {
+    return '$min min';
+  }
+
+  @override
+  String get journeyTitle => 'Journey';
+
+  @override
+  String get journeyVoice => 'Voice';
+
+  @override
+  String get journeyRefresh => 'Refresh';
+
+  @override
+  String get journeyRetry => 'Retry';
+
+  @override
+  String get journeyBack => 'Back';
+
+  @override
+  String get journeyOk => 'OK';
+
+  @override
+  String get journeyCustomer => 'Customer';
+
+  @override
+  String get journeyFindingRoute => 'Finding road route…';
+
+  @override
+  String get journeyZoomIn => 'Zoom in';
+
+  @override
+  String get journeyZoomOut => 'Zoom out';
+
+  @override
+  String get journeyWholeRoute => 'Whole route';
+
+  @override
+  String get journeyTurnMapWithMe => 'Turn map with me';
+
+  @override
+  String get journeyFollow => 'Follow';
+
+  @override
+  String get journeyRoadsYouWillPass => 'Roads you will pass';
+
+  @override
+  String get journeyNotStarted => 'Not started';
+
+  @override
+  String get journeyFundiOnTheWay => 'Fundi is on the way';
+
+  @override
+  String get journeyOnTheWay => 'On the way';
+
+  @override
+  String get journeyFundiArrived => 'Fundi has arrived';
+
+  @override
+  String get journeyYouArrived => 'You have arrived';
+
+  @override
+  String get journeyCancelled => 'Journey cancelled';
+
+  @override
+  String get journeyNowOn => 'Now on';
+
+  @override
+  String get journeyDistanceLeft => 'Distance left';
+
+  @override
+  String get journeyTimeLeft => 'Time left';
+
+  @override
+  String get journeyArrival => 'Arrival';
+
+  @override
+  String get journeyCancelJourney => 'Cancel journey';
+
+  @override
+  String get journeyStartJourney => 'Start journey';
+
+  @override
+  String get journeyStartConfirmTitle => 'Start journey?';
+
+  @override
+  String get journeyStartConfirmBody => 'The customer will get a notification and an email that you are on the way, and again when you arrive.';
+
+  @override
+  String get journeyStart => 'Start';
+
+  @override
+  String get journeyCancelConfirmTitle => 'Cancel journey?';
+
+  @override
+  String get journeyCancelConfirmBody => 'The customer will be told you stopped the journey.';
+
+  @override
+  String get journeyCancelledSnack => 'Journey cancelled.';
+
+  @override
+  String get journeyStartedSpeak => 'Journey started.';
+
+  @override
+  String get journeyYouArrivedSpeak => 'You have arrived.';
+
+  @override
+  String get journeyFundiArrivedSpeak => 'Your fundi has arrived.';
+
+  @override
+  String get journeyYouArrivedTitle => 'You have arrived';
+
+  @override
+  String get journeyFundiArrivedTitle => 'Your fundi has arrived';
+
+  @override
+  String get journeyYouArrivedBody => 'You reached the customer. The customer is being notified by push notification and email.';
+
+  @override
+  String get journeyFundiArrivedBody => 'The fundi is at your location.';
+
+  @override
+  String get journeyNoLocation => 'The customer did not share a location for this job.';
+
+  @override
+  String get journeyEnableGps => 'Please turn on your phone location (GPS).';
+
+  @override
+  String get journeyLocationPermission => 'Location permission is needed to start the journey.';
+
+  @override
+  String get journeyOutsideTanzania => 'Your location is outside Tanzania.';
+
+  @override
+  String get journeyLocationFailed => 'Could not get your location. Try again.';
+
+  @override
+  String get journeyInProgressNotifTitle => 'Journey in progress';
+
+  @override
+  String get journeyInProgressNotifText => 'Sharing your location with the customer';
+
+  @override
+  String get journeyPlaceLabel => 'Place: ';
+
+  @override
+  String get journeyPlaceFinding => 'Finding…';
+
+  @override
+  String get journeyPlaceNotShared => 'Location not shared';
+
+  @override
+  String get journeyArriveAtCustomer => 'Arrive at the customer';
+
+  @override
+  String get journeyHeadOut => 'Head out';
+
+  @override
+  String journeyHeadOutOn(String road) {
+    return 'Head out on $road';
+  }
+
+  @override
+  String get journeyEnterRoundabout => 'Enter the roundabout';
+
+  @override
+  String journeyEnterRoundaboutOnto(String road) {
+    return 'Enter the roundabout onto $road';
+  }
+
+  @override
+  String journeyRoundaboutExit(int exit) {
+    return 'At the roundabout, take exit $exit';
+  }
+
+  @override
+  String journeyRoundaboutExitOnto(int exit, String road) {
+    return 'At the roundabout, take exit $exit onto $road';
+  }
+
+  @override
+  String get journeyTurnLeft => 'Turn left';
+
+  @override
+  String journeyTurnLeftOnto(String road) {
+    return 'Turn left onto $road';
+  }
+
+  @override
+  String get journeyTurnRight => 'Turn right';
+
+  @override
+  String journeyTurnRightOnto(String road) {
+    return 'Turn right onto $road';
+  }
+
+  @override
+  String get journeySlightLeft => 'Keep slightly left';
+
+  @override
+  String journeySlightLeftOnto(String road) {
+    return 'Keep slightly left onto $road';
+  }
+
+  @override
+  String get journeySlightRight => 'Keep slightly right';
+
+  @override
+  String journeySlightRightOnto(String road) {
+    return 'Keep slightly right onto $road';
+  }
+
+  @override
+  String get journeySharpLeft => 'Turn sharp left';
+
+  @override
+  String journeySharpLeftOnto(String road) {
+    return 'Turn sharp left onto $road';
+  }
+
+  @override
+  String get journeySharpRight => 'Turn sharp right';
+
+  @override
+  String journeySharpRightOnto(String road) {
+    return 'Turn sharp right onto $road';
+  }
+
+  @override
+  String get journeyUturn => 'Make a U-turn';
+
+  @override
+  String journeyUturnOnto(String road) {
+    return 'Make a U-turn onto $road';
+  }
+
+  @override
+  String get journeyContinueStraight => 'Continue straight';
+
+  @override
+  String journeyContinueStraightOn(String road) {
+    return 'Continue straight on $road';
+  }
+
+  @override
+  String journeyInMetres(int metres, String instruction) {
+    return 'In $metres metres, $instruction';
+  }
+
+  @override
   String get regStep1Failed => 'Could not create your account. Please check your details and try again.';
 
   @override
@@ -1057,7 +1307,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get descriptionLabel => 'Description';
 
   @override
-  String get jobNumberLabel => 'Job ID';
+  String get jobNumberLabel => 'Job Number';
 
   @override
   String get categoryLabel => 'Category';

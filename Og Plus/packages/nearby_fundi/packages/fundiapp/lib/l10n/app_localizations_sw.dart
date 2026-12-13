@@ -479,6 +479,256 @@ class AppLocalizationsSw extends AppLocalizations {
   String get faceHintBlink => 'Pepesa macho';
 
   @override
+  String journeyEtaMin(int min) {
+    return 'Dakika $min';
+  }
+
+  @override
+  String get journeyTitle => 'Safari';
+
+  @override
+  String get journeyVoice => 'Sauti';
+
+  @override
+  String get journeyRefresh => 'Onyesha upya';
+
+  @override
+  String get journeyRetry => 'Jaribu tena';
+
+  @override
+  String get journeyBack => 'Rudi';
+
+  @override
+  String get journeyOk => 'Sawa';
+
+  @override
+  String get journeyCustomer => 'Mteja';
+
+  @override
+  String get journeyFindingRoute => 'Inatafuta njia ya barabara…';
+
+  @override
+  String get journeyZoomIn => 'Kuza';
+
+  @override
+  String get journeyZoomOut => 'Punguza';
+
+  @override
+  String get journeyWholeRoute => 'Njia nzima';
+
+  @override
+  String get journeyTurnMapWithMe => 'Zungusha ramani';
+
+  @override
+  String get journeyFollow => 'Fuata';
+
+  @override
+  String get journeyRoadsYouWillPass => 'Sehemu utakazopita';
+
+  @override
+  String get journeyNotStarted => 'Haijaanza';
+
+  @override
+  String get journeyFundiOnTheWay => 'Fundi yuko njiani';
+
+  @override
+  String get journeyOnTheWay => 'Uko njiani';
+
+  @override
+  String get journeyFundiArrived => 'Fundi amefika';
+
+  @override
+  String get journeyYouArrived => 'Nimefika';
+
+  @override
+  String get journeyCancelled => 'Safari imesitishwa';
+
+  @override
+  String get journeyNowOn => 'Sasa uko';
+
+  @override
+  String get journeyDistanceLeft => 'Umbali';
+
+  @override
+  String get journeyTimeLeft => 'Muda';
+
+  @override
+  String get journeyArrival => 'Utafika';
+
+  @override
+  String get journeyCancelJourney => 'Sitisha safari';
+
+  @override
+  String get journeyStartJourney => 'Anza safari';
+
+  @override
+  String get journeyStartConfirmTitle => 'Anza safari?';
+
+  @override
+  String get journeyStartConfirmBody => 'Mteja atapata arifa na barua pepe kuwa uko njiani, na tena utakapofika.';
+
+  @override
+  String get journeyStart => 'Anza';
+
+  @override
+  String get journeyCancelConfirmTitle => 'Sitisha safari?';
+
+  @override
+  String get journeyCancelConfirmBody => 'Mteja ataarifiwa umesitisha safari.';
+
+  @override
+  String get journeyCancelledSnack => 'Safari imesitishwa.';
+
+  @override
+  String get journeyStartedSpeak => 'Safari imeanza.';
+
+  @override
+  String get journeyYouArrivedSpeak => 'Umefika.';
+
+  @override
+  String get journeyFundiArrivedSpeak => 'Fundi wako amefika.';
+
+  @override
+  String get journeyYouArrivedTitle => 'Nimefika';
+
+  @override
+  String get journeyFundiArrivedTitle => 'Fundi wako amefika';
+
+  @override
+  String get journeyYouArrivedBody => 'Umefika kwa mteja. Mteja anaarifiwa kwa arifa na barua pepe.';
+
+  @override
+  String get journeyFundiArrivedBody => 'Fundi yuko ulipo.';
+
+  @override
+  String get journeyNoLocation => 'Mteja hakushiriki eneo lake kwa kazi hii.';
+
+  @override
+  String get journeyEnableGps => 'Tafadhali washa eneo (GPS) la simu yako.';
+
+  @override
+  String get journeyLocationPermission => 'Ruhusa ya eneo inahitajika ili kuanza safari.';
+
+  @override
+  String get journeyOutsideTanzania => 'Eneo lako liko nje ya Tanzania.';
+
+  @override
+  String get journeyLocationFailed => 'Imeshindwa kupata eneo lako. Jaribu tena.';
+
+  @override
+  String get journeyInProgressNotifTitle => 'Safari inaendelea';
+
+  @override
+  String get journeyInProgressNotifText => 'Unashiriki eneo lako na mteja';
+
+  @override
+  String get journeyPlaceLabel => 'Mahali: ';
+
+  @override
+  String get journeyPlaceFinding => 'Inatafuta…';
+
+  @override
+  String get journeyPlaceNotShared => 'Mteja hakushiriki eneo';
+
+  @override
+  String get journeyArriveAtCustomer => 'Utafika kwa mteja';
+
+  @override
+  String get journeyHeadOut => 'Anza safari';
+
+  @override
+  String journeyHeadOutOn(String road) {
+    return 'Anza safari kwenye $road';
+  }
+
+  @override
+  String get journeyEnterRoundabout => 'Ingia mzunguko';
+
+  @override
+  String journeyEnterRoundaboutOnto(String road) {
+    return 'Ingia mzunguko kuingia $road';
+  }
+
+  @override
+  String journeyRoundaboutExit(int exit) {
+    return 'Mzungukoni, toka njia ya $exit';
+  }
+
+  @override
+  String journeyRoundaboutExitOnto(int exit, String road) {
+    return 'Mzungukoni, toka njia ya $exit kuingia $road';
+  }
+
+  @override
+  String get journeyTurnLeft => 'Pinda kushoto';
+
+  @override
+  String journeyTurnLeftOnto(String road) {
+    return 'Pinda kushoto kuingia $road';
+  }
+
+  @override
+  String get journeyTurnRight => 'Pinda kulia';
+
+  @override
+  String journeyTurnRightOnto(String road) {
+    return 'Pinda kulia kuingia $road';
+  }
+
+  @override
+  String get journeySlightLeft => 'Elekea kushoto kidogo';
+
+  @override
+  String journeySlightLeftOnto(String road) {
+    return 'Elekea kushoto kidogo kuingia $road';
+  }
+
+  @override
+  String get journeySlightRight => 'Elekea kulia kidogo';
+
+  @override
+  String journeySlightRightOnto(String road) {
+    return 'Elekea kulia kidogo kuingia $road';
+  }
+
+  @override
+  String get journeySharpLeft => 'Kata kushoto kabisa';
+
+  @override
+  String journeySharpLeftOnto(String road) {
+    return 'Kata kushoto kabisa kuingia $road';
+  }
+
+  @override
+  String get journeySharpRight => 'Kata kulia kabisa';
+
+  @override
+  String journeySharpRightOnto(String road) {
+    return 'Kata kulia kabisa kuingia $road';
+  }
+
+  @override
+  String get journeyUturn => 'Geuza urudi';
+
+  @override
+  String journeyUturnOnto(String road) {
+    return 'Geuza urudi kuingia $road';
+  }
+
+  @override
+  String get journeyContinueStraight => 'Endelea moja kwa moja';
+
+  @override
+  String journeyContinueStraightOn(String road) {
+    return 'Endelea moja kwa moja kwenye $road';
+  }
+
+  @override
+  String journeyInMetres(int metres, String instruction) {
+    return 'Baada ya mita $metres, $instruction';
+  }
+
+  @override
   String get regStep1Failed => 'Imeshindwa kufungua akaunti yako. Tafadhali angalia taarifa zako na ujaribu tena.';
 
   @override
