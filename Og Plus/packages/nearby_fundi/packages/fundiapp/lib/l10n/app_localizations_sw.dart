@@ -45,7 +45,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get chat => 'Gumzo';
 
   @override
-  String get blog => 'Blogu';
+  String get blog => 'Machapisho';
 
   @override
   String get more => 'Zaidi';
@@ -58,6 +58,23 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get edit => 'Badilisha';
+
+  @override
+  String get newJobBadge => 'MPYA';
+
+  @override
+  String get viewTicket => 'Tazama tiketi';
+
+  @override
+  String get selectTicket => 'Chagua tiketi';
+
+  @override
+  String ticketPdfFailed(String error) {
+    return 'Imeshindwa kutengeneza PDF: $error';
+  }
+
+  @override
+  String get jobsSectionTitle => 'Kazi';
 
   @override
   String get oops => 'Lo!';

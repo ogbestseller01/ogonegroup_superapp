@@ -45,7 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chat => 'Chat';
 
   @override
-  String get blog => 'Blog';
+  String get blog => 'Posts';
 
   @override
   String get more => 'More';
@@ -58,6 +58,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get edit => 'Edit';
+
+  @override
+  String get newJobBadge => 'NEW';
+
+  @override
+  String get viewTicket => 'View ticket';
+
+  @override
+  String get selectTicket => 'Select a ticket';
+
+  @override
+  String ticketPdfFailed(String error) {
+    return 'Failed to generate PDF: $error';
+  }
+
+  @override
+  String get jobsSectionTitle => 'Jobs';
 
   @override
   String get oops => 'Oops!';

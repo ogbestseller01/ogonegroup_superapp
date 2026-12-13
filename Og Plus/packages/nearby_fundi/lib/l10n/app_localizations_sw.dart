@@ -21,7 +21,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get near => 'Karibu na';
 
   @override
-  String get blog => 'Blogu';
+  String get blog => 'Machapisho';
 
   @override
   String get requests => 'Maombi';
@@ -597,7 +597,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get rateThisJob => 'Pima kazi hii';
 
   @override
-  String get chatToGetContact => 'Piga gumzo upate mawasiliano';
+  String get chatToGetContact => 'Zungumza na Fundi';
 
   @override
   String get findFundi => 'Tafuta Fundi';

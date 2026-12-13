@@ -122,7 +122,7 @@ abstract class AppLocalizations {
   /// No description provided for @blog.
   ///
   /// In en, this message translates to:
-  /// **'Blog'**
+  /// **'Posts'**
   String get blog;
 
   /// No description provided for @requests.
@@ -434,7 +434,7 @@ abstract class AppLocalizations {
   /// No description provided for @assignFundiPaidJob.
   ///
   /// In en, this message translates to:
-  /// **'Adjust fundi for the paid job'**
+  /// **'Adjust fund for the paid job'**
   String get assignFundiPaidJob;
 
   /// No description provided for @assignFundiPaidJobDesc.
@@ -1202,7 +1202,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatToGetContact.
   ///
   /// In en, this message translates to:
-  /// **'Chat to get contact'**
+  /// **'Chat with Fundi'**
   String get chatToGetContact;
 
   /// No description provided for @findFundi.

@@ -21,7 +21,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get near => 'Near';
 
   @override
-  String get blog => 'Blog';
+  String get blog => 'Posts';
 
   @override
   String get requests => 'Requests';
@@ -189,7 +189,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payNewJobDesc => 'Make a new payment for this job.';
 
   @override
-  String get assignFundiPaidJob => 'Adjust fundi for the paid job';
+  String get assignFundiPaidJob => 'Adjust fund for the paid job';
 
   @override
   String get assignFundiPaidJobDesc => 'Choose a fundi for a job you have already paid for.';
@@ -597,7 +597,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rateThisJob => 'Rate this job';
 
   @override
-  String get chatToGetContact => 'Chat to get contact';
+  String get chatToGetContact => 'Chat with Fundi';
 
   @override
   String get findFundi => 'Find Fundi';

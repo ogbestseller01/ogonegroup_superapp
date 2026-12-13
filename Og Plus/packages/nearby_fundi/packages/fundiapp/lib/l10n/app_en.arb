@@ -13,11 +13,19 @@
   "notifications": "Notifications",
   "aiAssistant": "AI Assistant",
   "chat": "Chat",
-  "blog": "Blog",
+  "blog": "Posts",
   "more": "More",
   "comingSoon": "Coming soon!",
   "quickActions": "Quick Actions",
   "edit": "Edit",
+
+  "newJobBadge": "NEW",
+  "viewTicket": "View ticket",
+  "selectTicket": "Select a ticket",
+  "ticketPdfFailed": "Failed to generate PDF: {error}",
+  "@ticketPdfFailed": { "placeholders": { "error": { "type": "String" } } },
+
+  "jobsSectionTitle": "Jobs",
 
   "oops": "Oops!",
   "cancel": "Cancel",

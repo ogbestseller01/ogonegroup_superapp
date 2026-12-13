@@ -3,6 +3,7 @@
 // The ONLY route generator: used by main.dart (standalone) and by
 // FundiMiniApp (embedded mode).
 import 'package:flutter/material.dart';
+import 'package:fundiapp_sdk/screens/tickets/tickets_screen.dart';
 
 import 'config/app_routes.dart';
 import 'models/chat_conversation.dart';
@@ -31,7 +32,6 @@ import 'screens/fundi/profile/fundi_profile_screen.dart';
 import 'screens/fundi/profile/fundi_settings_screen.dart';
 import 'screens/fundi/profile/manage_services_screen.dart';
 import 'screens/fundi/profile/payment_account_screen.dart';
-import 'screens/jobs/jobs_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/static/about_screen.dart';
@@ -39,7 +39,6 @@ import 'screens/static/contact_us_screen.dart';
 import 'screens/static/faq_screen.dart';
 import 'screens/static/privacy_policy_screen.dart';
 import 'screens/static/terms_screen.dart';
-import 'screens/tickets/tickets_screen.dart';
 
 Route<dynamic> generateFundiRoute(RouteSettings settings) {
   final Object? args = settings.arguments;
@@ -154,8 +153,7 @@ Route<dynamic> generateFundiRoute(RouteSettings settings) {
   // ── Tickets & Jobs ────────────────────────────────────
     case AppRoutes.tickets:
       return route(const TicketsScreen());
-    case AppRoutes.jobs:
-      return route(const JobsScreen());
+
 
   // ── Chat ──────────────────────────────────────────────
     case AppRoutes.chatList:

@@ -4,11 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../config/app_routes.dart';
+import '../../models/job.dart';
 import '../../models/request.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/request_provider.dart';
 import '../../providers/job_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../../config/app_theme.dart';
+import 'components/job_details_sheet.dart';
+import 'components/seen_jobs_store.dart';
 import 'fundi_home_screen.dart'; // for FundiHomeScreenState
 
 class FundiRequestsScreen extends StatefulWidget {
@@ -131,7 +135,13 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
 
   // ─── Back to Home tab ───────────────────────────────────────────────────
   void _goBackToHome() {
-    Navigator.pushReplacementNamed(context, AppRoutes.home);
+    final home = context.findAncestorStateOfType<FundiHomeScreenState>();
+    if (home != null) {
+      home.navigateToTab(0); // same screen, no reload, no new requests
+    } else {
+      // Opened outside the home shell (fallback).
+      Navigator.pushReplacementNamed(context, AppRoutes.home);
+    }
   }
 
   // ─── ACCEPT / REJECT ────────────────────────────────────────────────────
@@ -181,11 +191,46 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
   }
 
   // ─── Job ────────────────────────────────────────────────────────────────
-  void _openJob(ServiceRequest request) {
-    debugPrint('🟡 [VIEW JOB] request #${request.id} jobId=${request.jobId} '
+  bool _openingJob = false;
+
+  Future<void> _openJob(ServiceRequest request) async {
+    final jobId = request.jobId;
+    debugPrint('🟡 [VIEW JOB] request #${request.id} jobId=$jobId '
         'jobNumber=${request.jobNumber}');
-    if (request.jobId == null) return;
-    Navigator.pushNamed(context, AppRoutes.jobs);
+    if (jobId == null || _openingJob) return;
+
+    _openingJob = true;
+    final l10n = AppLocalizations.of(context)!;
+    final jobProvider = context.read<JobProvider>();
+    final userId = context.read<AuthProvider>().user?.id ?? 0;
+
+    try {
+      // 1) already loaded on the dashboard?
+      WorkJob? job;
+      for (final j in jobProvider.jobs) {
+        if (j.id == jobId) {
+          job = j;
+          break;
+        }
+      }
+
+      // 2) otherwise fetch it by id
+      job ??= await jobProvider.fetchJob(jobId);
+      if (!mounted) return;
+
+      if (job == null) {
+        _showSnack(context, l10n.jobsLoadFailed, isError: true);
+        return;
+      }
+
+      // Opening it here counts as "seen" (removes the NEW pill on Home).
+      await SeenJobsStore(userId).markSeen(jobId);
+      if (!mounted) return;
+
+      await JobDetailsSheet.show(context, job);
+    } finally {
+      _openingJob = false;
+    }
   }
 
   void _showSnack(BuildContext context, String message, {bool isError = false}) {

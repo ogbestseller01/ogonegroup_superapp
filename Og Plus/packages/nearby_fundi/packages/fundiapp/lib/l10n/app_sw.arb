@@ -13,11 +13,18 @@
   "notifications": "Arifa",
   "aiAssistant": "Msaidizi wa AI",
   "chat": "Gumzo",
-  "blog": "Blogu",
+  "blog": "Machapisho",
   "more": "Zaidi",
   "comingSoon": "Inakuja hivi karibuni!",
   "quickActions": "Vitendo vya Haraka",
   "edit": "Badilisha",
+
+  "newJobBadge": "MPYA",
+  "viewTicket": "Tazama tiketi",
+  "selectTicket": "Chagua tiketi",
+  "ticketPdfFailed": "Imeshindwa kutengeneza PDF: {error}",
+
+  "jobsSectionTitle": "Kazi",
 
   "oops": "Lo!",
   "cancel": "Ghairi",

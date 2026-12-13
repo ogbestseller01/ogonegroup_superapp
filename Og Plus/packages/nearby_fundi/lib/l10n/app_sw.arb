@@ -5,7 +5,7 @@
   "nearby": "Nyumbani",
   "nearbyMap": "Ramani ya Karibu",
   "near": "Karibu na",
-  "blog": "Blogu",
+  "blog": "Machapisho",
   "requests": "Maombi",
   "myRequests": "Maombi Yangu",
   "profile": "Wasifu",
@@ -203,7 +203,7 @@
   "submitReview": "Wasilisha maoni",
   "maybeLater": "Labda baadaye",
   "rateThisJob": "Pima kazi hii",
-  "chatToGetContact": "Piga gumzo upate mawasiliano",
+  "chatToGetContact": "Zungumza na Fundi",
 
   "findFundi": "Tafuta Fundi",
   "searchLocation": "📍 Tafuta eneo...",
@@ -806,10 +806,6 @@
 
   "serviceLabel": "Huduma",
   "jobNumberLabel": "Namba ya Kazi",
-  "fundiNameLabel": "Fundi",
-  "placeLabel": "Mahali",
-  "statusLabel": "Hali",
-  "descriptionLabel": "Maelezo",
   "fundiNameLabel": "Fundi",
   "placeLabel": "Mahali",
   "statusLabel": "Hali",

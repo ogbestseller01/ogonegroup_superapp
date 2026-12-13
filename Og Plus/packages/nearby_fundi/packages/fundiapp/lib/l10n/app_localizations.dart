@@ -170,7 +170,7 @@ abstract class AppLocalizations {
   /// No description provided for @blog.
   ///
   /// In en, this message translates to:
-  /// **'Blog'**
+  /// **'Posts'**
   String get blog;
 
   /// No description provided for @more.
@@ -196,6 +196,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit'**
   String get edit;
+
+  /// No description provided for @newJobBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW'**
+  String get newJobBadge;
+
+  /// No description provided for @viewTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'View ticket'**
+  String get viewTicket;
+
+  /// No description provided for @selectTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a ticket'**
+  String get selectTicket;
+
+  /// No description provided for @ticketPdfFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to generate PDF: {error}'**
+  String ticketPdfFailed(String error);
+
+  /// No description provided for @jobsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Jobs'**
+  String get jobsSectionTitle;
 
   /// No description provided for @oops.
   ///

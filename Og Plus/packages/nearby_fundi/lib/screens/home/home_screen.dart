@@ -66,6 +66,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Tabs that draw their own app bar.
   static const Set<int> _selfContainedTabs = {2, 3};
 
+  // ── Navigation mapping ──────────────────────────────────────────
+  // Screens (IndexedStack):  0 Nearby, 1 Blog, 2 Requests, 3 Jobs, 4 Profile
+  // Menu (bottom bar/rail):  0 Nearby, 1 Blog, 2 Requests, 3 Jobs, 4 CHAT,
+  //                          5 Settings
+  // Chat is not a tab: it opens ChatListScreen on top, so it never changes
+  // _currentIndex.
+  static const int _chatNavIndex = 4;
+  static const int _settingsNavIndex = 5;
+
+  int get _selectedNavIndex =>
+      _currentIndex < _chatNavIndex ? _currentIndex : _settingsNavIndex;
+
+  void _onNavSelected(int navIndex) {
+    if (navIndex == _chatNavIndex) {
+      HapticFeedback.selectionClick();
+      _openChat();
+      return;
+    }
+    _selectTab(navIndex == _settingsNavIndex ? 4 : navIndex);
+  }
+
   bool get _loggedIn => context.read<AuthProvider>().isLoggedIn;
 
   // ================================================================
@@ -195,8 +216,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
   }
-
-  void _openTickets() => Navigator.pushNamed(context, AppRoutes.tickets);
 
   void _showComingSoon(String feature) {
     final l10n = AppLocalizations.of(context)!;
@@ -658,15 +677,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 children: [
                   _ModernDrawerItem(
-                    icon: Icons.confirmation_number_outlined,
-                    label: l10n.tickets,
-                    ink: ink,
-                    onTap: () {
-                      Navigator.pop(context);
-                      _openTickets();
-                    },
-                  ),
-                  _ModernDrawerItem(
                     icon: Icons.payments_outlined,
                     label: l10n.payments,
                     ink: ink,
@@ -699,38 +709,48 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   // ================================================================
-  // NAVIGATION RAIL (tablet / desktop)
+  // NAVIGATION DATA (shared by the bottom bar and the rail)
   // ================================================================
 
-  List<NavigationRailDestination> _railDestinations(AppLocalizations l10n) {
+  List<_NavSpec> _navSpecs(AppLocalizations l10n, int chatUnread) {
     return [
-      NavigationRailDestination(
-        icon: const Icon(Icons.home_outlined),
-        selectedIcon: const Icon(Icons.home_rounded),
-        label: Text(l10n.nearby),
+      _NavSpec(
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home_rounded,
+        label: l10n.nearby,
       ),
-      NavigationRailDestination(
-        icon: const Icon(Icons.article_outlined),
-        selectedIcon: const Icon(Icons.article_rounded),
-        label: Text(l10n.blog),
+      _NavSpec(
+        icon: Icons.article_outlined,
+        selectedIcon: Icons.article_rounded,
+        label: l10n.blog,
       ),
-      NavigationRailDestination(
-        icon: const Icon(Icons.list_alt_outlined),
-        selectedIcon: const Icon(Icons.list_alt_rounded),
-        label: Text(l10n.requests),
+      _NavSpec(
+        icon: Icons.list_alt_outlined,
+        selectedIcon: Icons.list_alt_rounded,
+        label: l10n.requests,
       ),
-      NavigationRailDestination(
-        icon: const Icon(Icons.work_outline_rounded),
-        selectedIcon: const Icon(Icons.work_rounded),
-        label: Text(l10n.jobs),
+      _NavSpec(
+        icon: Icons.work_outline_rounded,
+        selectedIcon: Icons.work_rounded,
+        label: l10n.jobs,
       ),
-      NavigationRailDestination(
-        icon: const Icon(Icons.settings_outlined),
-        selectedIcon: const Icon(Icons.settings_rounded),
-        label: Text(l10n.settings),
+      _NavSpec(
+        icon: Icons.chat_bubble_outline_rounded,
+        selectedIcon: Icons.chat_bubble_rounded,
+        label: l10n.chat,
+        badge: chatUnread,
+      ),
+      _NavSpec(
+        icon: Icons.settings_outlined,
+        selectedIcon: Icons.settings_rounded,
+        label: l10n.settings,
       ),
     ];
   }
+
+  // ================================================================
+  // NAVIGATION RAIL (tablet / desktop)
+  // ================================================================
 
   Widget _buildLargeNavigation(ThemeData theme, AppLocalizations l10n) {
     final ink = _ink(theme);
@@ -747,29 +767,59 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
         ],
       ),
-      child: NavigationRail(
-        backgroundColor: Colors.transparent,
-        selectedIndex: _currentIndex,
-        onDestinationSelected: _selectTab,
-        labelType: NavigationRailLabelType.all,
-        minWidth: 86,
-        groupAlignment: -0.75,
-        indicatorColor: AppTheme.primary,
-        indicatorShape: const StadiumBorder(),
-        selectedIconTheme: const IconThemeData(color: _gold),
-        unselectedIconTheme: IconThemeData(color: theme.hintColor),
-        selectedLabelTextStyle: TextStyle(
-          color: ink,
-          fontWeight: FontWeight.w800,
-          fontSize: 12,
-        ),
-        unselectedLabelTextStyle: TextStyle(
-          color: theme.hintColor,
-          fontWeight: FontWeight.w600,
-          fontSize: 12,
-        ),
-        destinations: _railDestinations(l10n),
+      child: Consumer<ChatProvider>(
+        builder: (context, chat, _) {
+          final specs = _navSpecs(l10n, chat.totalUnread);
+
+          return NavigationRail(
+            backgroundColor: Colors.transparent,
+            selectedIndex: _selectedNavIndex,
+            onDestinationSelected: _onNavSelected,
+            labelType: NavigationRailLabelType.all,
+            minWidth: 86,
+            groupAlignment: -0.75,
+            indicatorColor: AppTheme.primary,
+            indicatorShape: const StadiumBorder(),
+            selectedIconTheme: const IconThemeData(color: _gold),
+            unselectedIconTheme: IconThemeData(color: theme.hintColor),
+            selectedLabelTextStyle: TextStyle(
+              color: ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+            unselectedLabelTextStyle: TextStyle(
+              color: theme.hintColor,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+            destinations: [
+              for (final s in specs)
+                NavigationRailDestination(
+                  icon: _badged(Icon(s.icon), s.badge),
+                  selectedIcon: _badged(Icon(s.selectedIcon), s.badge),
+                  label: Text(s.label),
+                ),
+            ],
+          );
+        },
       ),
+    );
+  }
+
+  /// Wraps an icon with the red unread badge when [count] > 0.
+  Widget _badged(Widget icon, int count) {
+    if (count <= 0) return icon;
+    return Badge(
+      backgroundColor: AppTheme.error,
+      label: Text(
+        count > 99 ? '99+' : '$count',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      child: icon,
     );
   }
 
@@ -845,33 +895,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       ),
       actions: [
-        // Chat with unread badge (auto-updates every few seconds)
-        Consumer<ChatProvider>(
-          builder: (context, chat, _) {
-            final unread = chat.totalUnread;
-            return _BarButton(
-              size: buttonSize,
-              tooltip: l10n.chat,
-              onTap: _openChat,
-              child: Badge(
-                isLabelVisible: unread > 0,
-                backgroundColor: AppTheme.error,
-                label: Text(
-                  unread > 99 ? '99+' : '$unread',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                child: Icon(Icons.chat_bubble_outline_rounded,
-                    color: Colors.white, size: iconSize),
-              ),
-            );
-          },
-        ),
-        SizedBox(width: isCompact ? 4 : 6),
-
         // Refresh
         _BarButton(
           size: buttonSize,
@@ -880,7 +903,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child:
           Icon(Icons.refresh_rounded, color: Colors.white, size: iconSize),
         ),
-        SizedBox(width: isCompact ? 4 : 6),
+        SizedBox(width: isCompact ? 6 : 8),
 
         // Notifications (auto-updates every 2 seconds via provider polling)
         Consumer<NotificationProvider>(
@@ -907,7 +930,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             );
           },
         ),
-        SizedBox(width: isCompact ? 8 : 12),
+        SizedBox(width: isCompact ? 10 : 14),
       ],
     );
   }
@@ -1008,13 +1031,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   // ================================================================
-  // BOTTOM NAVIGATION
+  // BOTTOM NAVIGATION (6 items, responsive)
   // ================================================================
 
   Widget _buildBottomNavigation(ThemeData theme, AppLocalizations l10n) {
-    final ink = _ink(theme);
     final isDark = theme.brightness == Brightness.dark;
-    final isCompact = MediaQuery.sizeOf(context).width < 380;
+    final width = MediaQuery.sizeOf(context).width;
+    final isCompact = width < 380;
 
     return Container(
       decoration: BoxDecoration(
@@ -1035,62 +1058,147 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            labelTextStyle: WidgetStateProperty.resolveWith((states) {
-              final selected = states.contains(WidgetState.selected);
-              return GoogleFonts.nunito(
-                fontSize: isCompact ? 11 : 12,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? ink : theme.hintColor,
-              );
-            }),
-            iconTheme: WidgetStateProperty.resolveWith((states) {
-              final selected = states.contains(WidgetState.selected);
-              return IconThemeData(
-                color: selected ? _gold : theme.hintColor,
-                size: isCompact ? 22 : 24,
-              );
-            }),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              isCompact ? 4 : 8,
+              8,
+              isCompact ? 4 : 8,
+              8,
+            ),
+            child: Consumer<ChatProvider>(
+              builder: (context, chat, _) {
+                final specs = _navSpecs(l10n, chat.totalUnread);
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < specs.length; i++)
+                      _NavItem(
+                        spec: specs[i],
+                        selected: i == _selectedNavIndex,
+                        compact: isCompact,
+                        onTap: () => _onNavSelected(i),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
-          child: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: _selectTab,
-            height: isCompact ? 64 : 70,
-            elevation: 0,
-            backgroundColor: Colors.transparent,
-            surfaceTintColor: Colors.transparent,
-            indicatorColor: AppTheme.primary,
-            indicatorShape: const StadiumBorder(),
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-                selectedIcon: const Icon(Icons.home_rounded, color: _gold),
-                label: l10n.nearby,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.article_outlined),
-                selectedIcon: const Icon(Icons.article_rounded, color: _gold),
-                label: l10n.blog,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.list_alt_outlined),
-                selectedIcon:
-                const Icon(Icons.list_alt_rounded, color: _gold),
-                label: l10n.requests,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.work_outline_rounded),
-                selectedIcon: const Icon(Icons.work_rounded, color: _gold),
-                label: l10n.jobs,
-              ),
-              NavigationDestination(
-                icon: const Icon(Icons.settings_outlined),
-                selectedIcon: const Icon(Icons.settings_rounded, color: _gold),
-                label: l10n.settings,
-              ),
-            ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==================================================================
+// NAV SPEC + NAV ITEM
+// ==================================================================
+
+class _NavSpec {
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+  final int badge;
+
+  const _NavSpec({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+    this.badge = 0,
+  });
+}
+
+class _NavItem extends StatelessWidget {
+  final _NavSpec spec;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _NavItem({
+    required this.spec,
+    required this.selected,
+    required this.compact,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ink = _ink(theme);
+
+    final pillWidth = compact ? 44.0 : 54.0;
+    final pillHeight = compact ? 30.0 : 34.0;
+    final iconSize = compact ? 21.0 : 24.0;
+    final fontSize = compact ? 10.0 : 11.5;
+
+    final iconColor = selected ? _gold : theme.hintColor;
+
+    Widget icon = Icon(
+      selected ? spec.selectedIcon : spec.icon,
+      color: iconColor,
+      size: iconSize,
+    );
+
+    if (spec.badge > 0) {
+      icon = Badge(
+        backgroundColor: AppTheme.error,
+        label: Text(
+          spec.badge > 99 ? '99+' : '${spec.badge}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        child: icon,
+      );
+    }
+
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: spec.label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  width: pillWidth,
+                  height: pillHeight,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? AppTheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: icon,
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      spec.label,
+                      maxLines: 1,
+                      style: GoogleFonts.nunito(
+                        fontSize: fontSize,
+                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                        color: selected ? ink : theme.hintColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
