@@ -343,7 +343,9 @@ class AuthController extends BaseApiController
         if (!$isFundi) {
             $token = $this->issueToken($user);
             $this->createSession($user, $request, $token);
-            LoginNotificationService::dispatch($user, $request, 'otp');
+
+            // SPEED: sent after the response, the app does not wait for the email.
+            $this->afterResponse(fn () => LoginNotificationService::dispatch($user, $request, 'otp'));
         }
 
         return $this->successResponse([
@@ -564,7 +566,8 @@ class AuthController extends BaseApiController
             $payload['remember_token'] = $this->issueRememberToken($user);
         }
 
-        LoginNotificationService::dispatch($user, $request, 'password');
+        // SPEED: sent after the response, the app does not wait for the email.
+        $this->afterResponse(fn () => LoginNotificationService::dispatch($user, $request, 'password'));
 
         return $this->successResponse($payload, 'Login successful.');
     }
@@ -625,7 +628,8 @@ class AuthController extends BaseApiController
 
         $this->logAudit('quick_login', 'auth', $user->id, 'One-tap login: ' . ($user->email ?? $user->phone));
 
-        LoginNotificationService::dispatch($user, $request, 'quick-login');
+        // SPEED: sent after the response, the app does not wait for the email.
+        $this->afterResponse(fn () => LoginNotificationService::dispatch($user, $request, 'quick-login'));
 
         return $this->successResponse([
             'user'           => $user->only(['id', 'name', 'email', 'phone', 'locale', 'fcm_device_token']),
@@ -699,10 +703,18 @@ class AuthController extends BaseApiController
     {
         $this->rejectRememberToken($request);
 
-        $user = $request->user()->load('technician.services');
+        $user = $request->user();
 
-        if ($user->technician) {
-            $user->technician->makeVisible('nida');
+        // SPEED: only load what the app asked for (_fields). With no _fields
+        // the answer is exactly the same as before.
+        $wantsTechnician = $this->wantsField('technician');
+
+        if ($wantsTechnician) {
+            $user->load($this->wantsField('technician.services') ? 'technician.services' : 'technician');
+
+            if ($user->technician) {
+                $user->technician->makeVisible('nida');
+            }
         }
 
         $userData = $user->only(['id', 'name', 'email', 'phone', 'status', 'locale', 'fcm_device_token']);
@@ -710,8 +722,8 @@ class AuthController extends BaseApiController
 
         return $this->successResponse([
             'user'       => $userData,
-            'roles'      => $user->getRoleNames(),
-            'technician' => $user->technician,
+            'roles'      => $this->wantsField('roles') ? $user->getRoleNames() : [],
+            'technician' => $wantsTechnician ? $user->technician : null,
         ]);
     }
 
@@ -1166,7 +1178,8 @@ class AuthController extends BaseApiController
             'Google sign-in: ' . $user->email
         );
 
-        LoginNotificationService::dispatch($user, $request, 'google');
+        // SPEED: sent after the response, the app does not wait for the email.
+        $this->afterResponse(fn () => LoginNotificationService::dispatch($user, $request, 'google'));
 
         $userData = $user->only(['id', 'name', 'email', 'phone', 'locale', 'fcm_device_token']);
         $userData['profile_photo'] = $user->google_avatar;
@@ -1182,6 +1195,22 @@ class AuthController extends BaseApiController
     // ──────────────────────────────────────────────
     // PRIVATE HELPERS
     // ──────────────────────────────────────────────
+
+    /**
+     * SPEED (new): runs $task after the response has been sent to the app,
+     * so slow side effects (emails) never keep the user waiting.
+     * A failure here is only logged; it can never break the request.
+     */
+    private function afterResponse(callable $task): void
+    {
+        app()->terminating(function () use ($task) {
+            try {
+                $task();
+            } catch (\Throwable $e) {
+                Log::warning('Deferred task failed', ['error' => $e->getMessage()]);
+            }
+        });
+    }
 
     /**
      * Customers and admins are exempt from login rate limits and the

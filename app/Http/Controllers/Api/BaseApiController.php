@@ -3,11 +3,74 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\FieldSelector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 class BaseApiController extends Controller
 {
+    // ──────────────────────────────────────────────
+    // GRAPHQL-LIKE FIELD SELECTION (new, optional)
+    //
+    // The app may send  ?_fields=user(id,name),roles,token
+    // (query string, JSON body, or header  X-Fields).
+    // Without it every response is exactly the same as before,
+    // so the deployed app keeps working.
+    // ──────────────────────────────────────────────
+
+    /** Parsed selection for this request, or null when the app sent none. */
+    protected function fieldsTree(): ?array
+    {
+        $request = request();
+
+        if ($request->attributes->has('_fields_tree')) {
+            return $request->attributes->get('_fields_tree');
+        }
+
+        $raw  = $request->input('_fields', $request->header('X-Fields'));
+        $tree = is_string($raw) ? FieldSelector::parse($raw) : null;
+
+        $request->attributes->set('_fields_tree', $tree);
+
+        return $tree;
+    }
+
+    /**
+     * Use inside controllers to skip queries for data the app did not ask for:
+     *   if ($this->wantsField('technician.services')) { ... load ... }
+     * True when no selection was sent.
+     */
+    protected function wantsField(string $path): bool
+    {
+        return FieldSelector::wants($this->fieldsTree(), $path);
+    }
+
+    /** Keeps only the requested keys of $data. Returns $data untouched when no selection. */
+    protected function selectFields(mixed $data): mixed
+    {
+        $tree = $this->fieldsTree();
+
+        if ($tree === null || $data === null || is_scalar($data)) {
+            return $data;
+        }
+
+        $json = json_encode($data);
+        if ($json === false) {
+            return $data;
+        }
+
+        $array = json_decode($json, true);
+        if (!is_array($array)) {
+            return $data;
+        }
+
+        return FieldSelector::apply($array, $tree);
+    }
+
+    // ──────────────────────────────────────────────
+    // RESPONSES
+    // ──────────────────────────────────────────────
+
     /**
      * Return a successful JSON response.
      *
@@ -21,7 +84,7 @@ class BaseApiController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => $message,
-            'data' => $data,
+            'data' => $this->selectFields($data),
         ], $code);
     }
 
