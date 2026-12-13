@@ -16,6 +16,11 @@ class ServiceRequest {
   final double? technicianRating;
   final bool canCancel;
 
+  // Customer booking coordinates (returned by the backend on the request).
+  // Used to show where the customer booked (place name / pin).
+  final double? latitude;
+  final double? longitude;
+
   // The job is created automatically by the backend when the request is accepted.
   final bool hasJob;
   final int? jobId;
@@ -37,6 +42,8 @@ class ServiceRequest {
     this.technicianPhone,
     this.technicianRating,
     this.canCancel = false,
+    this.latitude,
+    this.longitude,
     this.hasJob = false,
     this.jobId,
     this.jobNumber,
@@ -51,10 +58,20 @@ class ServiceRequest {
 
   bool get isActive => isPending || isAccepted;
 
+  // Convenience: does this request carry a customer booking point?
+  bool get hasBookingLocation => latitude != null && longitude != null;
+
   static int _int(dynamic v, [int fallback = 0]) {
     if (v is int) return v;
     if (v is num) return v.toInt();
     return int.tryParse('${v ?? ''}') ?? fallback;
+  }
+
+  static double? _double(dynamic v) {
+    if (v == null) return null;
+    if (v is double) return v;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString());
   }
 
   factory ServiceRequest.fromJson(Map<String, dynamic> json) {
@@ -121,6 +138,8 @@ class ServiceRequest {
       technicianPhone: techPhone,
       technicianRating: techRating,
       canCancel: json['can_cancel'] == true,
+      latitude: _double(json['latitude']),
+      longitude: _double(json['longitude']),
       hasJob: json['has_job'] == true || jobMap != null,
       jobId: (jobId != null && jobId != 0) ? jobId : null,
       jobNumber: jobMap?['job_number']?.toString(),

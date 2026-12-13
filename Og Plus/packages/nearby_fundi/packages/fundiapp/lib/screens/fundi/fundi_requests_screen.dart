@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../config/app_theme.dart';
 import 'components/job_details_sheet.dart';
 import 'components/seen_jobs_store.dart';
+import 'journey/customer_place_row.dart'; // Place where the customer booked
 import 'fundi_home_screen.dart'; // for FundiHomeScreenState
 
 class FundiRequestsScreen extends StatefulWidget {
@@ -849,6 +850,18 @@ class _FundiRequestsScreenState extends State<FundiRequestsScreen> {
             ),
 
             const SizedBox(height: 10),
+
+            // ─── Place where the customer booked ────────────────────────
+            // Shows the customer's booking point (place name) for
+            // pending + accepted requests. Hidden for rejected/cancelled.
+            if ((isPending || isAccepted) && request.hasBookingLocation) ...[
+              CustomerPlaceRow(
+                requestId: request.id,
+                ink: _ink(isDark),
+                labelColor: _muted(isDark),
+              ),
+              const SizedBox(height: 8),
+            ],
 
             // Date
             Row(
