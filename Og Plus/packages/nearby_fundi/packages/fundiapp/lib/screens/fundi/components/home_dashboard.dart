@@ -97,11 +97,18 @@ class _HomeDashboardState extends State<HomeDashboard> {
     JobDetailsSheet.show(context, job);
   }
 
-  /// Greeting forced to East Africa Time (UTC+3)
+  /// Greeting uses the **device's standard local time** (24-hour clock).
+  /// No hardcoded UTC offset — respects whatever timezone the phone is set to.
+  ///
+  /// Buckets:
+  ///   05:00 – 11:59  →  Good morning
+  ///   12:00 – 16:59  →  Good afternoon   (noon is 12:00, folded here)
+  ///   17:00 – 20:59  →  Good evening
+  ///   21:00 – 04:59  →  Good night
   String _greeting(AppLocalizations l10n) {
-    final eat = DateTime.now().toUtc().add(const Duration(hours: 3));
-    final hour = eat.hour;
+    final hour = DateTime.now().hour; // 0–23, device local standard time
 
+    if (hour >= 21 || hour < 5) return l10n.goodNight;
     if (hour < 12) return l10n.goodMorning;
     if (hour < 17) return l10n.goodAfternoon;
     return l10n.goodEvening;

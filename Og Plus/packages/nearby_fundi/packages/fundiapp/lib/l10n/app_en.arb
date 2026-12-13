@@ -19,6 +19,11 @@
   "quickActions": "Quick Actions",
   "edit": "Edit",
 
+  "goodMorning": "Good morning",
+  "goodAfternoon": "Good afternoon",
+  "goodEvening": "Good evening",
+  "goodNight": "Good night",
+
   "newJobBadge": "NEW",
   "viewTicket": "View ticket",
   "selectTicket": "Select a ticket",

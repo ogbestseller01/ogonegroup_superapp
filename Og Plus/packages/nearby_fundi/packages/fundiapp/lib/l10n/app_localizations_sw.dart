@@ -60,6 +60,18 @@ class AppLocalizationsSw extends AppLocalizations {
   String get edit => 'Badilisha';
 
   @override
+  String get goodMorning => 'Habari za asubuhi';
+
+  @override
+  String get goodAfternoon => 'Habari za mchana';
+
+  @override
+  String get goodEvening => 'Habari za jioni';
+
+  @override
+  String get goodNight => 'Habari za usiku';
+
+  @override
   String get newJobBadge => 'MPYA';
 
   @override
@@ -2959,15 +2971,6 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get comingSoonBody => 'Huduma hii inakuja hivi karibuni 🚀\nEndelea kufuatilia masasisho.';
-
-  @override
-  String get goodMorning => 'Habari za asubuhi';
-
-  @override
-  String get goodAfternoon => 'Habari za mchana';
-
-  @override
-  String get goodEvening => 'Habari za jioni';
 
   @override
   String pendingCount(Object count) {
