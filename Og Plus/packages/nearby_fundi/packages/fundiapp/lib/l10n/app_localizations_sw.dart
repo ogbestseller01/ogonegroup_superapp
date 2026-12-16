@@ -60,6 +60,21 @@ class AppLocalizationsSw extends AppLocalizations {
   String get edit => 'Badilisha';
 
   @override
+  String get journeyStartJourney => 'Nenda kwa mteja';
+
+  @override
+  String get journeyStartConfirmTitle => 'Nenda kwa mteja?';
+
+  @override
+  String get journeyWrongWay => 'Umekosea njia';
+
+  @override
+  String get journeyRerouting => 'Inatafuta njia mpya…';
+
+  @override
+  String get journeyWrongWaySpeak => 'Umekosea njia.';
+
+  @override
   String get goodMorning => 'Habari za asubuhi';
 
   @override
@@ -569,12 +584,6 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get journeyCancelJourney => 'Sitisha safari';
-
-  @override
-  String get journeyStartJourney => 'Anza safari';
-
-  @override
-  String get journeyStartConfirmTitle => 'Anza safari?';
 
   @override
   String get journeyStartConfirmBody => 'Mteja atapata arifa na barua pepe kuwa uko njiani, na tena utakapofika.';

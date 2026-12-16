@@ -26,16 +26,15 @@ class JobCard extends StatelessWidget {
     required this.onTicket,
   });
 
-  /// Opens the journey screen.
-  /// [startPrompt] = true asks "Start journey?" as soon as the map opens.
-  void _openJourney(BuildContext context, {required bool startPrompt}) {
+  /// Opens the map. It asks to start only if the fundi is not already going.
+  void _goToCustomer(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => FundiJourneyScreen(
           jobId: job.id,
           jobNumber: job.jobNumber,
-          promptStart: startPrompt,
+          promptStart: true,
         ),
       ),
     );
@@ -45,10 +44,7 @@ class JobCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isSw = Localizations.localeOf(context).languageCode == 'sw';
     final ink = fundiInk(isDark);
-    final accent = isDark ? AppTheme.secondary : AppTheme.primary;
-    final statusColor = workStatusColor(job.status);
     final labelColor = ink.withValues(alpha: 0.6);
     final description = job.description?.trim() ?? '';
     final ticketCount = job.tickets.length;
@@ -72,273 +68,211 @@ class JobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header: icon, number, status, chat ──────────
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.13),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    workStatusIcon(job.status),
-                    color: statusColor,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        job.jobNumber,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: ink,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          JobStatusBadge(status: job.status),
-                          if (isNew) const _NewBadge(),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                JobChatButton(job: job),
-              ],
-            ),
+            _buildHeader(ink, labelColor),
 
-            // ── Description ─────────────────────────────────
             if (description.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: ink.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Icon(
-                        Icons.notes_rounded,
-                        size: 16,
-                        color: labelColor,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        description,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: ink.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ),
-                  ],
+              Text(
+                description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: ink.withValues(alpha: 0.85),
                 ),
               ),
             ],
 
-            // ── Meta ────────────────────────────────────────
+            // ── Who and where ───────────────────────────────
             const SizedBox(height: 12),
-            _MetaRow(
-              icon: Icons.person_outline_rounded,
-              label: l10n.customerLabel,
-              value: job.customerName ?? '—',
-              ink: ink,
-              labelColor: labelColor,
-            ),
-            _MetaRow(
-              icon: Icons.build_outlined,
-              label: l10n.serviceLabel,
-              value: job.serviceName ?? '—',
-              ink: ink,
-              labelColor: labelColor,
-            ),
-            _MetaRow(
-              icon: Icons.access_time_rounded,
-              label: l10n.createdOn,
-              value: formatEAT(job.createdAt),
-              ink: ink,
-              labelColor: labelColor,
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 7),
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                children: [
+                  _MetaRow(
+                    icon: Icons.person_outline_rounded,
+                    label: l10n.customerLabel,
+                    value: job.customerName ?? '—',
+                    ink: ink,
+                    labelColor: labelColor,
+                  ),
+                  _MetaRow(
+                    icon: Icons.build_outlined,
+                    label: l10n.serviceLabel,
+                    value: job.serviceName ?? '—',
+                    ink: ink,
+                    labelColor: labelColor,
+                  ),
+                  CustomerPlaceRow(
+                    jobId: job.id,
+                    ink: ink,
+                    labelColor: labelColor,
+                  ),
+                ],
+              ),
             ),
 
-            CustomerPlaceRow(jobId: job.id, ink: ink, labelColor: labelColor),
-
-            // ── Actions ─────────────────────────────────────
-            const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, c) {
-                final details = OutlinedButton.icon(
-                  onPressed: onDetails,
-                  icon: const Icon(Icons.visibility_outlined, size: 17),
+            // ── Main action (hidden once the job is done) ───
+            if (!job.isCompleted) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => _goToCustomer(context),
+                  icon: const Icon(Icons.navigation_rounded, size: 20),
                   label: Text(
-                    l10n.viewJobDetails,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: accent,
-                    minimumSize: const Size(0, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                );
-
-                final ticket = ElevatedButton.icon(
-                  onPressed: onTicket,
-                  icon: const Icon(
-                    Icons.confirmation_number_outlined,
-                    size: 17,
-                  ),
-                  label: Text(
-                    ticketCount > 1
-                        ? l10n.ticketsCount(ticketCount)
-                        : l10n.viewTicket,
+                    l10n.journeyStartJourney,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                    isDark ? AppTheme.secondary : AppTheme.primary,
-                    foregroundColor: isDark ? AppTheme.primary : Colors.white,
+                    backgroundColor: AppTheme.secondary,
+                    foregroundColor: AppTheme.primary,
                     elevation: 0,
-                    minimumSize: const Size(0, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 52),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     textStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
                   ),
-                );
-
-                // Very narrow cards: stack the buttons.
-                if (c.maxWidth < 300) {
-                  return Column(
-                    children: [
-                      SizedBox(width: double.infinity, child: details),
-                      const SizedBox(height: 8),
-                      SizedBox(width: double.infinity, child: ticket),
-                    ],
-                  );
-                }
-
-                return Row(
-                  children: [
-                    Expanded(child: details),
-                    const SizedBox(width: 8),
-                    Expanded(child: ticket),
-                  ],
-                );
-              },
-            ),
-
-            // ── Journey: customer place + start journey ─────
-            // Hidden once the job is finished.
-            if (!job.isCompleted) ...[
-              const SizedBox(height: 8),
-              LayoutBuilder(
-                builder: (context, c) {
-                  final location = OutlinedButton.icon(
-                    onPressed: () => _openJourney(context, startPrompt: false),
-                    icon: const Icon(Icons.location_on_outlined, size: 17),
-                    label: Text(
-                      isSw ? 'Mahali pa mteja' : 'Customer location',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      side: BorderSide(color: accent.withValues(alpha: 0.5)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  );
-
-                  final journey = ElevatedButton.icon(
-                    onPressed: () => _openJourney(context, startPrompt: true),
-                    icon: const Icon(Icons.navigation_rounded, size: 17),
-                    label: Text(
-                      isSw ? 'Anza safari' : 'Start journey',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.secondary,
-                      foregroundColor: AppTheme.primary,
-                      elevation: 0,
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  );
-
-                  if (c.maxWidth < 300) {
-                    return Column(
-                      children: [
-                        SizedBox(width: double.infinity, child: location),
-                        const SizedBox(height: 8),
-                        SizedBox(width: double.infinity, child: journey),
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      Expanded(child: location),
-                      const SizedBox(width: 8),
-                      Expanded(child: journey),
-                    ],
-                  );
-                },
+                ),
               ),
             ],
+
+            // ── Secondary actions ───────────────────────────
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _SecondaryButton(
+                    icon: Icons.visibility_outlined,
+                    label: l10n.viewJobDetails,
+                    onPressed: onDetails,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _SecondaryButton(
+                    icon: Icons.confirmation_number_outlined,
+                    label: ticketCount > 1
+                        ? l10n.ticketsCount(ticketCount)
+                        : l10n.viewTicket,
+                    onPressed: onTicket,
+                  ),
+                ),
+              ],
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Status icon, job number, date, status badge and chat.
+  Widget _buildHeader(Color ink, Color labelColor) {
+    final statusColor = workStatusColor(job.status);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.13),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                workStatusIcon(job.status),
+                color: statusColor,
+                size: 23,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    job.jobNumber,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    formatEAT(job.createdAt),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: labelColor),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            JobChatButton(job: job),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            JobStatusBadge(status: job.status),
+            if (isNew) const _NewBadge(),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SecondaryButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  const _SecondaryButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = isDark ? AppTheme.secondary : AppTheme.primary;
+
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 17),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: accent,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        side: BorderSide(color: accent.withValues(alpha: 0.35)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        textStyle: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 12.5,
         ),
       ),
     );

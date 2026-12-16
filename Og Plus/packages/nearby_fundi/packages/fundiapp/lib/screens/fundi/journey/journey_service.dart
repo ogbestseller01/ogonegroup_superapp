@@ -272,7 +272,19 @@ class JourneyRouteService {
     headers: {'User-Agent': 'com.ogonegroup.nearbyfundi'},
   ));
 
-  static Future<RouteResult?> fetch(LatLng from, LatLng to) async {
+  /// [bearing] is the travel direction, so a new route starts the way the
+  /// fundi is already driving instead of the opposite way.
+  static Future<RouteResult?> fetch(LatLng from, LatLng to,
+      {double? bearing}) async {
+    if (bearing != null) {
+      final r = await _request(from, to, bearing);
+      if (r != null) return r;
+    }
+    return _request(from, to, null); // no bearing, or nothing matched it
+  }
+
+  static Future<RouteResult?> _request(
+      LatLng from, LatLng to, double? bearing) async {
     try {
       final url = '$_base/route/v1/driving/'
           '${from.longitude},${from.latitude};${to.longitude},${to.latitude}';
@@ -280,6 +292,7 @@ class JourneyRouteService {
         'overview': 'full',
         'geometries': 'geojson',
         'steps': 'true',
+        if (bearing != null) 'bearings': '${bearing.round() % 360},60;',
       });
 
       final routes = (res.data is Map) ? res.data['routes'] : null;

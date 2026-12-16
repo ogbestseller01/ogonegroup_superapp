@@ -4,6 +4,7 @@
 //  • Road route (OSRM) — never a straight line; follows real roads
 //  • Turn-by-turn banner, voice, current road and road list
 //  • Distance left, time left, arrival clock; re-routes when off-road
+//  • Wrong-way alert: banner, voice, vibration, red marker and line back
 //  • Marker glides; map turns with travel direction when navigating
 //  • Zoom in / out, overview, follow and compass (same pattern as Nearby)
 //  • Camera clamped to TanzaniaMap (bounds + min/max zoom)
@@ -55,7 +56,9 @@ class FundiJourneyScreen extends StatefulWidget {
 class _FundiJourneyScreenState extends State<FundiJourneyScreen>
     with SingleTickerProviderStateMixin {
   static const Duration _pollEvery = Duration(seconds: 4);
-  static const double _offRouteM = 50;
+  static const double _offRouteM = 40;
+  static const double _againstDeg = 130; // driving the opposite way
+  static const double _movingMs = 2.5; // ignore direction when slower
   static const double _panelSpace = 270;
 
   final ApiService _api = ApiService();
@@ -86,6 +89,10 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
   RouteProgress? _progress;
   bool _routing = false;
   int _offCount = 0;
+  int _againstCount = 0;
+  bool _wrongWay = false;
+  double? _travelBearing; // set only while really moving
+  Timer? _wrongTimer;
   DateTime _lastRoute = DateTime.fromMillisecondsSinceEpoch(0);
   final Set<String> _spoken = {};
 
@@ -253,6 +260,7 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
     _posSub?.cancel();
     _dataSub?.cancel();
     _poll?.cancel();
+    _wrongTimer?.cancel();
     _tts.stop();
     WakelockPlus.disable();
     _anim.dispose();
@@ -419,6 +427,7 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
         _follow = true;
         _arrivedShown = false;
         _spoken.clear();
+        _resetWrongWay();
       });
 
       HapticFeedback.mediumImpact();
@@ -512,6 +521,8 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
   }
 
   Future<void> _stopTracking() async {
+    _resetWrongWay();
+    _travelBearing = null;
     _poll?.cancel();
     _poll = null;
     if (!widget.asCustomer &&
@@ -526,10 +537,82 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
     if (p.accuracy > 60) return; // ignore very poor GPS fixes
     final pt = LatLng(p.latitude, p.longitude);
     if (!TanzaniaMap.containsLatLng(pt)) return;
+    _travelBearing = p.speed > _movingMs ? p.heading : null;
     _moveTo(
       pt,
       heading: p.speed > 1.5 ? p.heading : null,
     );
+    _checkWrongWay(pt, p.accuracy);
+  }
+
+  // ---------------------------------------------------------------
+  // WRONG WAY: left the road route, or driving against it
+  // ---------------------------------------------------------------
+  void _checkWrongWay(LatLng pt, double accuracy) {
+    final r = _route;
+    if (r == null || !_navigating) return;
+    final progress = r.progress(pt);
+
+    // Allow for GPS error before saying the fundi left the road.
+    final limit =
+    accuracy + 15 > _offRouteM ? accuracy + 15 : _offRouteM;
+    final off = progress.offRouteM > limit;
+    final against = !off && _isAgainstRoute(progress);
+
+    _offCount = off ? _offCount + 1 : 0;
+    _againstCount = against ? _againstCount + 1 : 0;
+
+    // Two or three bad fixes in a row, so one GPS jump is not reported.
+    if (_offCount >= 2 || _againstCount >= 3) {
+      if (!_wrongWay) _raiseWrongWay();
+      _refreshRoute(); // new road route from here
+    }
+  }
+
+  bool _isAgainstRoute(RouteProgress progress) {
+    final travel = _travelBearing;
+    if (travel == null) return false;
+
+    // Road direction: from the snapped point to the next point ahead.
+    final start = progress.ahead.first;
+    for (final next in progress.ahead.skip(1)) {
+      if (metersBetween(start, next) < 8) continue;
+      final road = bearingBetween(start, next);
+      final diff = ((travel - road + 540) % 360 - 180).abs();
+      return diff > _againstDeg;
+    }
+    return false;
+  }
+
+  void _raiseWrongWay() {
+    setState(() {
+      _wrongWay = true;
+      _follow = true; // bring the map back to the fundi
+    });
+    HapticFeedback.vibrate();
+    _speak(l10n.journeyWrongWaySpeak);
+    _holdWrongWay();
+  }
+
+  /// Keeps the alert visible until the fundi is back on a good route.
+  void _holdWrongWay() {
+    _wrongTimer?.cancel();
+    _wrongTimer = Timer(const Duration(seconds: 6), () {
+      if (!mounted) return;
+      if (_offCount == 0 && _againstCount == 0) {
+        setState(() => _wrongWay = false);
+        _announce();
+      } else {
+        _holdWrongWay();
+      }
+    });
+  }
+
+  void _resetWrongWay() {
+    _wrongTimer?.cancel();
+    _wrongWay = false;
+    _offCount = 0;
+    _againstCount = 0;
   }
 
   void _onServerData(JourneyData data) {
@@ -736,8 +819,8 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
     final from = _animTo ?? _shown;
     final to = _dest;
     if (from == null || to == null || _routing) return;
-    if (!force &&
-        DateTime.now().difference(_lastRoute) < const Duration(seconds: 10)) {
+    final wait = Duration(seconds: _wrongWay ? 5 : 10);
+    if (!force && DateTime.now().difference(_lastRoute) < wait) {
       return;
     }
 
@@ -749,7 +832,11 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
     _routing = true;
     _lastRoute = DateTime.now();
     if (mounted) setState(() {}); // so UI can show "finding route"
-    final r = await JourneyRouteService.fetch(from, to);
+    final r = await JourneyRouteService.fetch(
+      from,
+      to,
+      bearing: _travelBearing,
+    );
     _routing = false;
 
     if (!mounted) return;
@@ -762,6 +849,7 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
       _route = r;
       _progress = r.progress(_animTo ?? from);
       _offCount = 0;
+      _againstCount = 0;
       _spoken.clear();
     });
     _announce();
@@ -776,18 +864,15 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
     final p = r.progress(pt);
     setState(() => _progress = p);
 
-    _offCount = p.offRouteM > _offRouteM ? _offCount + 1 : 0;
-    if (_offCount >= 2) {
-      _refreshRoute(); // wrong turn: find a new road route
-    } else {
-      _announce();
-    }
+    // The customer view has no GPS checks: just keep its route up to date.
+    if (widget.asCustomer && p.offRouteM > _offRouteM) _refreshRoute();
+    _announce();
   }
 
   void _announce() {
     final p = _progress;
     final step = p?.next;
-    if (!_navigating || p == null || step == null) return;
+    if (!_navigating || _wrongWay || p == null || step == null) return;
 
     if (p.toNextM <= 45) {
       if (_spoken.add('${p.nextIndex}:now')) {
@@ -1067,6 +1152,16 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
                     borderStrokeWidth: 2,
                     borderColor: Colors.white,
                   ),
+                // Way back to the road when the fundi went wrong
+                if (_wrongWay &&
+                    _shown != null &&
+                    roadAhead != null &&
+                    roadAhead.isNotEmpty)
+                  Polyline(
+                    points: [_shown!, roadAhead.first],
+                    strokeWidth: 4,
+                    color: AppTheme.error,
+                  ),
                 // Where the fundi has already passed (breadcrumb trail)
                 if (_trail.length > 1)
                   Polyline(
@@ -1137,7 +1232,8 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
                       child: Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppTheme.primary,
+                          color:
+                          _wrongWay ? AppTheme.error : AppTheme.primary,
                           border:
                           Border.all(color: AppTheme.secondary, width: 3),
                           boxShadow: [
@@ -1205,8 +1301,11 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
             ),
           ),
 
-        // Next turn
-        if (_navigating && progress?.next != null)
+        // Wrong-way alert replaces the next-turn banner
+        if (_navigating && _wrongWay)
+          Positioned(
+              left: 12, right: 12, top: 12, child: _buildWrongWayBanner())
+        else if (_navigating && progress?.next != null)
           Positioned(
               left: 12, right: 12, top: 12, child: _buildBanner(progress!)),
 
@@ -1266,6 +1365,40 @@ class _FundiJourneyScreenState extends State<FundiJourneyScreen>
             : Theme.of(context).colorScheme.onSurface,
         onPressed: onTap,
         child: Icon(icon),
+      ),
+    );
+  }
+
+  Widget _buildWrongWayBanner() {
+    return Material(
+      color: AppTheme.error,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            const Icon(Icons.wrong_location_rounded,
+                color: Colors.white, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.journeyWrongWay,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900)),
+                  Text(l10n.journeyRerouting,
+                      style:
+                      const TextStyle(color: Colors.white, fontSize: 14)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

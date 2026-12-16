@@ -197,6 +197,36 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get edit;
 
+  /// No description provided for @journeyStartJourney.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to customer'**
+  String get journeyStartJourney;
+
+  /// No description provided for @journeyStartConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to customer?'**
+  String get journeyStartConfirmTitle;
+
+  /// No description provided for @journeyWrongWay.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong way'**
+  String get journeyWrongWay;
+
+  /// No description provided for @journeyRerouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding a new route…'**
+  String get journeyRerouting;
+
+  /// No description provided for @journeyWrongWaySpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'You are going the wrong way.'**
+  String get journeyWrongWaySpeak;
+
   /// No description provided for @goodMorning.
   ///
   /// In en, this message translates to:
@@ -1198,18 +1228,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel journey'**
   String get journeyCancelJourney;
-
-  /// No description provided for @journeyStartJourney.
-  ///
-  /// In en, this message translates to:
-  /// **'Start journey'**
-  String get journeyStartJourney;
-
-  /// No description provided for @journeyStartConfirmTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Start journey?'**
-  String get journeyStartConfirmTitle;
 
   /// No description provided for @journeyStartConfirmBody.
   ///

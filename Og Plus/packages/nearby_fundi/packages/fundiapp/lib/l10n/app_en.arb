@@ -19,6 +19,13 @@
   "quickActions": "Quick Actions",
   "edit": "Edit",
 
+  "journeyStartJourney": "Go to customer",
+  "journeyStartConfirmTitle": "Go to customer?",
+
+  "journeyWrongWay": "Wrong way",
+  "journeyRerouting": "Finding a new route…",
+  "journeyWrongWaySpeak": "You are going the wrong way.",
+
   "goodMorning": "Good morning",
   "goodAfternoon": "Good afternoon",
   "goodEvening": "Good evening",
@@ -212,8 +219,6 @@
   "journeyTimeLeft": "Time left",
   "journeyArrival": "Arrival",
   "journeyCancelJourney": "Cancel journey",
-  "journeyStartJourney": "Start journey",
-  "journeyStartConfirmTitle": "Start journey?",
   "journeyStartConfirmBody": "The customer will get a notification and an email that you are on the way, and again when you arrive.",
   "journeyStart": "Start",
   "journeyCancelConfirmTitle": "Cancel journey?",
@@ -1029,9 +1034,6 @@
   "noTicketsYet": "No tickets yet",
   "comingSoonTitle": "Coming Soon",
   "comingSoonBody": "This feature is coming soon 🚀\nStay tuned for updates.",
-  "goodMorning": "Good morning",
-  "goodAfternoon": "Good afternoon",
-  "goodEvening": "Good evening",
   "pendingCount": "{count} Pending",
   "acceptedStatus": "ACCEPTED",
   "rejectedStatus": "REJECTED",

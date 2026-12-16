@@ -60,6 +60,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get edit => 'Edit';
 
   @override
+  String get journeyStartJourney => 'Go to customer';
+
+  @override
+  String get journeyStartConfirmTitle => 'Go to customer?';
+
+  @override
+  String get journeyWrongWay => 'Wrong way';
+
+  @override
+  String get journeyRerouting => 'Finding a new route…';
+
+  @override
+  String get journeyWrongWaySpeak => 'You are going the wrong way.';
+
+  @override
   String get goodMorning => 'Good morning';
 
   @override
@@ -569,12 +584,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journeyCancelJourney => 'Cancel journey';
-
-  @override
-  String get journeyStartJourney => 'Start journey';
-
-  @override
-  String get journeyStartConfirmTitle => 'Start journey?';
 
   @override
   String get journeyStartConfirmBody => 'The customer will get a notification and an email that you are on the way, and again when you arrive.';
