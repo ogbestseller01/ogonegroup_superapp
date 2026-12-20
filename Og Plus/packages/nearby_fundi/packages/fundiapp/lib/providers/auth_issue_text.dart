@@ -8,7 +8,6 @@ extension AuthIssueText on AuthIssue {
     AuthIssue.loginFailed => l.loginFailed,
     AuthIssue.network => l.loginNetworkError,
     AuthIssue.notFundiAccount => l.loginNotFundiAccount,
-    AuthIssue.customerAccount => _customerAccountText(l),
     AuthIssue.savedLoginInvalid => l.loginSavedLoginInvalid,
     AuthIssue.sessionExpired => l.loginSessionExpired,
     AuthIssue.registrationExpired => l.loginRegistrationExpired,
@@ -20,16 +19,6 @@ extension AuthIssueText on AuthIssue {
     AuthIssue.submitFailed => l.loginSubmitFailed,
   };
 }
-
-/// Shown when the email / phone belongs to a customer account.
-/// Uses the active language directly, so no .arb change is needed to compile.
-/// (Optional: move these two texts into your .arb files later.)
-String _customerAccountText(AppLocalizations l) =>
-    l.localeName.startsWith('sw')
-        ? 'Umesajiliwa kama mteja. Tafadhali tumia barua pepe au namba nyingine '
-        'ya simu kufungua akaunti ya fundi.'
-        : 'You are registered as a customer. Please use another email or phone '
-        'number to create a fundi account.';
 
 extension AuthProviderErrorText on AuthProvider {
   /// Localized message for the current error. Falls back to the server text.

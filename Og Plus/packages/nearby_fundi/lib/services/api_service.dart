@@ -39,6 +39,9 @@ class ApiResponse {
 class ApiService {
   late final Dio _dio;
 
+  /// Tells the backend this is the customer app (fundi accounts are refused here).
+  static const String _appId = 'nearby';
+
   /// Fired when a 401 hits a request that belonged to the CURRENT session.
   static void Function()? onGlobalSessionExpired;
   void Function()? onSessionExpired;
@@ -147,6 +150,7 @@ class ApiService {
       _post('/v1/auth/login', data: {
         'email': identifier,
         'password': password,
+        'app': _appId,
         if (rememberMe) 'remember_me': true,
       });
 
@@ -158,6 +162,7 @@ class ApiService {
       final res = await _dio.post(
         '/v1/auth/quick-login',
         data: {
+          'app': _appId,
           if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
         options: Options(
@@ -190,6 +195,7 @@ class ApiService {
   Future<ApiResponse> loginWithGoogle(String idToken, {String? fcmToken}) =>
       _post('/v1/auth/google', data: {
         'id_token': idToken,
+        'app': _appId,
         if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
       });
 
@@ -201,6 +207,7 @@ class ApiService {
   }) =>
       _post('/v1/auth/apple', data: {
         'identity_token': identityToken,
+        'app': _appId,
         if (nonce != null && nonce.isNotEmpty) 'nonce': nonce,
         if (name != null && name.isNotEmpty) 'name': name,
         if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
