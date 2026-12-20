@@ -1645,7 +1645,7 @@ class TechnicianController extends BaseApiController
         }
 
         $coords = $geocoder->geocode($area);
-        if (!$coords) {
+        if (!$coords)  {
             abort(422, "Could not locate the area '{$area}'. Please check the spelling or provide latitude/longitude.");
         }
 

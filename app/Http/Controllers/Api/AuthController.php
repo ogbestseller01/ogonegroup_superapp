@@ -42,7 +42,7 @@ class AuthController extends BaseApiController
     private const FUNDI_LOCK_YEARS = 5;
 
     /** Verification code lifetime in minutes (also shown in the email). */
-    private const OTP_MINUTES = 10; 
+    private const OTP_MINUTES = 10;
 
     /**
      * Roles that are never rate-limited and never locked on login.
@@ -53,6 +53,13 @@ class AuthController extends BaseApiController
     private const FUNDI_LOCKED_MESSAGE =
         'Your account has been locked after too many failed login attempts. '
         . 'Please contact support to unlock it.';
+
+    /** App id sent by the customer app (NearbyFundi). FUNDI accounts may not sign in there. */
+    private const CUSTOMER_APP_ID = 'nearby';
+
+    private const FUNDI_WRONG_APP_MESSAGE =
+        'This account is registered as a fundi. Please use the Fundi app to sign in, '
+        . 'or sign up as a customer with a different email and phone number.';
 
     // ──────────────────────────────────────────────
     // REGISTRATION
@@ -419,6 +426,7 @@ class AuthController extends BaseApiController
             'email'       => 'required|string',
             'password'    => 'required|string',
             'remember_me' => 'nullable|boolean',
+            'app'         => 'nullable|string|in:og_one_super,fundi,nearby',
         ]);
 
         $login = trim($request->email);
@@ -519,6 +527,20 @@ class AuthController extends BaseApiController
             return $this->unauthorized('Invalid credentials.');
         }
 
+        // Correct password. A FUNDI account must not sign in to the customer app.
+        // Checked after the password (so nothing leaks about who is a fundi),
+        // before the counter/lock reset and before any token is issued.
+        if ($this->isFundiBlockedInApp($user, $request)) {
+            $this->logAudit(
+                'login_blocked_fundi_in_customer_app',
+                'auth',
+                $user->id,
+                "Fundi tried the customer app: {$login}"
+            );
+
+            return $this->forbidden(self::FUNDI_WRONG_APP_MESSAGE);
+        }
+
         // Correct password: reset the failure counter.
         Cache::forget($this->failKey($user));
 
@@ -580,13 +602,21 @@ class AuthController extends BaseApiController
     {
         $this->ensureNotRateLimited('quick-login:' . $request->ip(), 30, 60);
 
-        $request->validate(['fcm_token' => 'nullable|string|max:255']);
+        $request->validate([
+            'fcm_token' => 'nullable|string|max:255',
+            'app'       => 'nullable|string|in:og_one_super,fundi,nearby',
+        ]);
 
         $user    = $request->user();
         $current = $user?->currentAccessToken();
 
         if (!$user || !$current || $current->name !== 'remember_token' || !$current->can('quick-login')) {
             return $this->unauthorized('Saved login is no longer valid. Please sign in again.');
+        }
+
+        // A fundi must not use one-tap login in the customer app.
+        if ($this->isFundiBlockedInApp($user, $request)) {
+            return $this->forbidden(self::FUNDI_WRONG_APP_MESSAGE);
         }
 
         // Lock check does not apply to exempt roles.
@@ -1048,6 +1078,7 @@ class AuthController extends BaseApiController
         $request->validate([
             'id_token'  => 'required|string|max:4096',
             'fcm_token' => 'nullable|string|max:255',
+            'app'       => 'nullable|string|in:og_one_super,fundi,nearby',
         ]);
 
         $payload = $this->verifyGoogleIdToken($request->id_token);
@@ -1075,6 +1106,19 @@ class AuthController extends BaseApiController
 
         if ($user && $user->google_id && $user->google_id !== $googleId) {
             return $this->forbidden('This email is linked to a different Google account.');
+        }
+
+        // A fundi must not sign in to the customer app (Google too).
+        // A null $user (new Google sign-up) is never blocked.
+        if ($this->isFundiBlockedInApp($user, $request)) {
+            $this->logAudit(
+                'google_login_blocked_fundi_in_customer_app',
+                'auth',
+                $user->id,
+                "Fundi tried Google sign-in in customer app: {$email}"
+            );
+
+            return $this->forbidden(self::FUNDI_WRONG_APP_MESSAGE);
         }
 
         // Lock check does not apply to exempt roles.
@@ -1222,6 +1266,18 @@ class AuthController extends BaseApiController
         return $user !== null
             && !$user->hasRole('FUNDI')
             && $user->hasAnyRole(self::LOCK_EXEMPT_ROLES);
+    }
+
+    /**
+     * True when a FUNDI account is trying to sign in through the customer app.
+     * Requests that do not send `app` are never blocked (old app versions,
+     * the fundi app, the super app, other clients).
+     */
+    private function isFundiBlockedInApp(?User $user, Request $request): bool
+    {
+        return $user !== null
+            && $request->input('app') === self::CUSTOMER_APP_ID
+            && $user->hasRole('FUNDI');
     }
 
     /**
