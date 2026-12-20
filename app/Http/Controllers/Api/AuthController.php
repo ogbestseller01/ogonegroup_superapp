@@ -16,7 +16,7 @@ use App\Services\GeocodingService;
 use App\Services\LoginNotificationService;
 use App\Services\UnlockNotificationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache; 
+use Illuminate\Support\Facades\Cache; // needed for the failed-login counter
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -63,15 +63,6 @@ class AuthController extends BaseApiController
         'Umesajiliwa kama mteja. Tafadhali tumia barua pepe au namba nyingine ya simu '
         . 'kufungua akaunti ya fundi, au ingia kupitia programu ya wateja.';
 
-    /** NEW: shown when a fundi account tries to sign in to the customer app. */
-    private const FUNDI_ON_CUSTOMER_APP_EN =
-        'You are registered as a fundi. Please use another email or phone number '
-        . 'to create a customer account, or log in with the fundi app.';
-
-    private const FUNDI_ON_CUSTOMER_APP_SW =
-        'Umesajiliwa kama fundi. Tafadhali tumia barua pepe au namba nyingine ya simu '
-        . 'kufungua akaunti ya mteja, au ingia kupitia programu ya fundi.';
-
     // ──────────────────────────────────────────────
     // REGISTRATION
     // ──────────────────────────────────────────────
@@ -95,35 +86,13 @@ class AuthController extends BaseApiController
             ? $this->findAbandonedCustomer($request->input('email'), $request->input('phone'))
             : null;
 
-        // NEW: an email / phone that belongs to a fundi cannot create a customer account.
-        if (!$abandoned && $role === 'CUSTOMER' && $request->filled('email')) {
-            $byEmail = $this->findUserByIdentifier((string) $request->input('email'));
-            if ($this->isFundiOnlyAccount($byEmail)) {
-                return $this->errorResponse(
-                    'This email is registered as a fundi. '
-                    . 'Please use another email to create a customer account.',
-                    422
-                );
-            }
-        }
-
-        if (!$abandoned && $request->filled('phone')) {
-            $byPhone = $this->findUserByIdentifier((string) $request->input('phone'));
-
-            if ($byPhone) {
-                if ($role === 'CUSTOMER' && $this->isFundiOnlyAccount($byPhone)) {
-                    return $this->errorResponse(
-                        'This phone number is registered as a fundi. '
-                        . 'Please use another phone number to create a customer account.',
-                        422
-                    );
-                }
-
-                return $this->errorResponse(
-                    'This phone number is already registered. Please log in or use a different number.',
-                    422
-                );
-            }
+        if (!$abandoned
+            && $request->filled('phone')
+            && $this->findUserByIdentifier((string) $request->input('phone'))) {
+            return $this->errorResponse(
+                'This phone number is already registered. Please log in or use a different number.',
+                422
+            );
         }
 
         $data = $request->validate([
@@ -580,18 +549,6 @@ class AuthController extends BaseApiController
             return $this->forbidden($this->customerOnFundiAppMessage($user));
         }
 
-        // NEW: a fundi account must not sign in to the customer app.
-        if ($this->isCustomerAppRequest($request) && $this->isFundiOnlyAccount($user)) {
-            $this->logAudit(
-                'login_blocked_fundi_on_customer_app',
-                'auth',
-                $user->id,
-                "Fundi account tried to log in to the customer app: {$login}"
-            );
-
-            return $this->forbidden($this->fundiOnCustomerAppMessage($user));
-        }
-
         if (is_null($user->email_verified_at) && is_null($user->phone_verified_at)) {
             return $this->forbidden('Please verify your account first.');
         }
@@ -666,11 +623,6 @@ class AuthController extends BaseApiController
                     : 'Account temporarily locked. Try again later.',
                 429
             );
-        }
-
-        // NEW: fundi account on the customer app (checked before any token is rotated).
-        if ($this->isCustomerAppRequest($request) && $this->isFundiOnlyAccount($user)) {
-            return $this->forbidden($this->fundiOnCustomerAppMessage($user));
         }
 
         // NEW: customer account on the Fundi app (checked before any token is rotated).
@@ -1157,11 +1109,6 @@ class AuthController extends BaseApiController
         }
 
         // Lock check does not apply to exempt roles.
-        // NEW: Google sign-in is the customer app only. A fundi email cannot use it.
-        if ($this->isFundiOnlyAccount($user)) {
-            return $this->forbidden($this->fundiOnCustomerAppMessage($user));
-        }
-
         if ($user && !$this->isLockExempt($user) && $user->locked_until && $user->locked_until->isFuture()) {
             return $this->errorResponse(
                 $user->isLockedByFailedLogins()
@@ -1310,33 +1257,6 @@ class AuthController extends BaseApiController
     private function isNonFundiAccount(?User $user): bool
     {
         return $user !== null && !$user->hasRole('FUNDI');
-    }
-
-    /**
-     * NEW: true when the request comes from the customer app.
-     * The app sends `app=customer`, and its User-Agent starts with "NearbyFundi".
-     * Admin panel / other clients are not affected.
-     */
-    private function isCustomerAppRequest(Request $request): bool
-    {
-        return strtolower((string) $request->input('app')) === 'customer'
-            || str_contains((string) $request->userAgent(), 'NearbyFundi');
-    }
-
-    /** NEW: a fundi account that is not also a customer. */
-    private function isFundiOnlyAccount(?User $user): bool
-    {
-        return $user !== null
-            && $user->hasRole('FUNDI')
-            && !$user->hasRole('CUSTOMER');
-    }
-
-    /** NEW: localized "you are registered as a fundi" message. */
-    private function fundiOnCustomerAppMessage(User $user): string
-    {
-        return $user->locale === 'sw'
-            ? self::FUNDI_ON_CUSTOMER_APP_SW
-            : self::FUNDI_ON_CUSTOMER_APP_EN;
     }
 
     /** NEW: localized "you are registered as a customer" message. */
