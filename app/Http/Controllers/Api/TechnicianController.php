@@ -82,8 +82,6 @@ class TechnicianController extends BaseApiController
 
         $email = $data['email'] ?? null;
 
-        // A phone / email that already belongs to a customer gets a clear message
-        // (see phoneConflictMessage / emailConflictMessage).
         if ($conflict = $this->findUserByPhone($data['phone'])) {
             return $this->errorResponse($this->phoneConflictMessage($conflict), 422);
         }
@@ -1258,48 +1256,26 @@ class TechnicianController extends BaseApiController
             ->first();
     }
 
-    /** NEW: an existing account that is a customer and not a fundi. */
-    private function isCustomerOnly(User $user): bool
-    {
-        return $user->hasRole('CUSTOMER') && !$user->hasRole('FUNDI');
-    }
-
     private function phoneConflictMessage(User $existing): string
     {
         $isTrashed = method_exists($existing, 'trashed') && $existing->trashed();
 
-        if ($isTrashed) {
-            return 'This phone number belongs to a previously deleted account. '
-                 . 'Please contact support to restore it, or use a different number.';
-        }
-
-        // NEW: the number belongs to a customer account.
-        if ($this->isCustomerOnly($existing)) {
-            return 'This phone number is registered as a customer. '
-                 . 'Please use another phone number to create a fundi account.';
-        }
-
-        return 'This phone number is already registered. '
-             . 'Please log in, reset your password, or use a different number.';
+        return $isTrashed
+            ? 'This phone number belongs to a previously deleted account. '
+              . 'Please contact support to restore it, or use a different number.'
+            : 'This phone number is already registered. '
+              . 'Please log in, reset your password, or use a different number.';
     }
 
     private function emailConflictMessage(User $existing): string
     {
         $isTrashed = method_exists($existing, 'trashed') && $existing->trashed();
 
-        if ($isTrashed) {
-            return 'This email belongs to a previously deleted account. '
-                 . 'Please contact support to restore it, or use a different email.';
-        }
-
-        // NEW: the email belongs to a customer account.
-        if ($this->isCustomerOnly($existing)) {
-            return 'This email is registered as a customer. '
-                 . 'Please use another email to create a fundi account.';
-        }
-
-        return 'This email is already registered. '
-             . 'Please log in, reset your password, or use a different email.';
+        return $isTrashed
+            ? 'This email belongs to a previously deleted account. '
+              . 'Please contact support to restore it, or use a different email.'
+            : 'This email is already registered. '
+              . 'Please log in, reset your password, or use a different email.';
     }
 
     // ═══════════════════════════════════════════════════════

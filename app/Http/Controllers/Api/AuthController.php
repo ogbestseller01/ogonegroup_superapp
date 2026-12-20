@@ -54,15 +54,6 @@ class AuthController extends BaseApiController
         'Your account has been locked after too many failed login attempts. '
         . 'Please contact support to unlock it.';
 
-    /** NEW: shown when a customer account tries to sign in to the Fundi app. */
-    private const CUSTOMER_ON_FUNDI_APP_EN =
-        'You are registered as a customer. Please use another email or phone number '
-        . 'to create a fundi account, or log in with the customer app.';
-
-    private const CUSTOMER_ON_FUNDI_APP_SW =
-        'Umesajiliwa kama mteja. Tafadhali tumia barua pepe au namba nyingine ya simu '
-        . 'kufungua akaunti ya fundi, au ingia kupitia programu ya wateja.';
-
     // ──────────────────────────────────────────────
     // REGISTRATION
     // ──────────────────────────────────────────────
@@ -428,7 +419,6 @@ class AuthController extends BaseApiController
             'email'       => 'required|string',
             'password'    => 'required|string',
             'remember_me' => 'nullable|boolean',
-            'app'         => 'nullable|string|max:20', // NEW: 'fundi' from the Fundi app
         ]);
 
         $login = trim($request->email);
@@ -536,19 +526,6 @@ class AuthController extends BaseApiController
             $user->forceFill(['locked_until' => null, 'locked_at' => null])->save();
         }
 
-        // NEW: a customer (or any non-fundi) account must not sign in to the Fundi app.
-        // Checked only AFTER the password is correct, so it reveals nothing to strangers.
-        if ($this->isFundiAppRequest($request) && $this->isNonFundiAccount($user)) {
-            $this->logAudit(
-                'login_blocked_customer_on_fundi_app',
-                'auth',
-                $user->id,
-                "Customer account tried to log in to the Fundi app: {$login}"
-            );
-
-            return $this->forbidden($this->customerOnFundiAppMessage($user));
-        }
-
         if (is_null($user->email_verified_at) && is_null($user->phone_verified_at)) {
             return $this->forbidden('Please verify your account first.');
         }
@@ -603,10 +580,7 @@ class AuthController extends BaseApiController
     {
         $this->ensureNotRateLimited('quick-login:' . $request->ip(), 30, 60);
 
-        $request->validate([
-            'fcm_token' => 'nullable|string|max:255',
-            'app'       => 'nullable|string|max:20', // NEW: 'fundi' from the Fundi app
-        ]);
+        $request->validate(['fcm_token' => 'nullable|string|max:255']);
 
         $user    = $request->user();
         $current = $user?->currentAccessToken();
@@ -623,11 +597,6 @@ class AuthController extends BaseApiController
                     : 'Account temporarily locked. Try again later.',
                 429
             );
-        }
-
-        // NEW: customer account on the Fundi app (checked before any token is rotated).
-        if ($this->isFundiAppRequest($request) && $this->isNonFundiAccount($user)) {
-            return $this->forbidden($this->customerOnFundiAppMessage($user));
         }
 
         if (!$user->is_active || $user->status !== 'active') {
@@ -1241,30 +1210,6 @@ class AuthController extends BaseApiController
                 Log::warning('Deferred task failed', ['error' => $e->getMessage()]);
             }
         });
-    }
-
-    /**
-     * NEW: true when the request comes from the Fundi (technician) app.
-     * The app sends `app=fundi`, and its User-Agent starts with "FundiApp".
-     */
-    private function isFundiAppRequest(Request $request): bool
-    {
-        return strtolower((string) $request->input('app')) === 'fundi'
-            || str_contains((string) $request->userAgent(), 'FundiApp');
-    }
-
-    /** NEW: a real account that is not a fundi (customer, admin, ...). */
-    private function isNonFundiAccount(?User $user): bool
-    {
-        return $user !== null && !$user->hasRole('FUNDI');
-    }
-
-    /** NEW: localized "you are registered as a customer" message. */
-    private function customerOnFundiAppMessage(User $user): string
-    {
-        return $user->locale === 'sw'
-            ? self::CUSTOMER_ON_FUNDI_APP_SW
-            : self::CUSTOMER_ON_FUNDI_APP_EN;
     }
 
     /**
