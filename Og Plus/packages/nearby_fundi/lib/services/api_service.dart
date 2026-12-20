@@ -45,10 +45,6 @@ class ApiService {
 
   Dio get dio => _dio;
 
-  /// Tells the server which app is calling. A fundi account is refused
-  /// on the customer app with a clear message.
-  static const String _appId = 'customer';
-
   /// Endpoints that are used while logged out. A 401 here means "wrong
   /// credentials", not "session expired", and no token must be attached.
   /// '/v1/auth/quick-login' also matches '/v1/auth/quick-login/forget'.
@@ -151,7 +147,6 @@ class ApiService {
       _post('/v1/auth/login', data: {
         'email': identifier,
         'password': password,
-        'app': _appId,
         if (rememberMe) 'remember_me': true,
       });
 
@@ -163,7 +158,6 @@ class ApiService {
       final res = await _dio.post(
         '/v1/auth/quick-login',
         data: {
-          'app': _appId,
           if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
         options: Options(
@@ -196,7 +190,6 @@ class ApiService {
   Future<ApiResponse> loginWithGoogle(String idToken, {String? fcmToken}) =>
       _post('/v1/auth/google', data: {
         'id_token': idToken,
-        'app': _appId,
         if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
       });
 
@@ -208,7 +201,6 @@ class ApiService {
   }) =>
       _post('/v1/auth/apple', data: {
         'identity_token': identityToken,
-        'app': _appId,
         if (nonce != null && nonce.isNotEmpty) 'nonce': nonce,
         if (name != null && name.isNotEmpty) 'name': name,
         if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
