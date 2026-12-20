@@ -19,46 +19,52 @@ class $AssetsImagesGen {
   const $AssetsImagesGen();
 
   final $AssetsAppsGen apps = const $AssetsAppsGen();
-  final AssetGenImage appIcon =
-      const AssetGenImage('assets/images/app_icon.png');
-  final AssetGenImage appIconForeground =
-      const AssetGenImage('assets/images/app_icon_foreground.png');
-  final AssetGenImage englishflug =
-      const AssetGenImage('assets/images/englishflug.png');
-  final AssetGenImage homeimg =
-      const AssetGenImage('assets/images/homeimg.png');
+  final AssetGenImage appIcon = const AssetGenImage(
+    'assets/images/app_icon.png',
+  );
+  final AssetGenImage appIconForeground = const AssetGenImage(
+    'assets/images/app_icon_foreground.png',
+  );
+  final AssetGenImage englishflug = const AssetGenImage(
+    'assets/images/englishflug.png',
+  );
+  final AssetGenImage homeimg = const AssetGenImage(
+    'assets/images/homeimg.png',
+  );
   final AssetGenImage ogplus = const AssetGenImage('assets/images/ogplus.png');
-  final AssetGenImage sliderimg =
-      const AssetGenImage('assets/images/sliderimg.png');
   final AssetGenImage tzflug = const AssetGenImage('assets/images/tzflug.png');
 }
 
 class $AssetsAppsGen {
   const $AssetsAppsGen();
 
-  final AssetGenImage dalaliOnline =
-      const AssetGenImage('assets/images/apps/dalali_online.png');
-  final AssetGenImage dumaApp =
-      const AssetGenImage('assets/images/apps/duma_app.png');
-  final AssetGenImage fundiApp =
-      const AssetGenImage('assets/images/apps/fundi_app.png');
-  final AssetGenImage hamaChapChap =
-      const AssetGenImage('assets/images/apps/hama_chap_chap.png');
-  final AssetGenImage idDocuments =
-      const AssetGenImage('assets/images/apps/id_documents.png');
-  final AssetGenImage keys = const AssetGenImage('assets/images/apps/keys.png');
-  final AssetGenImage laundry =
-      const AssetGenImage('assets/images/apps/laundry.png');
-  final AssetGenImage msosiChapChap =
-      const AssetGenImage('assets/images/apps/msosi_chap_chap.png');
-  final AssetGenImage nearbyfundi =
-      const AssetGenImage('assets/images/apps/nearbyfundi.png');
-  final AssetGenImage nimepoteza =
-      const AssetGenImage('assets/images/apps/nimepoteza.png');
-  final AssetGenImage oshaPapoHapo =
-      const AssetGenImage('assets/images/apps/osha_papo_hapo.png');
-  final AssetGenImage safaripoa =
-      const AssetGenImage('assets/images/apps/safaripoa.png');
+  final AssetGenImage dalaliOnline = const AssetGenImage(
+    'assets/images/apps/dalali_online.png',
+  );
+  final AssetGenImage dumaApp = const AssetGenImage(
+    'assets/images/apps/duma_app.png',
+  );
+  final AssetGenImage fundiApp = const AssetGenImage(
+    'assets/images/apps/fundi_app.png',
+  );
+  final AssetGenImage hamaChapChap = const AssetGenImage(
+    'assets/images/apps/hama_chap_chap.png',
+  );
+  final AssetGenImage laundry = const AssetGenImage(
+    'assets/images/apps/laundry.png',
+  );
+  final AssetGenImage msosiChapChap = const AssetGenImage(
+    'assets/images/apps/msosi_chap_chap.png',
+  );
+  final AssetGenImage nearbyfundi = const AssetGenImage(
+    'assets/images/apps/nearbyfundi.png',
+  );
+  final AssetGenImage oshaPapoHapo = const AssetGenImage(
+    'assets/images/apps/osha_papo_hapo.png',
+  );
+  final AssetGenImage safaripoa = const AssetGenImage(
+    'assets/images/apps/safaripoa.png',
+  );
 }
 
 class $AssetsGoogleFontsGen {
@@ -146,15 +152,8 @@ class AssetGenImage {
     );
   }
 
-  ImageProvider provider({
-    AssetBundle? bundle,
-    String? package,
-  }) {
-    return AssetImage(
-      _assetName,
-      bundle: bundle,
-      package: package,
-    );
+  ImageProvider provider({AssetBundle? bundle, String? package}) {
+    return AssetImage(_assetName, bundle: bundle, package: package);
   }
 
   Widget custom({

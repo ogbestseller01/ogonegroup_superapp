@@ -14,7 +14,7 @@
       },
       "oauth_client": [
         {
-          "client_id": "911035937686-cqi341oqv9n22j6jtu9lh52fdai51ot3.apps.googleusercontent.com",
+          "client_id": "911035937686-0060npubekah8kl8d3qldq2539tr3u2m.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
@@ -27,7 +27,7 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "911035937686-cqi341oqv9n22j6jtu9lh52fdai51ot3.apps.googleusercontent.com",
+              "client_id": "911035937686-0060npubekah8kl8d3qldq2539tr3u2m.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
@@ -43,7 +43,7 @@
       },
       "oauth_client": [
         {
-          "client_id": "911035937686-cqi341oqv9n22j6jtu9lh52fdai51ot3.apps.googleusercontent.com",
+          "client_id": "911035937686-0060npubekah8kl8d3qldq2539tr3u2m.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
@@ -56,7 +56,7 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "911035937686-cqi341oqv9n22j6jtu9lh52fdai51ot3.apps.googleusercontent.com",
+              "client_id": "911035937686-0060npubekah8kl8d3qldq2539tr3u2m.apps.googleusercontent.com",
               "client_type": 3
             }
           ]
@@ -72,7 +72,39 @@
       },
       "oauth_client": [
         {
-          "client_id": "911035937686-cqi341oqv9n22j6jtu9lh52fdai51ot3.apps.googleusercontent.com",
+          "client_id": "911035937686-0fqts7kdbg1ij0tn0vkn9hdv308nnt6b.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ogonegroup.ogplusapp",
+            "certificate_hash": "a761176a91ab13aa8aafca5b0a7b42fd8a2d4c92"
+          }
+        },
+        {
+          "client_id": "911035937686-aov961p56se723ongnhtc084m1hjdodl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ogonegroup.ogplusapp",
+            "certificate_hash": "eb7e6d46b61f37c3b1cd36efe1d80d90797db885"
+          }
+        },
+        {
+          "client_id": "911035937686-jr8iqh79iiko101svbmlvh657gtvh36m.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ogonegroup.ogplusapp",
+            "certificate_hash": "a9ca9b694bbf17ab9b993031a0b775a3ac4505b5"
+          }
+        },
+        {
+          "client_id": "911035937686-ll3em7oe19tb4k4b3fbutd5s56b49dba.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.ogonegroup.ogplusapp",
+            "certificate_hash": "6ebca390258514294b3b2e6c221331f82dea8731"
+          }
+        },
+        {
+          "client_id": "911035937686-0060npubekah8kl8d3qldq2539tr3u2m.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
@@ -85,7 +117,7 @@
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "911035937686-cqi341oqv9n22j6jtu9lh52fdai51ot3.apps.googleusercontent.com",
+              "client_id": "911035937686-0060npubekah8kl8d3qldq2539tr3u2m.apps.googleusercontent.com",
               "client_type": 3
             }
           ]

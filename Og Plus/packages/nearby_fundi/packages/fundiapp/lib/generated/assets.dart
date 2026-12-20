@@ -30,28 +30,17 @@ class $AssetsIconsGen {
     'assets/icons/mixx_by_yas.png',
   );
   final AssetGenImage mpesa = const AssetGenImage('assets/icons/mpesa.png');
-  final AssetGenImage nearby = const AssetGenImage('assets/icons/nearby.png');
   final AssetGenImage nearbyfundiLogov1 = const AssetGenImage(
     'assets/icons/nearbyfundi-logov1.png',
-  );
-  final AssetGenImage nearbyfundiLogov2 = const AssetGenImage(
-    'assets/icons/nearbyfundi-logov2.png',
-  );
-  final AssetGenImage nearbylogo = const AssetGenImage(
-    'assets/icons/nearbylogo.png',
   );
 }
 
 class $AssetsImagesGen {
   const $AssetsImagesGen();
 
-  final AssetGenImage backimg = const AssetGenImage(
-    'assets/images/backimg.jpg',
-  );
   final AssetGenImage englishflug = const AssetGenImage(
     'assets/images/englishflug.png',
   );
-  final AssetGenImage home = const AssetGenImage('assets/images/home.jpg');
   final AssetGenImage nearbyfundiLogov1 = const AssetGenImage(
     'assets/images/nearbyfundi-logov1.png',
   );

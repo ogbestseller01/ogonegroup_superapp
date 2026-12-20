@@ -160,6 +160,8 @@ class ApiService {
   }
 
   /// Password login. [rememberMe] asks the server for a 30-day remember token.
+  /// `app: 'fundi'` tells the server this is the Fundi app, so a customer
+  /// account is refused with a clear message.
   Future<ApiResponse> login(
       String identifier,
       String password, {
@@ -168,6 +170,7 @@ class ApiService {
       _post('/v1/auth/login', data: {
         'email': identifier,
         'password': password,
+        'app': 'fundi',
         if (rememberMe) 'remember_me': true,
       });
 
@@ -177,6 +180,7 @@ class ApiService {
       _post(
         '/v1/auth/quick-login',
         data: {
+          'app': 'fundi',
           if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
         },
         headers: {'Authorization': 'Bearer $rememberToken'},

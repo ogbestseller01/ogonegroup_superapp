@@ -23,6 +23,7 @@ enum AuthIssue {
   loginFailed,
   network,
   notFundiAccount,
+  customerAccount, // NEW: email / phone belongs to a customer account
   savedLoginInvalid,
   sessionExpired,
   registrationExpired,
@@ -189,6 +190,9 @@ class AuthProvider extends ChangeNotifier {
 
   /// Password login. [rememberMe] asks the server for a 30-day remember
   /// token that is stored securely for one-tap login.
+  ///
+  /// A customer account gets a 403 from the server with a clear message
+  /// ("You are registered as a customer..."); [_fail] keeps that message.
   Future<bool> login(
       String identifier,
       String password, {
@@ -628,7 +632,13 @@ class AuthProvider extends ChangeNotifier {
       return _draftId;
     }
 
+    // A customer's email / phone: the server message says
+    // "registered as a customer"; it is shown as it is (localized text
+    // is mapped by AuthIssue.customerAccount where the UI uses issue).
     _fail(res);
+    if (_issue == null && _isCustomerConflict(res.message)) {
+      _issue = AuthIssue.customerAccount;
+    }
     _setLoading(false);
     return null;
   }
@@ -1004,8 +1014,10 @@ class AuthProvider extends ChangeNotifier {
     }
 
     // A customer account must never sign in to the fundi app.
+    // (Safety net: the server already refuses it with a 403.)
     if (!_hasFundiRole(data)) {
-      _issue = AuthIssue.notFundiAccount;
+      _error = null;
+      _issue = AuthIssue.customerAccount;
       return false;
     }
 
@@ -1144,9 +1156,17 @@ class AuthProvider extends ChangeNotifier {
   // PRIVATE: error helpers
   // ══════════════════════════════════════════════════════════
 
+  /// NEW: true when the server says the email / phone is a customer account.
+  bool _isCustomerConflict(String? raw) =>
+      (raw ?? '').toLowerCase().contains('registered as a customer');
+
   AuthIssue _issueForSubmit(String? raw) {
     final lower = (raw ?? '').toLowerCase();
 
+    // NEW: email / phone belongs to a customer account.
+    if (lower.contains('registered as a customer')) {
+      return AuthIssue.customerAccount;
+    }
     if (lower.contains('phone number is already registered') ||
         lower.contains('phone number already registered')) {
       return AuthIssue.phoneTaken;

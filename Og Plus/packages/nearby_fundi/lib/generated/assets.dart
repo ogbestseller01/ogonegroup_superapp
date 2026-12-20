@@ -12,23 +12,27 @@ class Assets {
 class $AssetsIconsGen {
   const $AssetsIconsGen();
 
-  final AssetGenImage appIcon =
-      const AssetGenImage('assets/icons/app_icon.png');
-  final AssetGenImage appIconForeground =
-      const AssetGenImage('assets/icons/app_icon_foreground.png');
-  final AssetGenImage appleSignin =
-      const AssetGenImage('assets/icons/apple_signin.png');
-  final AssetGenImage googleLogo =
-      const AssetGenImage('assets/icons/google_logo.png');
-  final AssetGenImage googleSignin =
-      const AssetGenImage('assets/icons/google_signin.png');
-  final AssetGenImage nearby = const AssetGenImage('assets/icons/nearby.png');
-  final AssetGenImage nearbyfundiLogo =
-      const AssetGenImage('assets/icons/nearbyfundi-logo.png');
-  final AssetGenImage nearbylogo =
-      const AssetGenImage('assets/icons/nearbylogo.png');
-  final AssetGenImage ogonegrouplogo =
-      const AssetGenImage('assets/icons/ogonegrouplogo.png');
+  final AssetGenImage appIcon = const AssetGenImage(
+    'assets/icons/app_icon.png',
+  );
+  final AssetGenImage appIconForeground = const AssetGenImage(
+    'assets/icons/app_icon_foreground.png',
+  );
+  final AssetGenImage appleSignin = const AssetGenImage(
+    'assets/icons/apple_signin.png',
+  );
+  final AssetGenImage googleLogo = const AssetGenImage(
+    'assets/icons/google_logo.png',
+  );
+  final AssetGenImage googleSignin = const AssetGenImage(
+    'assets/icons/google_signin.png',
+  );
+  final AssetGenImage nearbyfundiLogo = const AssetGenImage(
+    'assets/icons/nearbyfundi-logo.png',
+  );
+  final AssetGenImage ogonegrouplogo = const AssetGenImage(
+    'assets/icons/ogonegrouplogo.png',
+  );
 }
 
 class AssetGenImage {
@@ -92,15 +96,8 @@ class AssetGenImage {
     );
   }
 
-  ImageProvider provider({
-    AssetBundle? bundle,
-    String? package,
-  }) {
-    return AssetImage(
-      _assetName,
-      bundle: bundle,
-      package: package,
-    );
+  ImageProvider provider({AssetBundle? bundle, String? package}) {
+    return AssetImage(_assetName, bundle: bundle, package: package);
   }
 
   Widget custom({
