@@ -10,13 +10,8 @@ use Throwable;
 
 /**
  * Sends the "your fundi account is approved" message on every channel:
- *   1. In-app notification (notifications table) + FCM push
- *   2. SMS   (via SmsNotificationService → RafikiSMS, logged in sms_logs)
- *   3. Email (via the FundiAccountApproved notification + Blade view)
- *
- * Call it AFTER the approval transaction has committed. Every channel is
- * wrapped in its own try/catch, so one failing channel never blocks the
- * others and never undoes the approval.
+ * in-app + FCM push, SMS and email. Call it AFTER the approval has committed.
+ * A failing channel never blocks the others or undoes the approval.
  */
 class ApprovalNotificationService
 {
@@ -29,7 +24,7 @@ class ApprovalNotificationService
     /**
      * Accepts both call styles:
      *   notifyApproved($user, $technicianId, 'approved')
-     *   notifyApproved($user, null, $technicianId, 'verified')   // TechnicianController
+     *   notifyApproved($user, null, $technicianId, 'verified')
      *
      * @return array{in_app: bool, sms: bool, email: bool}
      */
@@ -49,14 +44,11 @@ class ApprovalNotificationService
 
         $title = $verified ? 'Account Verified 🎉' : 'Account Approved 🎉';
         $type  = $verified ? 'technician_verified' : 'technician_approved';
-
-        $verb = $verified ? 'verified' : 'approved';
-        $body = "Your fundi account has been {$verb}! " . self::LOGIN_HINT;
-
-        $data = ['technician_id' => $technicianId];
+        $verb  = $verified ? 'verified' : 'approved';
+        $body  = "Your fundi account has been {$verb}! " . self::LOGIN_HINT;
 
         $result = [
-            'in_app' => $this->sendInApp($user, $title, $body, $type, $data),
+            'in_app' => $this->sendInApp($user, $title, $body, $type, ['technician_id' => $technicianId]),
             'sms'    => $this->sendSms($user),
             'email'  => $this->sendEmail($user),
         ];
@@ -66,26 +58,30 @@ class ApprovalNotificationService
         return $result;
     }
 
-    // ──────────────────────────────────────────────
-    // CHANNELS
-    // ──────────────────────────────────────────────
+    /** A token saved when the user was first created is not linked automatically. */
+    protected function linkDeviceToken(User $user): void
+    {
+        try {
+            if ($user->fcm_device_token) {
+                $user->linkSuperAppToken($user->fcm_device_token);
+            }
+        } catch (Throwable $e) {
+            Log::warning('Approval token link failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+        }
+    }
 
-    /** In-app row + FCM push. Title/body are sanitized: never empty or numeric. */
+    /** In-app row + FCM push. */
     protected function sendInApp(User $user, string $title, string $body, string $type, array $data): bool
     {
         try {
-            $cleanTitle = (trim($title) !== '' && !is_numeric($title))
-                ? trim($title) : config('app.name', 'NearbyFundi');
-
-            $cleanBody = (trim($body) !== '' && !is_numeric($body))
-                ? trim($body) : 'You have a new update. ' . self::LOGIN_HINT;
+            $this->linkDeviceToken($user);
 
             $notification = Notification::create([
                 'user_id' => $user->id,
-                'title'   => $cleanTitle,
-                'body'    => $cleanBody,
+                'title'   => $title,
+                'body'    => $body,
                 'type'    => $type,
-                'data'    => json_encode($data),
+                'data'    => $data, // the model casts this to JSON itself
                 'is_read' => false,
             ]);
 
@@ -126,7 +122,7 @@ class ApprovalNotificationService
         }
 
         try {
-            $user->notify(new FundiAccountApproved()); // 1-day trial, matches the SMS
+            $user->notify(new FundiAccountApproved());
             return true;
         } catch (Throwable $e) {
             Log::error('Approval email failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
