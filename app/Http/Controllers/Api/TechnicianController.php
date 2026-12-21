@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Mail\OtpMail;
 use App\Models\FailedLoginAttempt;
 use App\Models\Otp;
 use App\Models\RegistrationDraft;
@@ -1523,7 +1524,54 @@ class TechnicianController extends BaseApiController
         ]);
         $transient->id = null;
 
-        return $this->deliverVerificationOtp($transient, $otp, $plainOtp, $otpDelivery);
+        $result = $this->deliverVerificationOtp($transient, $otp, $plainOtp, $otpDelivery);
+
+        return $this->emailDraftOtp($draft, $plainOtp, $result);
+    }
+
+    /**
+     * Emails the code too, when the fundi gave an email and it was not
+     * already emailed. Never throws: a mail problem must not block sign-up.
+     */
+    private function emailDraftOtp(RegistrationDraft $draft, string $plainOtp, array $result): array
+    {
+        if (empty($draft->email) || !empty($result['email_sent'])) {
+            return $result;
+        }
+
+        try {
+            // url is null: a draft has no User row yet, so a verify link would fail.
+            Mail::to($draft->email)->send(new OtpMail(
+                $plainOtp,
+                $draft->email,
+                $draft->name,
+                'email_verification',
+                null,
+                10
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Fundi OTP email failed', [
+                'draft_id' => $draft->id,
+                'error'    => $e->getMessage(),
+            ]);
+
+            return $result;
+        }
+
+        $result['email_sent']      = true;
+        $result['failed_channels'] = array_values(array_diff($result['failed_channels'], ['email']));
+
+        if (!$result['success']) {
+            $result['success']         = true;
+            $result['status']          = 'sent';
+            $result['primary_channel'] = 'email';
+            $result['primary_sent_to'] = $draft->email;
+            $result['message']         = "A verification code has been sent to your email ({$draft->email}).";
+        } elseif ($result['sms_sent']) {
+            $result['message'] = 'A verification code has been sent to your phone and email.';
+        }
+
+        return $result;
     }
 
     // ═══════════════════════════════════════════════════════
@@ -1715,7 +1763,7 @@ class TechnicianController extends BaseApiController
     {
         return response()->json([
             'success' => false,
-            'message' => 'A technician account is already registered on this device. Please sign in.',
+            'message' => 'A technician account is already registered on this device. Please sign in or contact OG Plus support for assistance.',
             'data'    => ['code' => 'fingerprint_already_registered'],
         ], 409);
     }

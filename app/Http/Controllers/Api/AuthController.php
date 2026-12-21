@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Mail\CustomerOtpMail; // CHANGED
+use App\Mail\OtpMail;
 use App\Models\User;
 use App\Models\Otp;
 use App\Models\FailedLoginAttempt;
@@ -16,7 +17,7 @@ use App\Services\GeocodingService;
 use App\Services\LoginNotificationService;
 use App\Services\UnlockNotificationService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache; // needed for the failed-login counter
+use Illuminate\Support\Facades\Cache; 
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -229,9 +230,12 @@ class AuthController extends BaseApiController
             $technician = Technician::create($technicianData);
             $technician->services()->sync($data['service_ids']);
 
-            $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery);
+            $otpMeta  = [];
+            $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery, $otpMeta);
 
             DB::commit();
+
+            $delivery = $this->sendFundiOtpEmail($user, $delivery, $otpMeta);
 
             $this->logAudit('register_fundi', 'auth', $user->id, "Fundi registered: {$user->email}");
 
@@ -278,7 +282,12 @@ class AuthController extends BaseApiController
             return $this->errorResponse('Please wait at least 1 minute before requesting another OTP.', 429);
         }
 
-        $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery);
+        $otpMeta  = [];
+        $delivery = $this->issueVerificationOtp($user, $request, $otpDelivery, $otpMeta);
+
+        if ($user->hasRole('FUNDI')) {
+            $delivery = $this->sendFundiOtpEmail($user, $delivery, $otpMeta);
+        }
 
         $this->logAudit('resend_otp', 'auth', $user->id, 'OTP resent');
 
@@ -1309,6 +1318,46 @@ class AuthController extends BaseApiController
             ));
         } catch (\Throwable $e) {
             Log::warning('Customer OTP email failed', [
+                'user_id' => $user->id,
+                'error'   => $e->getMessage(),
+            ]);
+
+            return $delivery;
+        }
+
+        $delivery['email_sent'] = true;
+
+        if (!($delivery['success'] ?? false)) {
+            $delivery['success']     = true;
+            $delivery['channel']     = 'email';
+            $delivery['otp_sent_to'] = $user->email;
+            $delivery['message']     = "A verification code has been sent to your email ({$user->email}).";
+        }
+
+        return $delivery;
+    }
+
+    /**
+     * Emails the verification code to a fundi, unless it was already emailed.
+     * Never throws: a mail problem must not break sign-up.
+     */
+    private function sendFundiOtpEmail(User $user, array $delivery, array $meta): array
+    {
+        if (empty($user->email) || empty($meta['plain']) || !empty($delivery['email_sent'])) {
+            return $delivery;
+        }
+
+        try {
+            Mail::to($user->email)->send(new OtpMail(
+                (string) $meta['plain'],
+                (string) $user->email,
+                (string) $user->name,
+                'email_verification',
+                $meta['url'] ?? null,
+                self::OTP_MINUTES
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Fundi OTP email failed', [
                 'user_id' => $user->id,
                 'error'   => $e->getMessage(),
             ]);

@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Mail\FundiAccountApprovedMail;
 use App\Models\Notification;
 use App\Models\User;
-use App\Notifications\FundiAccountApproved;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
@@ -122,7 +123,7 @@ class ApprovalNotificationService
         }
 
         try {
-            $user->notify(new FundiAccountApproved());
+            Mail::to($user->email)->send(new FundiAccountApprovedMail((string) $user->name));
             return true;
         } catch (Throwable $e) {
             Log::error('Approval email failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
