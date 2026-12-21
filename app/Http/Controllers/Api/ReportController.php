@@ -240,7 +240,21 @@ class ReportController extends BaseApiController
             'general'     => Technician::query()->with(['user', 'services']),
         };
 
-        $query->whereBetween('created_at', [$start, $end]);
+        if ($type === 'general') {
+            // General (Technician Activity):
+            // include technicians created in the range OR having activity in the range.
+            $query->where(function ($q) use ($start, $end) {
+                $q->whereBetween('technicians.created_at', [$start, $end])
+                    ->orWhereHas('jobs', fn ($j) => $j->whereBetween('jobs.created_at', [$start, $end]))
+                    ->orWhereHas('jobs.tickets', fn ($t) => $t->whereBetween('tickets.created_at', [$start, $end]))
+                    ->orWhereIn('technicians.id', ServiceRequest::query()
+                        ->whereNotNull('technician_id')
+                        ->whereBetween('created_at', [$start, $end])
+                        ->select('technician_id'));
+            });
+        } else {
+            $query->whereBetween('created_at', [$start, $end]);
+        }
 
         if ($status && $status !== 'all') {
             $query->where($this->statusColumn($type), $status);
@@ -384,7 +398,7 @@ class ReportController extends BaseApiController
         $date = fn ($row) => optional($row->created_at)->format('Y-m-d H:i');
 
         if ($type === 'general') {
-            return $this->generalExportData($rows, $date);
+            return $this->generalExportData($rows, $date, $start, $end);
         }
 
         if ($type === 'customers') {
@@ -428,30 +442,42 @@ class ReportController extends BaseApiController
     }
 
     /**
-     * General report — Verification, Email, Phone and Online removed.
+     * General report — Request Descriptions removed.
+     * Columns: No., Technician, Area, Rating, Services Offered,
+     *          Requests, Jobs, Job Numbers, Tickets, Reviews,
+     *          Avg Review, Posts, Portfolios, Created At
      */
-    private function generalExportData($rows, \Closure $date): array
+    private function generalExportData($rows, \Closure $date, Carbon $start, Carbon $end): array
     {
         $techIds = $rows->pluck('id')->all();
 
         $requestsByTech   = ServiceRequest::whereIn('technician_id', $techIds)
+            ->whereBetween('created_at', [$start, $end])
             ->orderBy('created_at', 'desc')->get()->groupBy('technician_id');
 
         $jobsByTech       = Job::whereIn('technician_id', $techIds)
+            ->whereBetween('created_at', [$start, $end])
             ->orderBy('created_at', 'desc')->get()->groupBy('technician_id');
 
         $ticketsByTech    = Ticket::whereHas('job', fn ($q) => $q->whereIn('technician_id', $techIds))
+            ->whereBetween('created_at', [$start, $end])
             ->with('job:id,technician_id')
             ->orderBy('created_at', 'desc')->get()
             ->groupBy(fn ($t) => optional($t->job)->technician_id);
 
-        $reviewsByTech    = Review::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
-        $postsByTech      = Post::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
-        $portfoliosByTech = Portfolio::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
+        $reviewsByTech    = Review::whereIn('technician_id', $techIds)
+            ->whereBetween('created_at', [$start, $end])->get()->groupBy('technician_id');
 
+        $postsByTech      = Post::whereIn('technician_id', $techIds)
+            ->whereBetween('created_at', [$start, $end])->get()->groupBy('technician_id');
+
+        $portfoliosByTech = Portfolio::whereIn('technician_id', $techIds)
+            ->whereBetween('created_at', [$start, $end])->get()->groupBy('technician_id');
+
+        // Request Descriptions removed
         $headers = [
             'No.', 'Technician', 'Area', 'Rating',
-            'Services Offered', 'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers',
+            'Services Offered', 'Requests', 'Jobs', 'Job Numbers',
             'Tickets', 'Reviews', 'Avg Review', 'Posts', 'Portfolios', 'Created At',
         ];
 
@@ -466,10 +492,9 @@ class ReportController extends BaseApiController
             $posts      = $postsByTech->get($row->id, collect());
             $portfolios = $portfoliosByTech->get($row->id, collect());
 
-            $services            = $row->services->pluck('name')->implode(', ') ?: '-';
-            $requestDescriptions = $requests->map(fn ($r) => "[{$r->status}] " . ($r->description ?: '-'))->implode(' | ');
-            $jobNumbers          = $jobs->map(fn ($j) => "{$j->job_number} ({$j->status})")->implode(', ');
-            $avgRating           = $reviews->count() > 0 ? round($reviews->avg('rating'), 2) : 0;
+            $services   = $row->services->pluck('name')->implode(', ') ?: '-';
+            $jobNumbers = $jobs->map(fn ($j) => "{$j->job_number} ({$j->status})")->implode(', ');
+            $avgRating  = $reviews->count() > 0 ? round($reviews->avg('rating'), 2) : 0;
 
             return [
                 $i + 1,
@@ -478,7 +503,6 @@ class ReportController extends BaseApiController
                 $row->rating ?? 0,
                 $services,
                 $requests->count(),
-                $requestDescriptions ?: '-',
                 $jobs->count(),
                 $jobNumbers ?: '-',
                 $tickets->count(),
@@ -563,14 +587,11 @@ class ReportController extends BaseApiController
         ];
     }
 
-    /**
-     * Stream CSV directly (fixes 500 on CSV export).
-     */
     private function streamCsv($rows, array $headers, string $filename, callable $mapRow)
     {
         return response()->streamDownload(function () use ($rows, $headers, $mapRow) {
             $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
+            fwrite($handle, "\xEF\xBB\xBF");
             fputcsv($handle, $headers);
 
             foreach ($rows as $index => $row) {
@@ -583,9 +604,6 @@ class ReportController extends BaseApiController
         ]);
     }
 
-    /**
-     * Stream XLSX directly (fixes 500 on Excel export).
-     */
     private function streamExcel($rows, array $headers, string $filename, callable $mapRow)
     {
         $spreadsheet = new Spreadsheet();
