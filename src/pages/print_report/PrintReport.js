@@ -30,24 +30,41 @@ const tOr = (t, key, fallback) => {
     return (!v || v === key) ? fallback : v;
 };
 
-// Column sizing config — prevents columns from collapsing into vertical letters
+// Screen sizing + print percentage width (16 columns for general, sum = 100%)
 const getColumnMeta = (label) => {
     const l = String(label || '');
-    if (l === 'No.') return { minWidth: 55, nowrap: true };
-    if (l === 'Technician' || l === 'Name' || l === 'Customer') return { minWidth: 160, nowrap: false };
-    if (l === 'Email') return { minWidth: 190, nowrap: false };
-    if (l === 'Phone') return { minWidth: 125, nowrap: true };
-    if (l === 'Area') return { minWidth: 170, nowrap: false };
-    if (l === 'Verification' || l === 'Verification Status' || l === 'Status') return { minWidth: 110, nowrap: true };
-    if (l === 'Online' || l === 'Active') return { minWidth: 75, nowrap: true };
-    if (l === 'Rating' || l === 'Avg Review') return { minWidth: 85, nowrap: true };
-    if (l === 'Services Offered') return { minWidth: 240, nowrap: false };
-    if (l === 'Request Descriptions') return { minWidth: 280, nowrap: false };
-    if (l === 'Job Numbers') return { minWidth: 180, nowrap: false };
-    if (l.includes('Description') || l === 'Title') return { minWidth: 220, nowrap: false };
-    if (l === 'Created At') return { minWidth: 145, nowrap: true };
-    if (['Requests', 'Jobs', 'Tickets', 'Reviews', 'Posts', 'Portfolios'].includes(l)) return { minWidth: 85, nowrap: true };
-    return { minWidth: 120, nowrap: false };
+
+    // General report (Email / Phone / Online removed)
+    if (l === 'No.') return { minWidth: 50, nowrap: true, printWidth: 3 };
+    if (l === 'Technician' || l === 'Name') return { minWidth: 150, nowrap: false, printWidth: 8 };
+    if (l === 'Area') return { minWidth: 150, nowrap: false, printWidth: 7 };
+    if (l === 'Verification' || l === 'Verification Status') return { minWidth: 100, nowrap: true, printWidth: 5 };
+    if (l === 'Status') return { minWidth: 100, nowrap: true, printWidth: 6 };
+    if (l === 'Rating') return { minWidth: 70, nowrap: true, printWidth: 4 };
+    if (l === 'Services Offered') return { minWidth: 220, nowrap: false, printWidth: 11 };
+    if (l === 'Requests') return { minWidth: 70, nowrap: true, printWidth: 4 };
+    if (l === 'Request Descriptions') return { minWidth: 260, nowrap: false, printWidth: 17 };
+    if (l === 'Jobs') return { minWidth: 60, nowrap: true, printWidth: 4 };
+    if (l === 'Job Numbers') return { minWidth: 160, nowrap: false, printWidth: 9 };
+    if (l === 'Tickets') return { minWidth: 65, nowrap: true, printWidth: 4 };
+    if (l === 'Reviews') return { minWidth: 65, nowrap: true, printWidth: 4 };
+    if (l === 'Avg Review') return { minWidth: 75, nowrap: true, printWidth: 4 };
+    if (l === 'Posts') return { minWidth: 60, nowrap: true, printWidth: 4 };
+    if (l === 'Portfolios') return { minWidth: 75, nowrap: true, printWidth: 4 };
+    if (l === 'Created At') return { minWidth: 130, nowrap: true, printWidth: 8 };
+
+    // Other domains
+    if (l === 'Email') return { minWidth: 180, nowrap: false, printWidth: 12 };
+    if (l === 'Phone') return { minWidth: 115, nowrap: true, printWidth: 8 };
+    if (l === 'Online' || l === 'Active') return { minWidth: 70, nowrap: true, printWidth: 5 };
+    if (l === 'Customer') return { minWidth: 140, nowrap: false, printWidth: 9 };
+    if (l === 'Technician') return { minWidth: 150, nowrap: false, printWidth: 8 };
+    if (l === 'Service') return { minWidth: 140, nowrap: false, printWidth: 9 };
+    if (l.includes('Description') || l === 'Title') return { minWidth: 220, nowrap: false, printWidth: 15 };
+    if (l === 'Job #' || l === 'Ticket #') return { minWidth: 120, nowrap: true, printWidth: 8 };
+    if (l === 'Requests' || l === 'Jobs') return { minWidth: 70, nowrap: true, printWidth: 5 };
+
+    return { minWidth: 110, nowrap: false, printWidth: undefined };
 };
 
 export default function PrintReport() {
@@ -197,7 +214,7 @@ export default function PrintReport() {
     const isLoading = isV12 ? v12Loading : loading;
 
     const tableMinWidth = useMemo(() => {
-        if (!columns.length) return '100%';
+        if (!columns.length) return 720;
         const total = columns.reduce((sum, col) => sum + getColumnMeta(col.label).minWidth, 0);
         return Math.max(total, 720);
     }, [columns]);
@@ -212,7 +229,22 @@ export default function PrintReport() {
     };
 
     return (
-        <Box sx={{ width: '100%', p: { xs: 1.5, sm: 2.5 }, m: 0, bgcolor: 'background.default' }}>
+        <Box
+            className="print-root"
+            sx={{
+                width: '100%',
+                p: { xs: 1.5, sm: 2.5 },
+                m: 0,
+                bgcolor: 'background.default',
+                '@media print': {
+                    width: '100% !important',
+                    maxWidth: '100% !important',
+                    p: '0 !important',
+                    m: '0 !important',
+                    bgcolor: 'white !important',
+                }
+            }}
+        >
 
             {/* Filter Bar */}
             <Paper
@@ -295,8 +327,23 @@ export default function PrintReport() {
             <Paper
                 elevation={0} className="print-container"
                 sx={{
-                    p: { xs: 4, sm: 6 }, borderRadius: 2, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', color: 'text.primary',
-                    '@media print': { bgcolor: 'white !important', color: 'black !important', border: 'none !important', boxShadow: 'none !important', p: '0 !important', m: '0 !important' }
+                    p: { xs: 4, sm: 6 },
+                    borderRadius: 2,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    bgcolor: 'background.paper',
+                    color: 'text.primary',
+                    '@media print': {
+                        bgcolor: 'white !important',
+                        color: 'black !important',
+                        border: 'none !important',
+                        boxShadow: 'none !important',
+                        borderRadius: '0 !important',
+                        p: '0 !important',
+                        m: '0 !important',
+                        width: '100% !important',
+                        maxWidth: '100% !important',
+                    }
                 }}
             >
                 {/* HEADER */}
@@ -345,17 +392,26 @@ export default function PrintReport() {
                     </Box>
                 ) : (
                     <TableContainer
+                        className="print-table-container"
                         sx={{
-                            border: '1px solid', borderColor: 'divider', borderRadius: 1,
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            borderRadius: 1,
                             overflowX: 'auto',
+                            width: '100%',
                             '@media print': {
-                                width: '100% !important',
-                                border: '1px solid #ddd !important',
+                                border: '1px solid #999 !important',
+                                borderRadius: '0 !important',
                                 overflow: 'visible !important',
+                                width: '100% !important',
+                                maxWidth: '100% !important',
+                                p: '0 !important',
+                                m: '0 !important',
                             }
                         }}
                     >
                         <Table
+                            className="print-table"
                             size="small"
                             sx={{
                                 minWidth: `${tableMinWidth}px`,
@@ -364,7 +420,9 @@ export default function PrintReport() {
                                 '@media print': {
                                     minWidth: '0 !important',
                                     width: '100% !important',
-                                    tableLayout: 'auto !important',
+                                    maxWidth: '100% !important',
+                                    tableLayout: 'fixed !important',
+                                    m: '0 !important',
                                 }
                             }}
                         >
@@ -388,13 +446,19 @@ export default function PrintReport() {
                                                     verticalAlign: 'bottom',
                                                     fontSize: '0.8rem',
                                                     '@media print': {
+                                                        width: meta.printWidth ? `${meta.printWidth}% !important` : 'auto',
+                                                        minWidth: '0 !important',
+                                                        maxWidth: 'none !important',
                                                         bgcolor: '#f5f5f5 !important',
                                                         color: 'black !important',
                                                         borderBottom: '2px solid #bbb !important',
-                                                        whiteSpace: 'normal',
-                                                        fontSize: '0.65rem',
-                                                        py: 0.75,
-                                                        px: 0.75,
+                                                        whiteSpace: 'normal !important',
+                                                        wordBreak: 'break-word !important',
+                                                        overflowWrap: 'anywhere !important',
+                                                        fontSize: '6.5pt !important',
+                                                        lineHeight: 1.15,
+                                                        py: '2px !important',
+                                                        px: '2px !important',
                                                     }
                                                 }}
                                             >
@@ -433,12 +497,18 @@ export default function PrintReport() {
                                                         wordBreak: 'normal',
                                                         overflowWrap: 'break-word',
                                                         '@media print': {
+                                                            width: meta.printWidth ? `${meta.printWidth}% !important` : 'auto',
+                                                            minWidth: '0 !important',
+                                                            maxWidth: 'none !important',
                                                             color: 'black !important',
-                                                            borderBottom: '1px solid #eee !important',
-                                                            whiteSpace: 'normal',
-                                                            fontSize: '0.65rem',
-                                                            py: 0.75,
-                                                            px: 0.75,
+                                                            borderBottom: '1px solid #ddd !important',
+                                                            whiteSpace: 'normal !important',
+                                                            wordBreak: 'break-word !important',
+                                                            overflowWrap: 'anywhere !important',
+                                                            fontSize: '6.5pt !important',
+                                                            lineHeight: 1.15,
+                                                            py: '2px !important',
+                                                            px: '2px !important',
                                                         }
                                                     }}
                                                 >
@@ -454,14 +524,14 @@ export default function PrintReport() {
                 )}
 
                 {/* FOOTER */}
-                <Box mt={5} pt={3} borderTop="1px solid" borderColor="divider" display="flex" justifyContent="space-between" alignItems="center" sx={{ '@media print': { borderTop: '1px solid #ccc !important' } }}>
+                <Box mt={5} pt={3} borderTop="1px solid" borderColor="divider" display="flex" justifyContent="space-between" alignItems="center" sx={{ '@media print': { borderTop: '1px solid #ccc !important', mt: '4mm !important', pt: '2mm !important' } }}>
                     <Box>
-                        <Typography variant="caption" color="text.secondary" sx={{ '@media print': { color: '#888 !important' } }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ '@media print': { color: '#888 !important', fontSize: '7pt !important' } }}>
                             Confidential — For Management Use Only
                         </Typography>
                     </Box>
                     <Box>
-                        <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ '@media print': { color: '#888 !important' } }}>
+                        <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ '@media print': { color: '#888 !important', fontSize: '7pt !important' } }}>
                             {t('report.totalRecords')}: <span style={{ color: 'black' }}>{rows.length}</span>
                         </Typography>
                     </Box>
@@ -471,10 +541,59 @@ export default function PrintReport() {
             {/* Print CSS */}
             <style>{`
                 @media print {
-                    .no-print, .MuiDrawer-root, header, aside, nav { display: none !important; }
-                    body, html { background: white !important; margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; }
-                    @page { size: A4 landscape; margin: 8mm; }
-                    .print-container { padding: 4mm !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+                    html, body {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        background: white !important;
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                    }
+
+                    .no-print,
+                    .MuiDrawer-root,
+                    .MuiAppBar-root,
+                    header,
+                    aside,
+                    nav {
+                        display: none !important;
+                    }
+
+                    .print-root,
+                    .print-container,
+                    .print-table-container,
+                    .print-table {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        box-sizing: border-box !important;
+                    }
+
+                    .print-container {
+                        padding: 3mm !important;
+                    }
+
+                    .print-table {
+                        table-layout: fixed !important;
+                        border-collapse: collapse !important;
+                    }
+
+                    .print-table th,
+                    .print-table td {
+                        min-width: 0 !important;
+                        max-width: none !important;
+                        white-space: normal !important;
+                        word-break: break-word !important;
+                        overflow-wrap: anywhere !important;
+                        padding: 2px !important;
+                    }
+
+                    @page {
+                        size: A4 landscape;
+                        margin: 5mm;
+                    }
                 }
             `}</style>
         </Box>
