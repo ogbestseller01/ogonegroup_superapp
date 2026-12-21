@@ -514,7 +514,8 @@ class ReportController extends BaseApiController
     }
 
     /**
-     * Customers report — Phone, Status, Active removed.
+     * Customers report — Request Descriptions and Job Numbers removed.
+     * Columns: No., Name, Email, Requests, Jobs, Created At
      */
     private function customersExportData($rows, \Closure $date): array
     {
@@ -528,24 +529,19 @@ class ReportController extends BaseApiController
 
         $headers = [
             'No.', 'Name', 'Email',
-            'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers', 'Created At',
+            'Requests', 'Jobs', 'Created At',
         ];
 
         $mapRow = function ($row, $i) use ($requestsByCustomer, $jobsByCustomer, $date) {
             $requests = $requestsByCustomer->get($row->id, collect());
             $jobs     = $jobsByCustomer->get($row->id, collect());
 
-            $requestDescriptions = $requests->map(fn ($r) => "[{$r->status}] " . ($r->description ?: '-'))->implode(' | ');
-            $jobNumbers          = $jobs->map(fn ($j) => "{$j->job_number} ({$j->status})")->implode(', ');
-
             return [
                 $i + 1,
                 $row->name,
                 $row->email,
                 $requests->count(),
-                $requestDescriptions ?: '-',
                 $jobs->count(),
-                $jobNumbers ?: '-',
                 $date($row),
             ];
         };
