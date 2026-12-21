@@ -427,6 +427,11 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, "{$type}_report_" . now()->format('Y-m-d_His')];
     }
 
+    /**
+     * General report — one row per technician combining services, requests,
+     * jobs, tickets, reviews, posts and portfolios.
+     * Email, Phone and Online removed as requested.
+     */
     private function generalExportData($rows, \Closure $date): array
     {
         $techIds = $rows->pluck('id')->all();
@@ -446,8 +451,9 @@ class ReportController extends BaseApiController
         $postsByTech      = Post::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
         $portfoliosByTech = Portfolio::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
 
+        // Email, Phone, Online removed
         $headers = [
-            'No.', 'Technician', 'Email', 'Phone', 'Area', 'Verification', 'Online', 'Rating',
+            'No.', 'Technician', 'Area', 'Verification', 'Rating',
             'Services Offered', 'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers',
             'Tickets', 'Reviews', 'Avg Review', 'Posts', 'Portfolios', 'Created At',
         ];
@@ -471,11 +477,8 @@ class ReportController extends BaseApiController
             return [
                 $i + 1,
                 $row->user->name ?? '-',
-                $row->user->email ?? '-',
-                $row->user->phone ?? '-',
                 $row->area ?? '-',
                 $row->verification_status ?? '-',
-                $row->is_online ? 'Yes' : 'No',
                 $row->rating ?? 0,
                 $services,
                 $requests->count(),
@@ -534,9 +537,6 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, 'customers_report_' . now()->format('Y-m-d_His')];
     }
 
-    /**
-     * Semantic keys (no more c0, c1) so rows contain real field names.
-     */
     private function tableData(string $type, Carbon $start, Carbon $end, ?string $status, ?string $search): array
     {
         [$headers, $rows, $mapRow] = $this->exportDataFor($type, $start, $end, $status, $search);
