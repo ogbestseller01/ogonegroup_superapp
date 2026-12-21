@@ -1,5 +1,6 @@
 // src/pages/print_report/PrintReport.jsx
 import React, { useEffect, useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
     Box, Paper, Typography, Button, TextField, MenuItem,
     Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -189,9 +190,10 @@ export default function PrintReport() {
         setV12Loading(false);
     };
 
+    // search included so the DOM (and PDF) always matches the export params
     useEffect(() => {
         fetchReport();
-    }, [domain, dateFrom, dateTo, role, status]);
+    }, [domain, dateFrom, dateTo, role, status, search]);
 
     const handleExport = async (fmt) => {
         setExporting(fmt);
@@ -254,230 +256,165 @@ export default function PrintReport() {
         }
     };
 
-    return (
-        <Box
-            className="print-root"
-            sx={{
-                width: '100%',
-                p: { xs: 1.5, sm: 2.5 },
-                m: 0,
-                bgcolor: 'background.default',
-                '@media print': {
-                    width: '100% !important',
-                    maxWidth: '100% !important',
-                    p: '0 !important',
-                    m: '0 !important',
-                    bgcolor: 'white !important',
-                }
-            }}
-        >
-
-            {/* Filter Bar */}
-            <Paper
-                elevation={0} className="no-print"
-                sx={{ width: '100%', borderRadius: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', mb: 3, p: { xs: 2, sm: 3 } }}
-            >
-                <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} spacing={2} mb={2.5}>
+    // Shared report document (used on screen AND in the print portal)
+    const renderReportDocument = () => (
+        <>
+            {/* HEADER */}
+            <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={4} pb={3} borderBottom="2px solid" borderColor="divider">
+                <Stack direction="row" spacing={2.5} alignItems="center">
+                    <img src="/logo.png" alt="OG ONE GROUP" style={{ height: 65, objectFit: 'contain' }} />
                     <Box>
-                        <Typography variant="h5" fontWeight={800} color="text.primary">{t('report.title')}</Typography>
-                        <Typography variant="body2" color="text.secondary" fontWeight={500}>{t('report.subtitle')}</Typography>
+                        <Typography variant="h5" fontWeight={900} color="text.primary" sx={{ '@media print': { color: 'black !important' }, letterSpacing: 0.5 }}>
+                            OG ONE GROUP
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ '@media print': { color: '#555 !important' } }}>
+                            Nearby Fundi Management System
+                        </Typography>
                     </Box>
-                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                        <Button variant="outlined" size="small" startIcon={<PrintIcon />} onClick={handlePrint} sx={{ borderRadius: 2, fontWeight: 600 }}>
-                            {t('report.print')}
-                        </Button>
-                        <Button variant="outlined" size="small" startIcon={<CsvIcon />} onClick={() => handleExport('csv')} disabled={exporting === 'csv'} sx={{ borderRadius: 2, fontWeight: 600 }}>
-                            {exporting === 'csv' ? t('report.exporting') : t('report.exportCsv')}
-                        </Button>
-                        <Button variant="outlined" size="small" startIcon={<ExcelIcon />} onClick={() => handleExport('xlsx')} disabled={exporting === 'xlsx'} sx={{ borderRadius: 2, fontWeight: 600 }}>
-                            {exporting === 'xlsx' ? t('report.exporting') : t('report.exportExcel')}
-                        </Button>
-                    </Stack>
                 </Stack>
-
-                <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap" useFlexGap>
-                    <TextField
-                        select size="small" value={domain} onChange={(e) => { setDomain(e.target.value); setRole(''); setStatus(''); }}
-                        sx={{ minWidth: { xs: '100%', sm: 220 }, ...selectSx }}
-                    >
-                        {DOMAINS.map(d => <MenuItem key={d.value} value={d.value}>{d.label}</MenuItem>)}
-                    </TextField>
-
-                    {domain === 'users' && (
-                        <TextField
-                            select size="small" value={role} onChange={(e) => setRole(e.target.value)}
-                            sx={{ minWidth: { xs: '100%', sm: 180 }, ...selectSx }}
-                            label="Role" InputLabelProps={{ shrink: true }}
-                        >
-                            <MenuItem value="">All Roles</MenuItem>
-                            {ROLES.map(r => <MenuItem key={r.value} value={r.value}>{r.label}</MenuItem>)}
-                        </TextField>
-                    )}
-
-                    {statusOptions && (
-                        <TextField
-                            select size="small" value={status} onChange={(e) => setStatus(e.target.value)}
-                            sx={{ minWidth: { xs: '100%', sm: 180 }, ...selectSx }}
-                            label="Status" InputLabelProps={{ shrink: true }}
-                        >
-                            <MenuItem value="">All Statuses</MenuItem>
-                            {statusOptions.map(s => (
-                                <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
-                            ))}
-                        </TextField>
-                    )}
-
-                    <TextField type="date" size="small" label={t('report.dateFrom')} InputLabelProps={{ shrink: true }} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 160 } }} />
-                    <TextField type="date" size="small" label={t('report.dateTo')} InputLabelProps={{ shrink: true }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 160 } }} />
-
-                    <TextField
-                        size="small" placeholder={t('report.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)}
-                        InputProps={{
-                            startAdornment: (<InputAdornment position="start"><SearchIcon fontSize="small" color="action" /></InputAdornment>),
-                            endAdornment: search ? (<InputAdornment position="end"><IconButton size="small" onClick={() => setSearch('')}><ClearIcon fontSize="small" /></IconButton></InputAdornment>) : null,
-                        }}
-                        sx={{ minWidth: { xs: '100%', sm: 200 }, ...selectSx }}
-                    />
-
-                    <Box flexGrow={1} />
-                    <Button
-                        variant="contained" startIcon={<RefreshIcon />} onClick={fetchReport}
-                        sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none', px: 3, boxShadow: 'none', bgcolor: colors.sea || '#0f766e', '&:hover': { bgcolor: colors.dark || '#0d5c56' } }}
-                    >
-                        {t('report.apply')}
-                    </Button>
-                </Stack>
-            </Paper>
-
-            {/* The Report Document */}
-            <Paper
-                elevation={0} className="print-container"
-                sx={{
-                    p: { xs: 4, sm: 6 },
-                    borderRadius: 2,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    bgcolor: 'background.paper',
-                    color: 'text.primary',
-                    '@media print': {
-                        bgcolor: 'white !important',
-                        color: 'black !important',
-                        border: 'none !important',
-                        boxShadow: 'none !important',
-                        borderRadius: '0 !important',
-                        p: '0 !important',
-                        m: '0 !important',
-                        width: '100% !important',
-                        maxWidth: '100% !important',
-                    }
-                }}
-            >
-                {/* HEADER */}
-                <Box display="flex" justifyContent="space-between" alignItems="flex-start" mb={4} pb={3} borderBottom="2px solid" borderColor="divider">
-                    <Stack direction="row" spacing={2.5} alignItems="center">
-                        <img src="/logo.png" alt="OG ONE GROUP" style={{ height: 65, objectFit: 'contain' }} />
-                        <Box>
-                            <Typography variant="h5" fontWeight={900} color="text.primary" sx={{ '@media print': { color: 'black !important' }, letterSpacing: 0.5 }}>
-                                OG ONE GROUP
-                            </Typography>
-                            <Typography variant="body2" color="text.secondary" sx={{ '@media print': { color: '#555 !important' } }}>
-                                Nearby Fundi Management System
-                            </Typography>
-                        </Box>
-                    </Stack>
-                    <Box textAlign="right">
-                        <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ '@media print': { color: '#666 !important' }, textTransform: 'uppercase' }}>
-                            Generated On
-                        </Typography>
-                        <Typography variant="body2" fontWeight={600} sx={{ '@media print': { color: 'black !important' } }}>
-                            {format(new Date(), 'MMMM dd, yyyy — HH:mm')}
-                        </Typography>
-                    </Box>
+                <Box textAlign="right">
+                    <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ '@media print': { color: '#666 !important' }, textTransform: 'uppercase' }}>
+                        Generated On
+                    </Typography>
+                    <Typography variant="body2" fontWeight={600} sx={{ '@media print': { color: 'black !important' } }}>
+                        {format(new Date(), 'MMMM dd, yyyy — HH:mm')}
+                    </Typography>
                 </Box>
+            </Box>
 
-                {/* TITLE BLOCK */}
-                <Box mb={4} display="flex" justifyContent="space-between" alignItems="flex-end">
-                    <Box>
-                        <Typography variant="h5" fontWeight={800} color={colors.sea || 'primary.main'} sx={{ '@media print': { color: 'black !important' }, mb: 0.5 }}>
-                            {DOMAINS.find(d => d.value === domain)?.label}
-                            {domain === 'users' && role && ` — ${ROLES.find(r => r.value === role)?.label}`}
-                            {status && ` — ${status.toUpperCase()}`}
-                        </Typography>
-                        <Typography variant="body1" color="text.secondary" sx={{ '@media print': { color: '#555 !important' } }}>
-                            Report Period: <strong>{dateFrom}</strong> to <strong>{dateTo}</strong>
-                        </Typography>
-                    </Box>
+            {/* TITLE BLOCK */}
+            <Box mb={4} display="flex" justifyContent="space-between" alignItems="flex-end">
+                <Box>
+                    <Typography variant="h5" fontWeight={800} color={colors.sea || 'primary.main'} sx={{ '@media print': { color: 'black !important' }, mb: 0.5 }}>
+                        {DOMAINS.find(d => d.value === domain)?.label}
+                        {domain === 'users' && role && ` — ${ROLES.find(r => r.value === role)?.label}`}
+                        {status && ` — ${status.toUpperCase()}`}
+                    </Typography>
+                    <Typography variant="body1" color="text.secondary" sx={{ '@media print': { color: '#555 !important' } }}>
+                        Report Period: <strong>{dateFrom}</strong> to <strong>{dateTo}</strong>
+                    </Typography>
                 </Box>
+            </Box>
 
-                {/* DATA TABLE */}
-                {isLoading ? (
-                    <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
-                ) : rows.length === 0 ? (
-                    <Box textAlign="center" py={8} border="1px dashed" borderColor="divider" borderRadius={2}>
-                        <Typography color="text.secondary">{t('report.noRecords')}</Typography>
-                    </Box>
-                ) : (
-                    <TableContainer
-                        className="print-table-container"
+            {/* DATA TABLE */}
+            {isLoading ? (
+                <Box display="flex" justifyContent="center" py={8}><CircularProgress /></Box>
+            ) : rows.length === 0 ? (
+                <Box textAlign="center" py={8} border="1px dashed" borderColor="divider" borderRadius={2}>
+                    <Typography color="text.secondary">{t('report.noRecords')}</Typography>
+                </Box>
+            ) : (
+                <TableContainer
+                    className="print-table-container"
+                    sx={{
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: 1,
+                        overflowX: 'auto',
+                        width: '100%',
+                        '@media print': {
+                            border: '1px solid #999 !important',
+                            borderRadius: '0 !important',
+                            overflow: 'visible !important',
+                            width: '100% !important',
+                            maxWidth: '100% !important',
+                            p: '0 !important',
+                            m: '0 !important',
+                        }
+                    }}
+                >
+                    <Table
+                        className="print-table"
+                        size="small"
                         sx={{
-                            border: '1px solid',
-                            borderColor: 'divider',
-                            borderRadius: 1,
-                            overflowX: 'auto',
+                            minWidth: `${tableMinWidth}px`,
                             width: '100%',
+                            tableLayout: 'auto',
                             '@media print': {
-                                border: '1px solid #999 !important',
-                                borderRadius: '0 !important',
-                                overflow: 'visible !important',
+                                minWidth: '0 !important',
                                 width: '100% !important',
                                 maxWidth: '100% !important',
-                                p: '0 !important',
+                                tableLayout: 'fixed !important',
                                 m: '0 !important',
                             }
                         }}
                     >
-                        <Table
-                            className="print-table"
-                            size="small"
-                            sx={{
-                                minWidth: `${tableMinWidth}px`,
-                                width: '100%',
-                                tableLayout: 'auto',
-                                '@media print': {
-                                    minWidth: '0 !important',
-                                    width: '100% !important',
-                                    maxWidth: '100% !important',
-                                    tableLayout: 'fixed !important',
-                                    m: '0 !important',
-                                }
-                            }}
-                        >
-                            <TableHead>
-                                <TableRow>
+                        <TableHead>
+                            <TableRow>
+                                {columns.map((col) => {
+                                    const meta = getColumnMeta(col.label);
+                                    return (
+                                        <TableCell
+                                            key={col.key}
+                                            sx={{
+                                                minWidth: `${meta.minWidth}px`,
+                                                fontWeight: 700,
+                                                bgcolor: 'action.hover',
+                                                py: 1.5,
+                                                borderBottom: '2px solid',
+                                                borderColor: 'divider',
+                                                whiteSpace: meta.nowrap ? 'nowrap' : 'normal',
+                                                wordBreak: 'normal',
+                                                overflowWrap: 'break-word',
+                                                verticalAlign: 'bottom',
+                                                fontSize: '0.8rem',
+                                                '@media print': {
+                                                    width: printWidths[col.key] || 'auto',
+                                                    minWidth: '0 !important',
+                                                    maxWidth: 'none !important',
+                                                    bgcolor: '#f5f5f5 !important',
+                                                    color: 'black !important',
+                                                    borderBottom: '2px solid #bbb !important',
+                                                    whiteSpace: 'normal !important',
+                                                    wordBreak: 'break-word !important',
+                                                    overflowWrap: 'anywhere !important',
+                                                    fontSize: '6.5pt !important',
+                                                    lineHeight: 1.15,
+                                                    py: '2px !important',
+                                                    px: '2px !important',
+                                                }
+                                            }}
+                                        >
+                                            {col.label}
+                                        </TableCell>
+                                    );
+                                })}
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                            {rows.map((row, idx) => (
+                                <TableRow
+                                    key={idx}
+                                    sx={{
+                                        '&:nth-of-type(even)': { bgcolor: 'action.hover' },
+                                        '@media print': {
+                                            pageBreakInside: 'avoid',
+                                            '&:nth-of-type(even)': { bgcolor: '#fafafa !important' }
+                                        }
+                                    }}
+                                >
                                     {columns.map((col) => {
                                         const meta = getColumnMeta(col.label);
+                                        const value = row[col.key];
                                         return (
                                             <TableCell
                                                 key={col.key}
                                                 sx={{
                                                     minWidth: `${meta.minWidth}px`,
-                                                    fontWeight: 700,
-                                                    bgcolor: 'action.hover',
                                                     py: 1.5,
-                                                    borderBottom: '2px solid',
+                                                    borderBottom: '1px solid',
                                                     borderColor: 'divider',
+                                                    verticalAlign: 'top',
+                                                    fontSize: '0.82rem',
                                                     whiteSpace: meta.nowrap ? 'nowrap' : 'normal',
                                                     wordBreak: 'normal',
                                                     overflowWrap: 'break-word',
-                                                    verticalAlign: 'bottom',
-                                                    fontSize: '0.8rem',
                                                     '@media print': {
                                                         width: printWidths[col.key] || 'auto',
                                                         minWidth: '0 !important',
                                                         maxWidth: 'none !important',
-                                                        bgcolor: '#f5f5f5 !important',
                                                         color: 'black !important',
-                                                        borderBottom: '2px solid #bbb !important',
+                                                        borderBottom: '1px solid #ddd !important',
                                                         whiteSpace: 'normal !important',
                                                         wordBreak: 'break-word !important',
                                                         overflowWrap: 'anywhere !important',
@@ -488,84 +425,153 @@ export default function PrintReport() {
                                                     }
                                                 }}
                                             >
-                                                {col.label}
+                                                {String(value ?? '—')}
                                             </TableCell>
                                         );
                                     })}
                                 </TableRow>
-                            </TableHead>
-                            <TableBody>
-                                {rows.map((row, idx) => (
-                                    <TableRow
-                                        key={idx}
-                                        sx={{
-                                            '&:nth-of-type(even)': { bgcolor: 'action.hover' },
-                                            '@media print': {
-                                                pageBreakInside: 'avoid',
-                                                '&:nth-of-type(even)': { bgcolor: '#fafafa !important' }
-                                            }
-                                        }}
-                                    >
-                                        {columns.map((col) => {
-                                            const meta = getColumnMeta(col.label);
-                                            const value = row[col.key];
-                                            return (
-                                                <TableCell
-                                                    key={col.key}
-                                                    sx={{
-                                                        minWidth: `${meta.minWidth}px`,
-                                                        py: 1.5,
-                                                        borderBottom: '1px solid',
-                                                        borderColor: 'divider',
-                                                        verticalAlign: 'top',
-                                                        fontSize: '0.82rem',
-                                                        whiteSpace: meta.nowrap ? 'nowrap' : 'normal',
-                                                        wordBreak: 'normal',
-                                                        overflowWrap: 'break-word',
-                                                        '@media print': {
-                                                            width: printWidths[col.key] || 'auto',
-                                                            minWidth: '0 !important',
-                                                            maxWidth: 'none !important',
-                                                            color: 'black !important',
-                                                            borderBottom: '1px solid #ddd !important',
-                                                            whiteSpace: 'normal !important',
-                                                            wordBreak: 'break-word !important',
-                                                            overflowWrap: 'anywhere !important',
-                                                            fontSize: '6.5pt !important',
-                                                            lineHeight: 1.15,
-                                                            py: '2px !important',
-                                                            px: '2px !important',
-                                                        }
-                                                    }}
-                                                >
-                                                    {String(value ?? '—')}
-                                                </TableCell>
-                                            );
-                                        })}
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </TableContainer>
-                )}
+                            ))}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+            )}
 
-                {/* FOOTER */}
-                <Box mt={5} pt={3} borderTop="1px solid" borderColor="divider" display="flex" justifyContent="space-between" alignItems="center" sx={{ '@media print': { borderTop: '1px solid #ccc !important', mt: '4mm !important', pt: '2mm !important' } }}>
-                    <Box>
-                        <Typography variant="caption" color="text.secondary" sx={{ '@media print': { color: '#888 !important', fontSize: '7pt !important' } }}>
-                            Confidential — For Management Use Only
-                        </Typography>
-                    </Box>
-                    <Box>
-                        <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ '@media print': { color: '#888 !important', fontSize: '7pt !important' } }}>
-                            {t('report.totalRecords')}: <span style={{ color: 'black' }}>{rows.length}</span>
-                        </Typography>
-                    </Box>
+            {/* FOOTER */}
+            <Box mt={5} pt={3} borderTop="1px solid" borderColor="divider" display="flex" justifyContent="space-between" alignItems="center" sx={{ '@media print': { borderTop: '1px solid #ccc !important', mt: '4mm !important', pt: '2mm !important' } }}>
+                <Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ '@media print': { color: '#888 !important', fontSize: '7pt !important' } }}>
+                        Confidential — For Management Use Only
+                    </Typography>
                 </Box>
-            </Paper>
+                <Box>
+                    <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ '@media print': { color: '#888 !important', fontSize: '7pt !important' } }}>
+                        {t('report.totalRecords')}: <span style={{ color: 'black' }}>{rows.length}</span>
+                    </Typography>
+                </Box>
+            </Box>
+        </>
+    );
 
-            {/* Print CSS — edge-to-edge, no sidebar offset */}
+    return (
+        <>
+            <Box
+                className="print-root screen-only"
+                sx={{
+                    width: '100%',
+                    p: { xs: 1.5, sm: 2.5 },
+                    m: 0,
+                    bgcolor: 'background.default',
+                }}
+            >
+                {/* Filter Bar */}
+                <Paper
+                    elevation={0} className="no-print"
+                    sx={{ width: '100%', borderRadius: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', mb: 3, p: { xs: 2, sm: 3 } }}
+                >
+                    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} spacing={2} mb={2.5}>
+                        <Box>
+                            <Typography variant="h5" fontWeight={800} color="text.primary">{t('report.title')}</Typography>
+                            <Typography variant="body2" color="text.secondary" fontWeight={500}>{t('report.subtitle')}</Typography>
+                        </Box>
+                        <Stack direction="row" spacing={1} flexWrap="wrap">
+                            <Button variant="outlined" size="small" startIcon={<PrintIcon />} onClick={handlePrint} sx={{ borderRadius: 2, fontWeight: 600 }}>
+                                {t('report.print')}
+                            </Button>
+                            <Button variant="outlined" size="small" startIcon={<CsvIcon />} onClick={() => handleExport('csv')} disabled={exporting === 'csv'} sx={{ borderRadius: 2, fontWeight: 600 }}>
+                                {exporting === 'csv' ? t('report.exporting') : t('report.exportCsv')}
+                            </Button>
+                            <Button variant="outlined" size="small" startIcon={<ExcelIcon />} onClick={() => handleExport('xlsx')} disabled={exporting === 'xlsx'} sx={{ borderRadius: 2, fontWeight: 600 }}>
+                                {exporting === 'xlsx' ? t('report.exporting') : t('report.exportExcel')}
+                            </Button>
+                        </Stack>
+                    </Stack>
+
+                    <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap" useFlexGap>
+                        <TextField
+                            select size="small" value={domain} onChange={(e) => { setDomain(e.target.value); setRole(''); setStatus(''); }}
+                            sx={{ minWidth: { xs: '100%', sm: 220 }, ...selectSx }}
+                        >
+                            {DOMAINS.map(d => <MenuItem key={d.value} value={d.value}>{d.label}</MenuItem>)}
+                        </TextField>
+
+                        {domain === 'users' && (
+                            <TextField
+                                select size="small" value={role} onChange={(e) => setRole(e.target.value)}
+                                sx={{ minWidth: { xs: '100%', sm: 180 }, ...selectSx }}
+                                label="Role" InputLabelProps={{ shrink: true }}
+                            >
+                                <MenuItem value="">All Roles</MenuItem>
+                                {ROLES.map(r => <MenuItem key={r.value} value={r.value}>{r.label}</MenuItem>)}
+                            </TextField>
+                        )}
+
+                        {statusOptions && (
+                            <TextField
+                                select size="small" value={status} onChange={(e) => setStatus(e.target.value)}
+                                sx={{ minWidth: { xs: '100%', sm: 180 }, ...selectSx }}
+                                label="Status" InputLabelProps={{ shrink: true }}
+                            >
+                                <MenuItem value="">All Statuses</MenuItem>
+                                {statusOptions.map(s => (
+                                    <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>
+                                ))}
+                            </TextField>
+                        )}
+
+                        <TextField type="date" size="small" label={t('report.dateFrom')} InputLabelProps={{ shrink: true }} value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 160 } }} />
+                        <TextField type="date" size="small" label={t('report.dateTo')} InputLabelProps={{ shrink: true }} value={dateTo} onChange={(e) => setDateTo(e.target.value)} sx={{ minWidth: { xs: '100%', sm: 160 } }} />
+
+                        <TextField
+                            size="small" placeholder={t('report.searchPlaceholder')} value={search} onChange={(e) => setSearch(e.target.value)}
+                            InputProps={{
+                                startAdornment: (<InputAdornment position="start"><SearchIcon fontSize="small" color="action" /></InputAdornment>),
+                                endAdornment: search ? (<InputAdornment position="end"><IconButton size="small" onClick={() => setSearch('')}><ClearIcon fontSize="small" /></IconButton></InputAdornment>) : null,
+                            }}
+                            sx={{ minWidth: { xs: '100%', sm: 200 }, ...selectSx }}
+                        />
+
+                        <Box flexGrow={1} />
+                        <Button
+                            variant="contained" startIcon={<RefreshIcon />} onClick={fetchReport}
+                            sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none', px: 3, boxShadow: 'none', bgcolor: colors.sea || '#0f766e', '&:hover': { bgcolor: colors.dark || '#0d5c56' } }}
+                        >
+                            {t('report.apply')}
+                        </Button>
+                    </Stack>
+                </Paper>
+
+                {/* On-screen report document */}
+                <Paper
+                    elevation={0} className="print-container screen-report"
+                    sx={{
+                        p: { xs: 4, sm: 6 },
+                        borderRadius: 2,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        bgcolor: 'background.paper',
+                        color: 'text.primary',
+                    }}
+                >
+                    {renderReportDocument()}
+                </Paper>
+            </Box>
+
+            {/* Print-only portal directly under <body> — not clipped by layout wrappers */}
+            {createPortal(
+                <div className="print-portal">
+                    <div className="print-page print-container">
+                        {renderReportDocument()}
+                    </div>
+                </div>,
+                document.body
+            )}
+
+            {/* Print CSS */}
             <style>{`
+                .print-portal {
+                    display: none;
+                }
+
                 @media print {
                     html, body {
                         width: 100% !important;
@@ -577,64 +583,68 @@ export default function PrintReport() {
                         print-color-adjust: exact !important;
                     }
 
-                    /* Hide everything except the report */
-                    body * {
-                        visibility: hidden !important;
-                    }
-                    .print-root,
-                    .print-root * {
-                        visibility: visible !important;
-                    }
-
-                    /* Pull the report to the very top-left of the page */
-                    .print-root {
-                        position: absolute !important;
-                        left: 0 !important;
-                        top: 0 !important;
-                        width: 100% !important;
-                        max-width: 100% !important;
-                        margin: 0 !important;
-                        padding: 0 !important;
-                        box-sizing: border-box !important;
-                    }
-
-                    .no-print,
-                    .MuiDrawer-root,
-                    .MuiAppBar-root,
-                    header,
-                    aside,
-                    nav {
+                    /* Hide the entire app (sidebar, header, screen report, portals) */
+                    body > *:not(.print-portal) {
                         display: none !important;
-                        visibility: hidden !important;
                     }
 
-                    .print-container,
-                    .print-table-container,
-                    .print-table {
+                    .print-portal {
+                        display: block !important;
+                        position: static !important;
                         width: 100% !important;
                         max-width: 100% !important;
                         margin: 0 !important;
                         padding: 0 !important;
-                        box-sizing: border-box !important;
+                        overflow: visible !important;
                     }
 
-                    .print-container {
+                    .print-page {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        margin: 0 !important;
                         padding: 3mm !important;
+                        box-sizing: border-box !important;
+                        background: white !important;
+                        color: black !important;
                     }
 
-                    .print-table {
+                    .print-portal .print-table-container {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        overflow: visible !important;
+                        border: 1px solid #999 !important;
+                        border-radius: 0 !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+
+                    .print-portal .print-table {
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        min-width: 0 !important;
                         table-layout: fixed !important;
                         border-collapse: collapse !important;
                     }
 
-                    .print-table th,
-                    .print-table td {
+                    .print-portal thead {
+                        display: table-header-group !important;
+                    }
+
+                    .print-portal tr {
+                        page-break-inside: avoid !important;
+                        break-inside: avoid !important;
+                    }
+
+                    .print-portal th,
+                    .print-portal td {
                         min-width: 0 !important;
                         max-width: none !important;
                         white-space: normal !important;
                         word-break: break-word !important;
                         overflow-wrap: anywhere !important;
                         padding: 2px !important;
+                        font-size: 6.5pt !important;
+                        line-height: 1.15 !important;
                     }
 
                     @page {
@@ -643,6 +653,6 @@ export default function PrintReport() {
                     }
                 }
             `}</style>
-        </Box>
+        </>
     );
 }
