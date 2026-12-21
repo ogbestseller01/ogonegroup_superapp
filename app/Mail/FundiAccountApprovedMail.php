@@ -2,7 +2,6 @@
 
 namespace App\Mail;
 
-use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
@@ -14,11 +13,7 @@ class FundiAccountApprovedMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(
-        public string $name,
-        public ?int $trialDays = null,
-        public ?CarbonInterface $expiresAt = null
-    ) {}
+    public function __construct(public string $name) {}
 
     public function envelope(): Envelope
     {
@@ -30,11 +25,9 @@ class FundiAccountApprovedMail extends Mailable
         return new Content(
             view: 'emails.fundi-approved',
             with: [
-                'appName'   => 'NearbyFundi',
-                'name'      => $this->name,
-                'trialDays' => $this->trialDays,
-                'expiresAt' => $this->expiresAt,
-                'appUrl'    => config('app.frontend_url'),
+                'appName' => 'NearbyFundi',
+                'name'    => $this->name,
+                'appUrl'  => config('app.frontend_url'),
             ],
         );
     }

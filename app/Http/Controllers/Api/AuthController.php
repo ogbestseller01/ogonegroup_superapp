@@ -1338,12 +1338,12 @@ class AuthController extends BaseApiController
     }
 
     /**
-     * Emails the verification code to a fundi, unless it was already emailed.
+     * Always emails the verification code to a fundi who has an email.
      * Never throws: a mail problem must not break sign-up.
      */
     private function sendFundiOtpEmail(User $user, array $delivery, array $meta): array
     {
-        if (empty($user->email) || empty($meta['plain']) || !empty($delivery['email_sent'])) {
+        if (empty($user->email) || empty($meta['plain'])) {
             return $delivery;
         }
 
@@ -1364,6 +1364,8 @@ class AuthController extends BaseApiController
 
             return $delivery;
         }
+
+        Log::info('Fundi OTP email sent', ['user_id' => $user->id, 'mailer' => config('mail.default')]);
 
         $delivery['email_sent'] = true;
 

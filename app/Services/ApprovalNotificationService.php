@@ -11,23 +11,19 @@ use Throwable;
 
 /**
  * Sends the "your fundi account is approved" message on every channel:
- * in-app + FCM push, SMS and email. Call it AFTER the approval has committed.
+ * in-app + FCM push and email (no SMS). Call it AFTER the approval has committed.
  * A failing channel never blocks the others or undoes the approval.
  */
 class ApprovalNotificationService
 {
     public const LOGIN_HINT = 'Log in to the app for more details.';
 
-    public function __construct(protected SmsNotificationService $sms)
-    {
-    }
-
     /**
      * Accepts both call styles:
      *   notifyApproved($user, $technicianId, 'approved')
      *   notifyApproved($user, null, $technicianId, 'verified')
      *
-     * @return array{in_app: bool, sms: bool, email: bool}
+     * @return array{in_app: bool, email: bool}
      */
     public function notifyApproved(
         User $user,
@@ -50,7 +46,6 @@ class ApprovalNotificationService
 
         $result = [
             'in_app' => $this->sendInApp($user, $title, $body, $type, ['technician_id' => $technicianId]),
-            'sms'    => $this->sendSms($user),
             'email'  => $this->sendEmail($user),
         ];
 
@@ -94,23 +89,6 @@ class ApprovalNotificationService
                 'user_id' => $user->id,
                 'error'   => $e->getMessage(),
             ]);
-            return false;
-        }
-    }
-
-    protected function sendSms(User $user): bool
-    {
-        try {
-            $result = $this->sms->notifyFundiApproved($user);
-            $ok     = (bool) ($result['success'] ?? false);
-
-            if (!$ok) {
-                Log::warning('Approval SMS not delivered', ['user_id' => $user->id, 'result' => $result]);
-            }
-
-            return $ok;
-        } catch (Throwable $e) {
-            Log::error('Approval SMS failed', ['user_id' => $user->id, 'error' => $e->getMessage()]);
             return false;
         }
     }

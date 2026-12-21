@@ -28,22 +28,6 @@
                             Your fundi account has been approved. You can now log in to the app and start getting jobs.
                         </p>
 
-                        @if (!empty($trialDays) && !empty($expiresAt))
-                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-                                   style="background:#f4f7f6;border-radius:12px;font-size:14px;overflow:hidden;">
-                                <tr>
-                                    <td style="padding:11px 16px;color:#6b7280;border-bottom:1px solid #e5e7eb;width:42%;">Free trial</td>
-                                    <td style="padding:11px 16px;font-weight:700;border-bottom:1px solid #e5e7eb;">{{ $trialDays }} {{ $trialDays === 1 ? 'day' : 'days' }}</td>
-                                </tr>
-                                <tr>
-                                    <td style="padding:11px 16px;color:#6b7280;">Trial ends</td>
-                                    <td style="padding:11px 16px;font-weight:700;">
-                                        {{ $expiresAt->copy()->timezone('Africa/Dar_es_Salaam')->format('d M Y, H:i') }} (EAT)
-                                    </td>
-                                </tr>
-                            </table>
-                        @endif
-
                         @if (!empty($appUrl))
                             <p style="margin:22px 0 0;text-align:center;">
                                 <a href="{{ $appUrl }}"

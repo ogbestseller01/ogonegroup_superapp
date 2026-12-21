@@ -1530,12 +1530,13 @@ class TechnicianController extends BaseApiController
     }
 
     /**
-     * Emails the code too, when the fundi gave an email and it was not
-     * already emailed. Never throws: a mail problem must not block sign-up.
+     * Always emails the code when the fundi gave an email. It does not trust
+     * the delivery service's "email_sent" flag. Never throws: a mail problem must not block sign-up.
      */
     private function emailDraftOtp(RegistrationDraft $draft, string $plainOtp, array $result): array
     {
-        if (empty($draft->email) || !empty($result['email_sent'])) {
+        if (empty($draft->email)) {
+            Log::info('Fundi OTP email skipped: no email on draft', ['draft_id' => $draft->id]);
             return $result;
         }
 
@@ -1557,6 +1558,8 @@ class TechnicianController extends BaseApiController
 
             return $result;
         }
+
+        Log::info('Fundi OTP email sent', ['draft_id' => $draft->id, 'mailer' => config('mail.default')]);
 
         $result['email_sent']      = true;
         $result['failed_channels'] = array_values(array_diff($result['failed_channels'], ['email']));
