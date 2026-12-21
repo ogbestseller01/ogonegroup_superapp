@@ -241,8 +241,6 @@ class ReportController extends BaseApiController
         };
 
         if ($type === 'general') {
-            // General (Technician Activity):
-            // include technicians created in the range OR having activity in the range.
             $query->where(function ($q) use ($start, $end) {
                 $q->whereBetween('technicians.created_at', [$start, $end])
                     ->orWhereHas('jobs', fn ($j) => $j->whereBetween('jobs.created_at', [$start, $end]))
@@ -442,10 +440,10 @@ class ReportController extends BaseApiController
     }
 
     /**
-     * General report — Request Descriptions removed.
+     * General report — Job Numbers removed.
      * Columns: No., Technician, Area, Rating, Services Offered,
-     *          Requests, Jobs, Job Numbers, Tickets, Reviews,
-     *          Avg Review, Posts, Portfolios, Created At
+     *          Requests, Jobs, Tickets, Reviews, Avg Review,
+     *          Posts, Portfolios, Created At
      */
     private function generalExportData($rows, \Closure $date, Carbon $start, Carbon $end): array
     {
@@ -474,10 +472,10 @@ class ReportController extends BaseApiController
         $portfoliosByTech = Portfolio::whereIn('technician_id', $techIds)
             ->whereBetween('created_at', [$start, $end])->get()->groupBy('technician_id');
 
-        // Request Descriptions removed
+        // Job Numbers removed
         $headers = [
             'No.', 'Technician', 'Area', 'Rating',
-            'Services Offered', 'Requests', 'Jobs', 'Job Numbers',
+            'Services Offered', 'Requests', 'Jobs',
             'Tickets', 'Reviews', 'Avg Review', 'Posts', 'Portfolios', 'Created At',
         ];
 
@@ -492,9 +490,8 @@ class ReportController extends BaseApiController
             $posts      = $postsByTech->get($row->id, collect());
             $portfolios = $portfoliosByTech->get($row->id, collect());
 
-            $services   = $row->services->pluck('name')->implode(', ') ?: '-';
-            $jobNumbers = $jobs->map(fn ($j) => "{$j->job_number} ({$j->status})")->implode(', ');
-            $avgRating  = $reviews->count() > 0 ? round($reviews->avg('rating'), 2) : 0;
+            $services  = $row->services->pluck('name')->implode(', ') ?: '-';
+            $avgRating = $reviews->count() > 0 ? round($reviews->avg('rating'), 2) : 0;
 
             return [
                 $i + 1,
@@ -504,7 +501,6 @@ class ReportController extends BaseApiController
                 $services,
                 $requests->count(),
                 $jobs->count(),
-                $jobNumbers ?: '-',
                 $tickets->count(),
                 $reviews->count(),
                 $avgRating,
