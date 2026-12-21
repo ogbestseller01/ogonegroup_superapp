@@ -30,41 +30,39 @@ const tOr = (t, key, fallback) => {
     return (!v || v === key) ? fallback : v;
 };
 
-// Screen sizing + print percentage width (16 columns for general, sum = 100%)
+// Screen sizing + print weight (weights are normalized to 100% in print)
 const getColumnMeta = (label) => {
     const l = String(label || '');
 
-    // General report (Email / Phone / Online removed)
-    if (l === 'No.') return { minWidth: 50, nowrap: true, printWidth: 3 };
-    if (l === 'Technician' || l === 'Name') return { minWidth: 150, nowrap: false, printWidth: 8 };
-    if (l === 'Area') return { minWidth: 150, nowrap: false, printWidth: 7 };
-    if (l === 'Verification' || l === 'Verification Status') return { minWidth: 100, nowrap: true, printWidth: 5 };
-    if (l === 'Status') return { minWidth: 100, nowrap: true, printWidth: 6 };
-    if (l === 'Rating') return { minWidth: 70, nowrap: true, printWidth: 4 };
-    if (l === 'Services Offered') return { minWidth: 220, nowrap: false, printWidth: 11 };
-    if (l === 'Requests') return { minWidth: 70, nowrap: true, printWidth: 4 };
-    if (l === 'Request Descriptions') return { minWidth: 260, nowrap: false, printWidth: 17 };
-    if (l === 'Jobs') return { minWidth: 60, nowrap: true, printWidth: 4 };
-    if (l === 'Job Numbers') return { minWidth: 160, nowrap: false, printWidth: 9 };
-    if (l === 'Tickets') return { minWidth: 65, nowrap: true, printWidth: 4 };
-    if (l === 'Reviews') return { minWidth: 65, nowrap: true, printWidth: 4 };
-    if (l === 'Avg Review') return { minWidth: 75, nowrap: true, printWidth: 4 };
-    if (l === 'Posts') return { minWidth: 60, nowrap: true, printWidth: 4 };
-    if (l === 'Portfolios') return { minWidth: 75, nowrap: true, printWidth: 4 };
-    if (l === 'Created At') return { minWidth: 130, nowrap: true, printWidth: 8 };
+    // General report (Verification, Email, Phone, Online removed)
+    if (l === 'No.') return { minWidth: 50, nowrap: true, printWeight: 3 };
+    if (l === 'Technician' || l === 'Name') return { minWidth: 150, nowrap: false, printWeight: 9 };
+    if (l === 'Area') return { minWidth: 150, nowrap: false, printWeight: 8 };
+    if (l === 'Rating') return { minWidth: 70, nowrap: true, printWeight: 4 };
+    if (l === 'Services Offered') return { minWidth: 220, nowrap: false, printWeight: 12 };
+    if (l === 'Requests') return { minWidth: 70, nowrap: true, printWeight: 4 };
+    if (l === 'Request Descriptions') return { minWidth: 260, nowrap: false, printWeight: 18 };
+    if (l === 'Jobs') return { minWidth: 60, nowrap: true, printWeight: 4 };
+    if (l === 'Job Numbers') return { minWidth: 160, nowrap: false, printWeight: 10 };
+    if (l === 'Tickets') return { minWidth: 65, nowrap: true, printWeight: 4 };
+    if (l === 'Reviews') return { minWidth: 65, nowrap: true, printWeight: 4 };
+    if (l === 'Avg Review') return { minWidth: 75, nowrap: true, printWeight: 4 };
+    if (l === 'Posts') return { minWidth: 60, nowrap: true, printWeight: 4 };
+    if (l === 'Portfolios') return { minWidth: 75, nowrap: true, printWeight: 4 };
+    if (l === 'Created At') return { minWidth: 130, nowrap: true, printWeight: 8 };
 
-    // Other domains
-    if (l === 'Email') return { minWidth: 180, nowrap: false, printWidth: 12 };
-    if (l === 'Phone') return { minWidth: 115, nowrap: true, printWidth: 8 };
-    if (l === 'Online' || l === 'Active') return { minWidth: 70, nowrap: true, printWidth: 5 };
-    if (l === 'Customer') return { minWidth: 140, nowrap: false, printWidth: 9 };
-    if (l === 'Technician') return { minWidth: 150, nowrap: false, printWidth: 8 };
-    if (l === 'Service') return { minWidth: 140, nowrap: false, printWidth: 9 };
-    if (l.includes('Description') || l === 'Title') return { minWidth: 220, nowrap: false, printWidth: 15 };
-    if (l === 'Job #' || l === 'Ticket #') return { minWidth: 120, nowrap: true, printWidth: 8 };
-    if (l === 'Requests' || l === 'Jobs') return { minWidth: 70, nowrap: true, printWidth: 5 };
+    // Other domains / customers
+    if (l === 'Email') return { minWidth: 180, nowrap: false, printWeight: 18 };
+    if (l === 'Phone') return { minWidth: 115, nowrap: true, printWeight: 8 };
+    if (l === 'Online' || l === 'Active') return { minWidth: 70, nowrap: true, printWeight: 5 };
+    if (l === 'Customer') return { minWidth: 140, nowrap: false, printWeight: 9 };
+    if (l === 'Service') return { minWidth: 140, nowrap: false, printWeight: 9 };
+    if (l.includes('Description') || l === 'Title') return { minWidth: 220, nowrap: false, printWeight: 15 };
+    if (l === 'Job #' || l === 'Ticket #') return { minWidth: 120, nowrap: true, printWeight: 8 };
+    if (l === 'Verification' || l === 'Verification Status') return { minWidth: 100, nowrap: true, printWeight: 5 };
+    if (l === 'Status') return { minWidth: 100, nowrap: true, printWeight: 6 };
 
-    return { minWidth: 110, nowrap: false, printWidth: undefined };
+    return { minWidth: 110, nowrap: false, printWeight: 5 };
 };
 
 export default function PrintReport() {
@@ -217,6 +215,18 @@ export default function PrintReport() {
         if (!columns.length) return 720;
         const total = columns.reduce((sum, col) => sum + getColumnMeta(col.label).minWidth, 0);
         return Math.max(total, 720);
+    }, [columns]);
+
+    // Normalize print weights to exactly 100%
+    const printWidths = useMemo(() => {
+        if (!columns.length) return {};
+        const weights = columns.map(col => getColumnMeta(col.label).printWeight || 5);
+        const sum = weights.reduce((a, b) => a + b, 0) || 1;
+        const map = {};
+        columns.forEach((col, i) => {
+            map[col.key] = `${((weights[i] / sum) * 100).toFixed(2)}%`;
+        });
+        return map;
     }, [columns]);
 
     const selectSx = {
@@ -446,7 +456,7 @@ export default function PrintReport() {
                                                     verticalAlign: 'bottom',
                                                     fontSize: '0.8rem',
                                                     '@media print': {
-                                                        width: meta.printWidth ? `${meta.printWidth}% !important` : 'auto',
+                                                        width: printWidths[col.key] || 'auto',
                                                         minWidth: '0 !important',
                                                         maxWidth: 'none !important',
                                                         bgcolor: '#f5f5f5 !important',
@@ -497,7 +507,7 @@ export default function PrintReport() {
                                                         wordBreak: 'normal',
                                                         overflowWrap: 'break-word',
                                                         '@media print': {
-                                                            width: meta.printWidth ? `${meta.printWidth}% !important` : 'auto',
+                                                            width: printWidths[col.key] || 'auto',
                                                             minWidth: '0 !important',
                                                             maxWidth: 'none !important',
                                                             color: 'black !important',
