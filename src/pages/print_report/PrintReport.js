@@ -23,15 +23,31 @@ import appConfig from '../../config';
 
 const colors = appConfig.app.colors;
 
-// ⬇ These domains are served by ReportController (/v12/reports).
-// 'general' → technicians + requests/jobs/tickets/reviews/posts/services
-// 'customers' → customer + their requests/jobs
 const V12_DOMAINS = ['jobs', 'tickets', 'general', 'customers'];
 
-// Helper: fall back if a translation key is missing
 const tOr = (t, key, fallback) => {
     const v = t(key);
     return (!v || v === key) ? fallback : v;
+};
+
+// Column sizing config — prevents columns from collapsing into vertical letters
+const getColumnMeta = (label) => {
+    const l = String(label || '');
+    if (l === 'No.') return { minWidth: 55, nowrap: true };
+    if (l === 'Technician' || l === 'Name' || l === 'Customer') return { minWidth: 160, nowrap: false };
+    if (l === 'Email') return { minWidth: 190, nowrap: false };
+    if (l === 'Phone') return { minWidth: 125, nowrap: true };
+    if (l === 'Area') return { minWidth: 170, nowrap: false };
+    if (l === 'Verification' || l === 'Verification Status' || l === 'Status') return { minWidth: 110, nowrap: true };
+    if (l === 'Online' || l === 'Active') return { minWidth: 75, nowrap: true };
+    if (l === 'Rating' || l === 'Avg Review') return { minWidth: 85, nowrap: true };
+    if (l === 'Services Offered') return { minWidth: 240, nowrap: false };
+    if (l === 'Request Descriptions') return { minWidth: 280, nowrap: false };
+    if (l === 'Job Numbers') return { minWidth: 180, nowrap: false };
+    if (l.includes('Description') || l === 'Title') return { minWidth: 220, nowrap: false };
+    if (l === 'Created At') return { minWidth: 145, nowrap: true };
+    if (['Requests', 'Jobs', 'Tickets', 'Reviews', 'Posts', 'Portfolios'].includes(l)) return { minWidth: 85, nowrap: true };
+    return { minWidth: 120, nowrap: false };
 };
 
 export default function PrintReport() {
@@ -42,12 +58,12 @@ export default function PrintReport() {
 
     const DOMAINS = useMemo(() => [
         { value: 'users', label: t('report.domain.users') },
-        { value: 'customers', label: tOr(t, 'report.domain.customers', 'Customers') },           // ⬅ NEW (v12)
+        { value: 'customers', label: tOr(t, 'report.domain.customers', 'Customers') },
         { value: 'technicians', label: t('report.domain.technicians') },
         { value: 'requests', label: t('report.domain.requests') },
         { value: 'jobs', label: t('report.domain.jobs') },
         { value: 'tickets', label: tOr(t, 'report.domain.tickets', 'Tickets') },
-        { value: 'general', label: tOr(t, 'report.domain.general', 'General (Technician Activity)') }, // ⬅ NEW (v12)
+        { value: 'general', label: tOr(t, 'report.domain.general', 'General (Technician Activity)') },
         { value: 'reviews', label: t('report.domain.reviews') },
         { value: 'posts', label: t('report.domain.posts') },
     ], [language]);
@@ -77,7 +93,6 @@ export default function PrintReport() {
             { value: 'rejected', label: 'Rejected' },
             { value: 'cancelled', label: 'Cancelled' },
         ],
-        // ⬇ NEW
         customers: [
             { value: 'active', label: 'Active' },
             { value: 'pending', label: 'Pending' },
@@ -117,7 +132,6 @@ export default function PrintReport() {
 
     const buildParams = () => {
         const params = { from: dateFrom, to: dateTo, search: search || undefined };
-        // ReportController expects ?type=, the older print endpoint expects ?domain=
         if (isV12) params.type = domain;
         else params.domain = domain;
         if (domain === 'users' && role) params.role = role;
@@ -145,7 +159,6 @@ export default function PrintReport() {
             }
         }
 
-        // Ignore a slow response if the user has already changed the filters
         if (requestId !== latestRequest.current) return;
         setData(result || { columns: [], rows: [] });
         setV12Loading(false);
@@ -183,18 +196,20 @@ export default function PrintReport() {
     const statusOptions = STATUS_OPTIONS[domain];
     const isLoading = isV12 ? v12Loading : loading;
 
-    // Give wide cells more room on the new combined reports
-    const columnWidth = (label) => {
-        if (!isV12) return undefined;
-        if (label === 'No.') return '4%';
-        if (label.includes('Request Descriptions')) return '22%';
-        if (label.includes('Job Numbers')) return '15%';
-        if (label.includes('Services Offered')) return '15%';
-        if (label.includes('Description')) return '22%';
-        return undefined;
-    };
+    const tableMinWidth = useMemo(() => {
+        if (!columns.length) return '100%';
+        const total = columns.reduce((sum, col) => sum + getColumnMeta(col.label).minWidth, 0);
+        return Math.max(total, 720);
+    }, [columns]);
 
-    const selectSx = { '& .MuiOutlinedInput-root': { borderRadius: 2, bgcolor: 'action.hover', '& fieldset': { borderColor: 'transparent' }, '&:hover fieldset': { borderColor: 'divider' } } };
+    const selectSx = {
+        '& .MuiOutlinedInput-root': {
+            borderRadius: 2,
+            bgcolor: 'action.hover',
+            '& fieldset': { borderColor: 'transparent' },
+            '&:hover fieldset': { borderColor: 'divider' }
+        }
+    };
 
     return (
         <Box sx={{ width: '100%', p: { xs: 1.5, sm: 2.5 }, m: 0, bgcolor: 'background.default' }}>
@@ -333,43 +348,104 @@ export default function PrintReport() {
                         sx={{
                             border: '1px solid', borderColor: 'divider', borderRadius: 1,
                             overflowX: 'auto',
-                            '@media print': { width: '100% !important', border: '1px solid #ddd !important', overflow: 'visible !important' }
+                            '@media print': {
+                                width: '100% !important',
+                                border: '1px solid #ddd !important',
+                                overflow: 'visible !important',
+                            }
                         }}
                     >
-                        <Table size="small" sx={{ width: '100%', tableLayout: isV12 && domain === 'general' ? 'auto' : 'fixed' }}>
+                        <Table
+                            size="small"
+                            sx={{
+                                minWidth: `${tableMinWidth}px`,
+                                width: '100%',
+                                tableLayout: 'auto',
+                                '@media print': {
+                                    minWidth: '0 !important',
+                                    width: '100% !important',
+                                    tableLayout: 'auto !important',
+                                }
+                            }}
+                        >
                             <TableHead>
                                 <TableRow>
-                                    {columns.map((col) => (
-                                        <TableCell
-                                            key={col.key}
-                                            sx={{
-                                                width: columnWidth(col.label),
-                                                fontWeight: 700, bgcolor: 'action.hover', py: 1.5, borderBottom: '2px solid', borderColor: 'divider',
-                                                wordBreak: 'break-word',
-                                                '@media print': { bgcolor: '#f5f5f5 !important', color: 'black !important', borderBottom: '2px solid #bbb !important', whiteSpace: 'normal' }
-                                            }}
-                                        >
-                                            {col.label}
-                                        </TableCell>
-                                    ))}
+                                    {columns.map((col) => {
+                                        const meta = getColumnMeta(col.label);
+                                        return (
+                                            <TableCell
+                                                key={col.key}
+                                                sx={{
+                                                    minWidth: `${meta.minWidth}px`,
+                                                    fontWeight: 700,
+                                                    bgcolor: 'action.hover',
+                                                    py: 1.5,
+                                                    borderBottom: '2px solid',
+                                                    borderColor: 'divider',
+                                                    whiteSpace: meta.nowrap ? 'nowrap' : 'normal',
+                                                    wordBreak: 'normal',
+                                                    overflowWrap: 'break-word',
+                                                    verticalAlign: 'bottom',
+                                                    fontSize: '0.8rem',
+                                                    '@media print': {
+                                                        bgcolor: '#f5f5f5 !important',
+                                                        color: 'black !important',
+                                                        borderBottom: '2px solid #bbb !important',
+                                                        whiteSpace: 'normal',
+                                                        fontSize: '0.65rem',
+                                                        py: 0.75,
+                                                        px: 0.75,
+                                                    }
+                                                }}
+                                            >
+                                                {col.label}
+                                            </TableCell>
+                                        );
+                                    })}
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {rows.map((row, idx) => (
-                                    <TableRow key={idx} sx={{ '&:nth-of-type(even)': { bgcolor: 'action.hover' }, '@media print': { pageBreakInside: 'avoid', '&:nth-of-type(even)': { bgcolor: '#fafafa !important' } } }}>
-                                        {columns.map((col) => (
-                                            <TableCell
-                                                key={col.key}
-                                                sx={{
-                                                    py: 1.5, borderBottom: '1px solid', borderColor: 'divider',
-                                                    wordBreak: 'break-word', verticalAlign: 'top',
-                                                    fontSize: '0.85rem',
-                                                    '@media print': { color: 'black !important', borderBottom: '1px solid #eee !important', whiteSpace: 'normal', fontSize: '0.8rem' }
-                                                }}
-                                            >
-                                                {String(row[col.key] ?? '—')}
-                                            </TableCell>
-                                        ))}
+                                    <TableRow
+                                        key={idx}
+                                        sx={{
+                                            '&:nth-of-type(even)': { bgcolor: 'action.hover' },
+                                            '@media print': {
+                                                pageBreakInside: 'avoid',
+                                                '&:nth-of-type(even)': { bgcolor: '#fafafa !important' }
+                                            }
+                                        }}
+                                    >
+                                        {columns.map((col) => {
+                                            const meta = getColumnMeta(col.label);
+                                            const value = row[col.key];
+                                            return (
+                                                <TableCell
+                                                    key={col.key}
+                                                    sx={{
+                                                        minWidth: `${meta.minWidth}px`,
+                                                        py: 1.5,
+                                                        borderBottom: '1px solid',
+                                                        borderColor: 'divider',
+                                                        verticalAlign: 'top',
+                                                        fontSize: '0.82rem',
+                                                        whiteSpace: meta.nowrap ? 'nowrap' : 'normal',
+                                                        wordBreak: 'normal',
+                                                        overflowWrap: 'break-word',
+                                                        '@media print': {
+                                                            color: 'black !important',
+                                                            borderBottom: '1px solid #eee !important',
+                                                            whiteSpace: 'normal',
+                                                            fontSize: '0.65rem',
+                                                            py: 0.75,
+                                                            px: 0.75,
+                                                        }
+                                                    }}
+                                                >
+                                                    {String(value ?? '—')}
+                                                </TableCell>
+                                            );
+                                        })}
                                     </TableRow>
                                 ))}
                             </TableBody>
@@ -397,8 +473,8 @@ export default function PrintReport() {
                 @media print {
                     .no-print, .MuiDrawer-root, header, aside, nav { display: none !important; }
                     body, html { background: white !important; margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; }
-                    @page { size: A4 landscape; margin: 10mm; }
-                    .print-container { padding: 5mm !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+                    @page { size: A4 landscape; margin: 8mm; }
+                    .print-container { padding: 4mm !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
                 }
             `}</style>
         </Box>
