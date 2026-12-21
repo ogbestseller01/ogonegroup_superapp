@@ -25,6 +25,17 @@ const colors = appConfig.app.colors;
 
 const V12_DOMAINS = ['jobs', 'tickets', 'general', 'customers'];
 
+// Columns that must NOT appear in General (Technician Activity)
+const GENERAL_HIDDEN_COLUMNS = new Set([
+    'Job Numbers',
+    'Request Descriptions',
+    'Email',
+    'Phone',
+    'Online',
+    'Verification',
+    'Verification Status',
+]);
+
 const tOr = (t, key, fallback) => {
     const v = t(key);
     return (!v || v === key) ? fallback : v;
@@ -34,7 +45,6 @@ const tOr = (t, key, fallback) => {
 const getColumnMeta = (label) => {
     const l = String(label || '');
 
-    // General report (Verification, Email, Phone, Online removed)
     if (l === 'No.') return { minWidth: 50, nowrap: true, printWeight: 3 };
     if (l === 'Technician' || l === 'Name') return { minWidth: 150, nowrap: false, printWeight: 9 };
     if (l === 'Area') return { minWidth: 150, nowrap: false, printWeight: 8 };
@@ -206,7 +216,13 @@ export default function PrintReport() {
 
     const handlePrint = () => window.print();
 
-    const columns = data?.columns || [];
+    // Defensive filtering for General (Technician Activity)
+    const rawColumns = data?.columns || [];
+    const columns = useMemo(() => {
+        if (domain !== 'general') return rawColumns;
+        return rawColumns.filter(c => !GENERAL_HIDDEN_COLUMNS.has(String(c.label)));
+    }, [rawColumns, domain]);
+
     const rows = data?.rows || [];
     const statusOptions = STATUS_OPTIONS[domain];
     const isLoading = isV12 ? v12Loading : loading;
@@ -548,7 +564,7 @@ export default function PrintReport() {
                 </Box>
             </Paper>
 
-            {/* Print CSS */}
+            {/* Print CSS — edge-to-edge, no sidebar offset */}
             <style>{`
                 @media print {
                     html, body {
@@ -561,6 +577,27 @@ export default function PrintReport() {
                         print-color-adjust: exact !important;
                     }
 
+                    /* Hide everything except the report */
+                    body * {
+                        visibility: hidden !important;
+                    }
+                    .print-root,
+                    .print-root * {
+                        visibility: visible !important;
+                    }
+
+                    /* Pull the report to the very top-left of the page */
+                    .print-root {
+                        position: absolute !important;
+                        left: 0 !important;
+                        top: 0 !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        box-sizing: border-box !important;
+                    }
+
                     .no-print,
                     .MuiDrawer-root,
                     .MuiAppBar-root,
@@ -568,9 +605,9 @@ export default function PrintReport() {
                     aside,
                     nav {
                         display: none !important;
+                        visibility: hidden !important;
                     }
 
-                    .print-root,
                     .print-container,
                     .print-table-container,
                     .print-table {
