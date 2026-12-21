@@ -197,6 +197,24 @@ abstract class AppLocalizations {
   /// **'Edit'**
   String get edit;
 
+  /// No description provided for @faceCheckStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get faceCheckStop;
+
+  /// No description provided for @faceCheckTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the phone at eye level in good light. Remove hats and dark glasses, then press Start.'**
+  String get faceCheckTips;
+
+  /// No description provided for @faceCheckStepOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String faceCheckStepOf(int current, int total);
+
   /// No description provided for @journeyStartJourney.
   ///
   /// In en, this message translates to:

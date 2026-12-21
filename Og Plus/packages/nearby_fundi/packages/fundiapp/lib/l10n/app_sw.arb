@@ -19,6 +19,11 @@
   "quickActions": "Vitendo vya Haraka",
   "edit": "Badilisha",
 
+
+"faceCheckStop": "Simamisha",
+"faceCheckTips": "Shika simu usawa wa macho penye mwanga. Vua kofia na miwani ya giza, kisha bonyeza Anza.",
+"faceCheckStepOf": "Hatua {current} kati ya {total}",
+
   "newJobBadge": "MPYA",
   "viewTicket": "Tazama tiketi",
   "selectTicket": "Chagua tiketi",

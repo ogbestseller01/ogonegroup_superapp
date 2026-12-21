@@ -3,7 +3,7 @@
 // Simple, forgiving face check (server contract unchanged):
 //   1. Face found  -> 2. server challenge (left / right / blink, any order)
 //   3. one frame per action + a straight selfie -> upload.
-// Starts by itself. Small problems only show a hint; they never fail the user.
+// Waits for Start; user can also Stop mid-scan. Small problems only show a hint; they never fail the user.
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -32,7 +32,7 @@ const double _maxOffsetX = 0.30; // from image centre
 const double _maxOffsetY = 0.32;
 const double _minBrightness = 25; // 0..255
 const double _maxStartYaw = 28; // face must roughly face the camera to start
-const double _turnDegrees = 14; // head turn needed
+const double _turnDegrees = 12; // head turn needed
 const double _selfieYaw = 16;
 const double _blinkMaxYaw = 28;
 
@@ -141,10 +141,6 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    // Start by itself: one tap less for the user.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _start();
-    });
   }
 
   @override
@@ -238,6 +234,22 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
       if (!mounted || run != _run) return;
       _abort(_l10n.faceCheckCameraOpenFailed);
     }
+  }
+
+  void _stop() {
+    _run++; // ignore any camera or server work still running
+    _release();
+    _evidence.clear();
+    _closedFrame = null;
+    setState(() {
+      _stage = _Stage.idle;
+      _phase = _Phase.finding;
+      _challenge = null;
+      _steps = const [];
+      _stepIdx = 0;
+      _error = null;
+      _progress = 0;
+    });
   }
 
   void _tick(int run) {
@@ -626,6 +638,7 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
   Widget build(BuildContext context) {
     final p = RegPalette.of(context);
     final l10n = _l10n;
+    final scanning = _stage == _Stage.scanning;
 
     return RegisterShell(
       step: 4,
@@ -636,24 +649,35 @@ class _RegisterStep4ScreenState extends State<RegisterStep4Screen>
       backEnabled: _stage == _Stage.idle,
       isLoading: _stage == _Stage.uploading,
       bottom: FilledButton.icon(
-        onPressed: _stage == _Stage.idle ? _start : null,
-        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-        icon: const Icon(Icons.face_retouching_natural),
-        label: Text(_error == null
-            ? l10n.faceCheckStart
-            : l10n.faceCheckTryAgain),
+        onPressed: scanning ? _stop : (_stage == _Stage.idle ? _start : null),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          backgroundColor: scanning ? Theme.of(context).colorScheme.error : null,
+        ),
+        icon: Icon(scanning ? Icons.stop_rounded : Icons.play_arrow_rounded),
+        label: Text(scanning
+            ? l10n.faceCheckStop
+            : (_error == null ? l10n.faceCheckStart : l10n.faceCheckTryAgain)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_stage == _Stage.idle) ...[
+            Text(l10n.faceCheckTips,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, color: p.muted)),
+            const SizedBox(height: 10),
+          ],
+          if (scanning && _phase == _Phase.steps)
+            Text(l10n.faceCheckStepOf(_stepIdx + 1, _steps.length),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.muted)),
           Semantics(
             liveRegion: true,
-            child: Text(
-              _instruction(l10n),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w700, color: p.text),
-            ),
+            child: Text(_instruction(l10n),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 19, fontWeight: FontWeight.w700, color: p.text)),
           ),
           const SizedBox(height: 10),
           if (_steps.isNotEmpty) _stepDots(p),

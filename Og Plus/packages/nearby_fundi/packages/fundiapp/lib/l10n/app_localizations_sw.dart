@@ -60,6 +60,17 @@ class AppLocalizationsSw extends AppLocalizations {
   String get edit => 'Badilisha';
 
   @override
+  String get faceCheckStop => 'Simamisha';
+
+  @override
+  String get faceCheckTips => 'Shika simu usawa wa macho penye mwanga. Vua kofia na miwani ya giza, kisha bonyeza Anza.';
+
+  @override
+  String faceCheckStepOf(int current, int total) {
+    return 'Hatua $current kati ya $total';
+  }
+
+  @override
   String get journeyStartJourney => 'Nenda kwa mteja';
 
   @override

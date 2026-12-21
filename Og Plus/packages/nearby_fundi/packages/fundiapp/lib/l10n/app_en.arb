@@ -19,6 +19,12 @@
   "quickActions": "Quick Actions",
   "edit": "Edit",
 
+
+  "faceCheckStop": "Stop",
+  "faceCheckTips": "Hold the phone at eye level in good light. Remove hats and dark glasses, then press Start.",
+  "faceCheckStepOf": "Step {current} of {total}",
+  "@faceCheckStepOf": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
+
   "journeyStartJourney": "Go to customer",
   "journeyStartConfirmTitle": "Go to customer?",
 

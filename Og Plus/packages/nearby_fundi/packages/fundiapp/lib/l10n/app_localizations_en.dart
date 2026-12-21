@@ -60,6 +60,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get edit => 'Edit';
 
   @override
+  String get faceCheckStop => 'Stop';
+
+  @override
+  String get faceCheckTips => 'Hold the phone at eye level in good light. Remove hats and dark glasses, then press Start.';
+
+  @override
+  String faceCheckStepOf(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
   String get journeyStartJourney => 'Go to customer';
 
   @override

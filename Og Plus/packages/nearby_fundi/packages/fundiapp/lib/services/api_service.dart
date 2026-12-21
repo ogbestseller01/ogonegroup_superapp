@@ -375,6 +375,23 @@ class ApiService {
   // SECTION 5: 6-STEP TECHNICIAN REGISTRATION
   // ============================================================
 
+  /// Checks name / phone / email / password before the user leaves the
+  /// first registration screen. Saves nothing on the server.
+  Future<ApiResponse> checkRegistrationAccount({
+    required String name,
+    required String phone,
+    required String password,
+    required String passwordConfirmation,
+    String? email,
+  }) =>
+      _post('/v19/technicians/register/check-account', data: {
+        'name': name,
+        'phone': phone,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+        if (email != null && email.isNotEmpty) 'email': email,
+      });
+
   /// Step 1 needs: name, phone, password, password_confirmation,
   /// area, service_ids (List<int>). Optional: email, latitude, longitude,
   /// profile_photo (File or String path).

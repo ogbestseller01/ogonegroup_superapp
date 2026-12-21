@@ -37,6 +37,7 @@ class _RegisterStep1ScreenState extends State<RegisterStep1Screen> {
   final _picker = ImagePicker();
 
   bool _obscure = true;
+  bool _checking = false; // phone / email check is running
   File? _photo;
 
   late final List<Country> _countries = CountryCodes.all;
@@ -239,11 +240,29 @@ class _RegisterStep1ScreenState extends State<RegisterStep1Screen> {
   }
 
   // ── Next → Services (API is called later, from the Location screen) ──
-  void _next() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _next() async {
+    if (_checking || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
 
     final email = _emailC.text.trim().toLowerCase();
     final fullPhone = '${_country.dialCode.replaceAll('+', '')}$_phoneDigits';
+
+    // Stop here when the server says the phone or email cannot be used.
+    setState(() => _checking = true);
+    final res = await context.read<AuthProvider>().api.checkRegistrationAccount(
+      name: _nameC.text.trim(),
+      phone: fullPhone,
+      email: email,
+      password: _passC.text,
+      passwordConfirmation: _confirmC.text,
+    );
+    if (!mounted) return;
+    setState(() => _checking = false);
+
+    if (!res.success) {
+      regSnack(context, res.message, error: true);
+      return;
+    }
 
     Navigator.pushReplacementNamed(
       context,
@@ -266,7 +285,8 @@ class _RegisterStep1ScreenState extends State<RegisterStep1Screen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final busy = context.select<AuthProvider, bool>((a) => a.isLoading);
+    final authBusy = context.select<AuthProvider, bool>((a) => a.isLoading);
+    final busy = authBusy || _checking;
     final theme = Theme.of(context);
     final p = RegPalette.of(context);
 

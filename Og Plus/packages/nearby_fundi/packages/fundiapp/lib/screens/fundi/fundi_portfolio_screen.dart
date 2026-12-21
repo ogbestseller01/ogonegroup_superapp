@@ -634,7 +634,12 @@ class _PortfolioFormPageState extends State<_PortfolioFormPage> {
   Future<void> _addPhotos() async {
     final room = _maxImages - _total;
     if (room <= 0) return;
-    final files = await _picker.pickMultiImage(imageQuality: 85);
+    // Resized so each photo stays under the server's 5 MB limit.
+    final files = await _picker.pickMultiImage(
+      imageQuality: 85,
+      maxWidth: 1920,
+      maxHeight: 1920,
+    );
     if (files.isEmpty || !mounted) return;
     setState(() => _new.addAll(files.take(room).map((f) => f.path)));
   }
@@ -670,7 +675,13 @@ class _PortfolioFormPageState extends State<_PortfolioFormPage> {
         : await provider.addPortfolio(List<String>.of(_new));
 
     if (!mounted) return;
-    Navigator.pop(context, ok);
+    if (ok) {
+      Navigator.pop(context, true);
+      return;
+    }
+    // Stay on the form so the selected photos are not lost.
+    setState(() => _saving = false);
+    _warn(provider.error ?? l10n.failedToSavePost);
   }
 
   Widget _pic(_Pic p) {
