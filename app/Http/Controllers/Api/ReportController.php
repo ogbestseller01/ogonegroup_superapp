@@ -159,8 +159,8 @@ class ReportController extends BaseApiController
         [$headers, $rows, $mapRow, $filename] = $this->exportDataFor($type, $start, $end, $status, $search);
 
         return $format === 'xlsx'
-            ? $this->exportExcel($rows, $headers, $filename, $mapRow)
-            : $this->exportCsv($rows, $headers, $filename, $mapRow);
+            ? $this->streamExcel($rows, $headers, $filename, $mapRow)
+            : $this->streamCsv($rows, $headers, $filename, $mapRow);
     }
 
     /* ---------------------------------------------------------------- */
@@ -428,9 +428,7 @@ class ReportController extends BaseApiController
     }
 
     /**
-     * General report — one row per technician combining services, requests,
-     * jobs, tickets, reviews, posts and portfolios.
-     * Email, Phone and Online removed as requested.
+     * General report — Verification, Email, Phone and Online removed.
      */
     private function generalExportData($rows, \Closure $date): array
     {
@@ -451,9 +449,8 @@ class ReportController extends BaseApiController
         $postsByTech      = Post::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
         $portfoliosByTech = Portfolio::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
 
-        // Email, Phone, Online removed
         $headers = [
-            'No.', 'Technician', 'Area', 'Verification', 'Rating',
+            'No.', 'Technician', 'Area', 'Rating',
             'Services Offered', 'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers',
             'Tickets', 'Reviews', 'Avg Review', 'Posts', 'Portfolios', 'Created At',
         ];
@@ -478,7 +475,6 @@ class ReportController extends BaseApiController
                 $i + 1,
                 $row->user->name ?? '-',
                 $row->area ?? '-',
-                $row->verification_status ?? '-',
                 $row->rating ?? 0,
                 $services,
                 $requests->count(),
@@ -497,6 +493,9 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, 'general_report_' . now()->format('Y-m-d_His')];
     }
 
+    /**
+     * Customers report — Phone, Status, Active removed.
+     */
     private function customersExportData($rows, \Closure $date): array
     {
         $customerIds = $rows->pluck('id')->all();
@@ -508,7 +507,7 @@ class ReportController extends BaseApiController
             ->orderBy('created_at', 'desc')->get()->groupBy('customer_id');
 
         $headers = [
-            'No.', 'Name', 'Email', 'Phone', 'Status', 'Active',
+            'No.', 'Name', 'Email',
             'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers', 'Created At',
         ];
 
@@ -523,9 +522,6 @@ class ReportController extends BaseApiController
                 $i + 1,
                 $row->name,
                 $row->email,
-                $row->phone ?? '-',
-                $row->status,
-                $row->is_active ? 'Yes' : 'No',
                 $requests->count(),
                 $requestDescriptions ?: '-',
                 $jobs->count(),
@@ -565,6 +561,55 @@ class ReportController extends BaseApiController
                 ->map(fn ($row, $i) => array_combine($keys, $mapRow($row, $i)))
                 ->all(),
         ];
+    }
+
+    /**
+     * Stream CSV directly (fixes 500 on CSV export).
+     */
+    private function streamCsv($rows, array $headers, string $filename, callable $mapRow)
+    {
+        return response()->streamDownload(function () use ($rows, $headers, $mapRow) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF"); // UTF-8 BOM for Excel
+            fputcsv($handle, $headers);
+
+            foreach ($rows as $index => $row) {
+                fputcsv($handle, $mapRow($row, $index));
+            }
+
+            fclose($handle);
+        }, $filename . '.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * Stream XLSX directly (fixes 500 on Excel export).
+     */
+    private function streamExcel($rows, array $headers, string $filename, callable $mapRow)
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+
+        $sheet->fromArray($headers, null, 'A1');
+
+        $rowIndex = 2;
+        foreach ($rows as $index => $row) {
+            $sheet->fromArray($mapRow($row, $index), null, "A{$rowIndex}");
+            $rowIndex++;
+        }
+
+        foreach (range('A', $sheet->getHighestColumn()) as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename . '.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     private function exportCombined(Carbon $start, Carbon $end, ?string $status)
