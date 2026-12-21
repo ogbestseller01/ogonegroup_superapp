@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
@@ -23,7 +24,6 @@ class ReportController extends BaseApiController
 {
     use FinanceRangeTrait;
 
-    // ⬇ 'general' is new — one row per technician with all their activity
     private const DOMAINS = ['customers', 'requests', 'technicians', 'jobs', 'tickets', 'general'];
 
     public function summary(Request $request)
@@ -80,10 +80,6 @@ class ReportController extends BaseApiController
         ]);
     }
 
-    /**
-     * Paginated list by default.
-     * With ?view=table it returns { columns, rows } (all rows) for the print screen.
-     */
     public function detailed(Request $request)
     {
         $type = $request->input('type');
@@ -169,7 +165,6 @@ class ReportController extends BaseApiController
 
     /* ---------------------------------------------------------------- */
 
-    /** Accepts ?from=&to= and otherwise falls back to the trait's range. */
     private function reportRange(Request $request): array
     {
         if ($request->filled('from') && $request->filled('to')) {
@@ -226,11 +221,9 @@ class ReportController extends BaseApiController
 
     private function statusColumn(string $type): string
     {
-        // 'general' is technician-based too — uses verification_status
         return in_array($type, ['technicians', 'general'], true) ? 'verification_status' : 'status';
     }
 
-    /** Include the request even if it was soft deleted. */
     private function withDeleted(): \Closure
     {
         return fn ($q) => $q->withoutGlobalScope(SoftDeletingScope::class);
@@ -244,7 +237,6 @@ class ReportController extends BaseApiController
             'technicians' => Technician::query(),
             'jobs'        => Job::query(),
             'tickets'     => Ticket::query(),
-            // ⬇ NEW — one row per technician, services preloaded for the name column
             'general'     => Technician::query()->with(['user', 'services']),
         };
 
@@ -269,7 +261,6 @@ class ReportController extends BaseApiController
                 'job.customer', 'job.technician.user',
                 'job.request' => $this->withDeleted(),
             ]),
-            // 'general' already preloads user+services above; the rest are batched in exportDataFor
             default       => null,
         };
 
@@ -287,7 +278,6 @@ class ReportController extends BaseApiController
             ->get()
             ->map(fn ($r) => ['status' => $r->status, 'total' => (int) $r->total]);
 
-        // response key => status value in the database
         $statuses = match ($type) {
             'customers'   => ['active' => 'active', 'pending' => 'pending', 'suspended' => 'suspended'],
             'requests'    => [
@@ -295,7 +285,7 @@ class ReportController extends BaseApiController
                 'on_the_way' => 'on_the_way', 'rejected' => 'rejected', 'cancelled' => 'cancelled',
             ],
             'technicians' => ['approved' => 'approved', 'pending' => 'pending'],
-            'general'     => ['approved' => 'approved', 'pending' => 'pending'], // ⬅ NEW (mirrors technicians)
+            'general'     => ['approved' => 'approved', 'pending' => 'pending'],
             'jobs'        => ['pending' => 'pending', 'on_progress' => 'on-progress', 'completed' => 'completed'],
             'tickets'     => ['on_progress' => 'on-progress', 'completed' => 'completed'],
         };
@@ -365,7 +355,6 @@ class ReportController extends BaseApiController
                   ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', $like)
                       ->orWhere('email', 'LIKE', $like));
             }),
-            // ⬇ NEW — search technician name / email / area / service names
             'general' => $query->where(function ($q) use ($like) {
                 $q->where('area', 'LIKE', $like)
                   ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', $like)
@@ -394,7 +383,6 @@ class ReportController extends BaseApiController
 
         $date = fn ($row) => optional($row->created_at)->format('Y-m-d H:i');
 
-        // ⬇ NEW — dedicated builders for the two combined domains
         if ($type === 'general') {
             return $this->generalExportData($rows, $date);
         }
@@ -439,11 +427,6 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, "{$type}_report_" . now()->format('Y-m-d_His')];
     }
 
-    /**
-     * General report — one row per technician combining services, requests,
-     * jobs, tickets, reviews, posts and portfolios. All collections are
-     * batched with whereIn() so the report runs a constant number of queries.
-     */
     private function generalExportData($rows, \Closure $date): array
     {
         $techIds = $rows->pluck('id')->all();
@@ -511,10 +494,6 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, 'general_report_' . now()->format('Y-m-d_His')];
     }
 
-    /**
-     * Customers report — each customer row now also carries their
-     * requests (with descriptions) and jobs (with job numbers).
-     */
     private function customersExportData($rows, \Closure $date): array
     {
         $customerIds = $rows->pluck('id')->all();
@@ -555,15 +534,34 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, 'customers_report_' . now()->format('Y-m-d_His')];
     }
 
+    /**
+     * Semantic keys (no more c0, c1) so rows contain real field names.
+     */
     private function tableData(string $type, Carbon $start, Carbon $end, ?string $status, ?string $search): array
     {
         [$headers, $rows, $mapRow] = $this->exportDataFor($type, $start, $end, $status, $search);
 
-        $keys = array_map(fn ($i) => "c{$i}", array_keys($headers));
+        $keys = [];
+        $used = [];
+        foreach ($headers as $label) {
+            $base = Str::slug($label, '_') ?: 'column';
+            $key = $base;
+            $n = 2;
+            while (in_array($key, $used, true)) {
+                $key = "{$base}_{$n}";
+                $n++;
+            }
+            $used[] = $key;
+            $keys[] = $key;
+        }
 
         return [
-            'columns' => array_map(fn ($key, $label) => ['key' => $key, 'label' => $label], $keys, $headers),
-            'rows'    => $rows->values()
+            'columns' => array_map(
+                fn ($key, $label) => ['key' => $key, 'label' => $label],
+                $keys,
+                $headers
+            ),
+            'rows' => $rows->values()
                 ->map(fn ($row, $i) => array_combine($keys, $mapRow($row, $i)))
                 ->all(),
         ];
@@ -574,7 +572,6 @@ class ReportController extends BaseApiController
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
 
-        // General has 19 wide columns — keep it out of the multi-sheet workbook.
         $combinedDomains = array_values(array_filter(self::DOMAINS, fn ($d) => $d !== 'general'));
 
         foreach ($combinedDomains as $type) {
