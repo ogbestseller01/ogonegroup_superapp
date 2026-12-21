@@ -20,6 +20,11 @@ class RegisterServicesScreen extends StatefulWidget {
 
 class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
   final Set<int> _selected = {};
+  final _searchC = TextEditingController();
+  String _query = '';
+
+  /// Keys that hold text nobody would type to find a service.
+  static const _skipKeys = ['icon', 'image', 'url', 'color', '_at'];
 
   @override
   void initState() {
@@ -27,6 +32,30 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
     final ids = widget.args['service_ids'];
     if (ids is List) _selected.addAll(ids.whereType<int>());
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadServices());
+  }
+
+  @override
+  void dispose() {
+    _searchC.dispose();
+    super.dispose();
+  }
+
+  /// Looks through every text value of a service, so English and Swahili
+  /// names both match.
+  bool _matches(dynamic value) {
+    if (value is String) return value.toLowerCase().contains(_query);
+    if (value is Map) {
+      return value.entries.any((e) =>
+      !_skipKeys.any('${e.key}'.toLowerCase().contains) &&
+          _matches(e.value));
+    }
+    if (value is List) return value.any(_matches);
+    return false;
+  }
+
+  void _clearSearch() {
+    _searchC.clear();
+    setState(() => _query = '');
   }
 
   Future<void> _loadServices() async {
@@ -68,6 +97,10 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
         : l10n.svcContinueCount(_selected.length);
 
     final email = widget.args['email']?.toString() ?? '';
+    final isSw = Localizations.localeOf(context).languageCode == 'sw';
+    final shown = _query.isEmpty
+        ? sp.services
+        : sp.services.where((s) => _matches(s.toJson())).toList();
 
     return RegisterShell(
       step: 1,
@@ -123,20 +156,55 @@ class _RegisterServicesScreenState extends State<RegisterServicesScreen> {
             ),
           ),
           const SizedBox(height: 22),
-          ServiceSelector(
-            services: sp.services,
-            selectedIds: _selected,
-            locale: Localizations.localeOf(context).languageCode,
-            loading: sp.isLoading && sp.services.isEmpty,
-            onToggle: (id) {
-              setState(() {
-                _selected.contains(id)
-                    ? _selected.remove(id)
-                    : _selected.add(id);
-              });
-            },
-            onRetry: _loadServices,
-          ),
+
+          // Search (selected services stay selected while filtered out)
+          if (sp.services.isNotEmpty) ...[
+            TextField(
+              controller: _searchC,
+              textInputAction: TextInputAction.search,
+              style: TextStyle(fontSize: 15, color: p.text),
+              onChanged: (v) =>
+                  setState(() => _query = v.trim().toLowerCase()),
+              decoration: regInputDecoration(
+                context,
+                hint: isSw ? 'Tafuta huduma' : 'Search services',
+                icon: Icons.search_rounded,
+                suffix: _query.isEmpty
+                    ? null
+                    : IconButton(
+                  icon: Icon(Icons.close_rounded,
+                      size: 20, color: p.muted),
+                  onPressed: _clearSearch,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          if (_query.isNotEmpty && shown.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                isSw ? 'Hakuna huduma iliyopatikana' : 'No services found',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.muted),
+              ),
+            )
+          else
+            ServiceSelector(
+              services: shown,
+              selectedIds: _selected,
+              locale: Localizations.localeOf(context).languageCode,
+              loading: sp.isLoading && sp.services.isEmpty,
+              onToggle: (id) {
+                setState(() {
+                  _selected.contains(id)
+                      ? _selected.remove(id)
+                      : _selected.add(id);
+                });
+              },
+              onRetry: _loadServices,
+            ),
           const SizedBox(height: 8),
         ],
       ),
