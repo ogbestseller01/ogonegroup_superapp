@@ -44,6 +44,24 @@ class TechnicianController extends BaseApiController
     private const FACE_MIN_SECONDS = 4;
 
     // ═══════════════════════════════════════════════════════
+    // STEP 1 (pre-check): account fields only, saves nothing.
+    // Lets the app stop on the first screen when the phone or
+    // email is already used.
+    // ═══════════════════════════════════════════════════════
+    public function checkAccount(Request $request): JsonResponse
+    {
+        $this->normalizeAccountInput($request);
+
+        $data = $request->validate($this->accountRules());
+
+        if ($message = $this->accountConflictMessage($data['phone'], $data['email'] ?? null)) {
+            return $this->errorResponse($message, 422);
+        }
+
+        return $this->successResponse(null, 'Account details are available.');
+    }
+
+    // ═══════════════════════════════════════════════════════
     // STEP 1 — create draft + send OTP (NO User row)
     // ═══════════════════════════════════════════════════════
     public function registerStep1(
@@ -51,24 +69,9 @@ class TechnicianController extends BaseApiController
         OtpDeliveryService $otpDelivery,
         GeocodingService $geocoder
     ) {
-        $email = strtolower(trim((string) $request->input('email', '')));
-        $request->merge([
-            'phone' => $this->normalizePhone((string) $request->input('phone', '')),
-            'email' => $email !== '' ? $email : null,
-        ]);
+        $this->normalizeAccountInput($request);
 
-        $data = $request->validate([
-            'name'             => 'required|string|min:2|max:255',
-            'email'            => 'nullable|email:rfc|max:255',
-            'password'         => 'required|string|min:8|confirmed',
-            'phone'            => [
-                'required', 'string',
-                function ($attr, $value, $fail) {
-                    if (!$this->isValidPhone($value)) {
-                        $fail('Enter a valid phone number.');
-                    }
-                },
-            ],
+        $data = $request->validate($this->accountRules() + [
             'profile_photo'    => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'fcm_device_token' => 'nullable|string|max:4096',
 
@@ -82,11 +85,8 @@ class TechnicianController extends BaseApiController
 
         $email = $data['email'] ?? null;
 
-        if ($conflict = $this->findUserByPhone($data['phone'])) {
-            return $this->errorResponse($this->phoneConflictMessage($conflict), 422);
-        }
-        if ($email && ($conflict = $this->findUserByEmail($email))) {
-            return $this->errorResponse($this->emailConflictMessage($conflict), 422);
+        if ($message = $this->accountConflictMessage($data['phone'], $email)) {
+            return $this->errorResponse($message, 422);
         }
 
         $coords = $this->validateAndGeocodeArea(
@@ -102,38 +102,54 @@ class TechnicianController extends BaseApiController
             ->values()
             ->all();
 
-        RegistrationDraft::discardFor($data['phone'], $email);
+        $fcmToken  = filled($data['fcm_device_token'] ?? null) ? $data['fcm_device_token'] : null;
+        $photoPath = null;
 
-        $fcmToken = filled($data['fcm_device_token'] ?? null) ? $data['fcm_device_token'] : null;
-
-        DB::beginTransaction();
         try {
-            $draft = RegistrationDraft::create([
-                'name'              => $data['name'],
-                'email'             => $email,
-                'password'          => Hash::make($data['password']),
-                'phone'             => $data['phone'],
-                'fcm_device_token'  => $fcmToken,
-                'locale'            => 'en',
-                'profile_photo'     => $request->hasFile('profile_photo')
-                    ? $request->file('profile_photo')->store('technician_drafts', 'public')
-                    : null,
-                'registration_step' => 1,
+            RegistrationDraft::discardFor($data['phone'], $email);
 
-                'area'        => $data['area'],
-                'latitude'    => $coords['lat'],
-                'longitude'   => $coords['lng'],
-                'service_ids' => $serviceIds,
-            ]);
+            if ($request->hasFile('profile_photo')) {
+                $photoPath = $request->file('profile_photo')->store('technician_drafts', 'public') ?: null;
+            }
 
             $plainOtp = Otp::generateOtp();
-            $otp      = $this->createVerificationOtpForDraft($draft, $plainOtp, $request);
 
-            DB::commit();
+            [$draft, $otp] = DB::transaction(function () use (
+                $data, $email, $fcmToken, $photoPath, $coords, $serviceIds, $plainOtp, $request
+            ) {
+                $draft = RegistrationDraft::create([
+                    'name'              => $data['name'],
+                    'email'             => $email,
+                    'password'          => Hash::make($data['password']),
+                    'phone'             => $data['phone'],
+                    'fcm_device_token'  => $fcmToken,
+                    'locale'            => 'en',
+                    'profile_photo'     => $photoPath,
+                    'registration_step' => 1,
+
+                    'area'        => $data['area'],
+                    'latitude'    => $coords['lat'],
+                    'longitude'   => $coords['lng'],
+                    'service_ids' => $serviceIds,
+                ]);
+
+                return [$draft, $this->createVerificationOtpForDraft($draft, $plainOtp, $request)];
+            });
         } catch (\Throwable $e) {
-            DB::rollBack();
-            Log::error('Technician draft step 1 failed', ['error' => $e->getMessage()]);
-            return $this->serverError('Step 1 failed. Please try again.');
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+
+            Log::error('Technician draft step 1 failed', [
+                'error' => $e->getMessage(),
+                'at'    => $e->getFile() . ':' . $e->getLine(),
+            ]);
+
+            return $this->serverError(
+                config('app.debug')
+                    ? 'Step 1 failed: ' . $e->getMessage()
+                    : 'Step 1 failed. Please try again.'
+            );
         }
 
         $delivery = $this->deliverVerificationOtpForDraft($draft, $otp, $plainOtp, $otpDelivery);
@@ -1226,6 +1242,49 @@ class TechnicianController extends BaseApiController
             'verification_status'    => $technician->verification_status,
             'verified'               => (bool) $technician->verified,
         ]);
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // PRIVATE — step 1 account validation
+    // ═══════════════════════════════════════════════════════
+    private function normalizeAccountInput(Request $request): void
+    {
+        $email = strtolower(trim((string) $request->input('email', '')));
+
+        $request->merge([
+            'phone' => $this->normalizePhone((string) $request->input('phone', '')),
+            'email' => $email !== '' ? $email : null,
+        ]);
+    }
+
+    private function accountRules(): array
+    {
+        return [
+            'name'     => 'required|string|min:2|max:255',
+            'email'    => 'nullable|email:rfc|max:255',
+            'password' => 'required|string|min:8|confirmed',
+            'phone'    => [
+                'required', 'string',
+                function ($attr, $value, $fail) {
+                    if (!$this->isValidPhone($value)) {
+                        $fail('Enter a valid phone number.');
+                    }
+                },
+            ],
+        ];
+    }
+
+    /** Null when both the phone and the email are free to use. */
+    private function accountConflictMessage(string $phone, ?string $email): ?string
+    {
+        if ($conflict = $this->findUserByPhone($phone)) {
+            return $this->phoneConflictMessage($conflict);
+        }
+        if ($email && ($conflict = $this->findUserByEmail($email))) {
+            return $this->emailConflictMessage($conflict);
+        }
+
+        return null;
     }
 
     // ═══════════════════════════════════════════════════════

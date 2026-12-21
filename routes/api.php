@@ -578,6 +578,9 @@ Route::prefix('v18')->group(function () {
 // V19 – TECHNICIAN 6-STEP REGISTRATION
 // =============================================
 Route::prefix('v19')->group(function () {
+    // Checks name / phone / email before the app leaves the first screen
+    Route::post('technicians/register/check-account', [TechnicianController::class, 'checkAccount'])
+        ->middleware('throttle:20,1,reg-check');
     Route::post('technicians/register/step1', [TechnicianController::class, 'registerStep1'])
         ->middleware('throttle:6,1');
     Route::post('technicians/register/verify-otp', [TechnicianController::class, 'verifyDraftOtp'])
