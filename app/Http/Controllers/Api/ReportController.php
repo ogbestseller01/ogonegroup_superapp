@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\BaseApiController;
 use App\Models\Job;
+use App\Models\Portfolio;
+use App\Models\Post;
+use App\Models\Review;
 use App\Models\ServiceRequest;
 use App\Models\Technician;
 use App\Models\Ticket;
@@ -20,7 +23,8 @@ class ReportController extends BaseApiController
 {
     use FinanceRangeTrait;
 
-    private const DOMAINS = ['customers', 'requests', 'technicians', 'jobs', 'tickets'];
+    // ⬇ 'general' is new — one row per technician with all their activity
+    private const DOMAINS = ['customers', 'requests', 'technicians', 'jobs', 'tickets', 'general'];
 
     public function summary(Request $request)
     {
@@ -222,7 +226,8 @@ class ReportController extends BaseApiController
 
     private function statusColumn(string $type): string
     {
-        return $type === 'technicians' ? 'verification_status' : 'status';
+        // 'general' is technician-based too — uses verification_status
+        return in_array($type, ['technicians', 'general'], true) ? 'verification_status' : 'status';
     }
 
     /** Include the request even if it was soft deleted. */
@@ -239,6 +244,8 @@ class ReportController extends BaseApiController
             'technicians' => Technician::query(),
             'jobs'        => Job::query(),
             'tickets'     => Ticket::query(),
+            // ⬇ NEW — one row per technician, services preloaded for the name column
+            'general'     => Technician::query()->with(['user', 'services']),
         };
 
         $query->whereBetween('created_at', [$start, $end]);
@@ -262,6 +269,7 @@ class ReportController extends BaseApiController
                 'job.customer', 'job.technician.user',
                 'job.request' => $this->withDeleted(),
             ]),
+            // 'general' already preloads user+services above; the rest are batched in exportDataFor
             default       => null,
         };
 
@@ -287,6 +295,7 @@ class ReportController extends BaseApiController
                 'on_the_way' => 'on_the_way', 'rejected' => 'rejected', 'cancelled' => 'cancelled',
             ],
             'technicians' => ['approved' => 'approved', 'pending' => 'pending'],
+            'general'     => ['approved' => 'approved', 'pending' => 'pending'], // ⬅ NEW (mirrors technicians)
             'jobs'        => ['pending' => 'pending', 'on_progress' => 'on-progress', 'completed' => 'completed'],
             'tickets'     => ['on_progress' => 'on-progress', 'completed' => 'completed'],
         };
@@ -296,7 +305,7 @@ class ReportController extends BaseApiController
             $totals[$key] = (clone $query)->where($column, $value)->count();
         }
 
-        if ($type === 'technicians') {
+        if (in_array($type, ['technicians', 'general'], true)) {
             $totals['online'] = (clone $query)->where('is_online', true)->count();
         }
 
@@ -356,6 +365,13 @@ class ReportController extends BaseApiController
                   ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', $like)
                       ->orWhere('email', 'LIKE', $like));
             }),
+            // ⬇ NEW — search technician name / email / area / service names
+            'general' => $query->where(function ($q) use ($like) {
+                $q->where('area', 'LIKE', $like)
+                  ->orWhereHas('user', fn ($u) => $u->where('name', 'LIKE', $like)
+                      ->orWhere('email', 'LIKE', $like))
+                  ->orWhereHas('services', fn ($s) => $s->where('name', 'LIKE', $like));
+            }),
             'jobs' => $query->where(function ($q) use ($like, $requestMatches) {
                 $q->where('job_number', 'LIKE', $like)
                   ->orWhereHas('customer', fn ($u) => $u->where('name', 'LIKE', $like))
@@ -378,14 +394,16 @@ class ReportController extends BaseApiController
 
         $date = fn ($row) => optional($row->created_at)->format('Y-m-d H:i');
 
+        // ⬇ NEW — dedicated builders for the two combined domains
+        if ($type === 'general') {
+            return $this->generalExportData($rows, $date);
+        }
+
+        if ($type === 'customers') {
+            return $this->customersExportData($rows, $date);
+        }
+
         [$headers, $mapRow] = match ($type) {
-            'customers' => [
-                ['No.', 'Name', 'Email', 'Phone', 'Status', 'Active', 'Created At'],
-                fn ($row, $i) => [
-                    $i + 1, $row->name, $row->email, $row->phone ?? '-',
-                    $row->status, $row->is_active ? 'Yes' : 'No', $date($row),
-                ],
-            ],
             'requests' => [
                 ['No.', 'Customer', 'Technician', 'Service', 'Status', 'Description', 'Created At'],
                 fn ($row, $i) => [
@@ -421,6 +439,122 @@ class ReportController extends BaseApiController
         return [$headers, $rows, $mapRow, "{$type}_report_" . now()->format('Y-m-d_His')];
     }
 
+    /**
+     * General report — one row per technician combining services, requests,
+     * jobs, tickets, reviews, posts and portfolios. All collections are
+     * batched with whereIn() so the report runs a constant number of queries.
+     */
+    private function generalExportData($rows, \Closure $date): array
+    {
+        $techIds = $rows->pluck('id')->all();
+
+        $requestsByTech   = ServiceRequest::whereIn('technician_id', $techIds)
+            ->orderBy('created_at', 'desc')->get()->groupBy('technician_id');
+
+        $jobsByTech       = Job::whereIn('technician_id', $techIds)
+            ->orderBy('created_at', 'desc')->get()->groupBy('technician_id');
+
+        $ticketsByTech    = Ticket::whereHas('job', fn ($q) => $q->whereIn('technician_id', $techIds))
+            ->with('job:id,technician_id')
+            ->orderBy('created_at', 'desc')->get()
+            ->groupBy(fn ($t) => optional($t->job)->technician_id);
+
+        $reviewsByTech    = Review::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
+        $postsByTech      = Post::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
+        $portfoliosByTech = Portfolio::whereIn('technician_id', $techIds)->get()->groupBy('technician_id');
+
+        $headers = [
+            'No.', 'Technician', 'Email', 'Phone', 'Area', 'Verification', 'Online', 'Rating',
+            'Services Offered', 'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers',
+            'Tickets', 'Reviews', 'Avg Review', 'Posts', 'Portfolios', 'Created At',
+        ];
+
+        $mapRow = function ($row, $i) use (
+            $requestsByTech, $jobsByTech, $ticketsByTech,
+            $reviewsByTech, $postsByTech, $portfoliosByTech, $date
+        ) {
+            $requests   = $requestsByTech->get($row->id, collect());
+            $jobs       = $jobsByTech->get($row->id, collect());
+            $tickets    = $ticketsByTech->get($row->id, collect());
+            $reviews    = $reviewsByTech->get($row->id, collect());
+            $posts      = $postsByTech->get($row->id, collect());
+            $portfolios = $portfoliosByTech->get($row->id, collect());
+
+            $services            = $row->services->pluck('name')->implode(', ') ?: '-';
+            $requestDescriptions = $requests->map(fn ($r) => "[{$r->status}] " . ($r->description ?: '-'))->implode(' | ');
+            $jobNumbers          = $jobs->map(fn ($j) => "{$j->job_number} ({$j->status})")->implode(', ');
+            $avgRating           = $reviews->count() > 0 ? round($reviews->avg('rating'), 2) : 0;
+
+            return [
+                $i + 1,
+                $row->user->name ?? '-',
+                $row->user->email ?? '-',
+                $row->user->phone ?? '-',
+                $row->area ?? '-',
+                $row->verification_status ?? '-',
+                $row->is_online ? 'Yes' : 'No',
+                $row->rating ?? 0,
+                $services,
+                $requests->count(),
+                $requestDescriptions ?: '-',
+                $jobs->count(),
+                $jobNumbers ?: '-',
+                $tickets->count(),
+                $reviews->count(),
+                $avgRating,
+                $posts->count(),
+                $portfolios->count(),
+                $date($row),
+            ];
+        };
+
+        return [$headers, $rows, $mapRow, 'general_report_' . now()->format('Y-m-d_His')];
+    }
+
+    /**
+     * Customers report — each customer row now also carries their
+     * requests (with descriptions) and jobs (with job numbers).
+     */
+    private function customersExportData($rows, \Closure $date): array
+    {
+        $customerIds = $rows->pluck('id')->all();
+
+        $requestsByCustomer = ServiceRequest::whereIn('customer_id', $customerIds)
+            ->orderBy('created_at', 'desc')->get()->groupBy('customer_id');
+
+        $jobsByCustomer = Job::whereIn('customer_id', $customerIds)
+            ->orderBy('created_at', 'desc')->get()->groupBy('customer_id');
+
+        $headers = [
+            'No.', 'Name', 'Email', 'Phone', 'Status', 'Active',
+            'Requests', 'Request Descriptions', 'Jobs', 'Job Numbers', 'Created At',
+        ];
+
+        $mapRow = function ($row, $i) use ($requestsByCustomer, $jobsByCustomer, $date) {
+            $requests = $requestsByCustomer->get($row->id, collect());
+            $jobs     = $jobsByCustomer->get($row->id, collect());
+
+            $requestDescriptions = $requests->map(fn ($r) => "[{$r->status}] " . ($r->description ?: '-'))->implode(' | ');
+            $jobNumbers          = $jobs->map(fn ($j) => "{$j->job_number} ({$j->status})")->implode(', ');
+
+            return [
+                $i + 1,
+                $row->name,
+                $row->email,
+                $row->phone ?? '-',
+                $row->status,
+                $row->is_active ? 'Yes' : 'No',
+                $requests->count(),
+                $requestDescriptions ?: '-',
+                $jobs->count(),
+                $jobNumbers ?: '-',
+                $date($row),
+            ];
+        };
+
+        return [$headers, $rows, $mapRow, 'customers_report_' . now()->format('Y-m-d_His')];
+    }
+
     private function tableData(string $type, Carbon $start, Carbon $end, ?string $status, ?string $search): array
     {
         [$headers, $rows, $mapRow] = $this->exportDataFor($type, $start, $end, $status, $search);
@@ -440,7 +574,10 @@ class ReportController extends BaseApiController
         $spreadsheet = new Spreadsheet();
         $spreadsheet->removeSheetByIndex(0);
 
-        foreach (self::DOMAINS as $type) {
+        // General has 19 wide columns — keep it out of the multi-sheet workbook.
+        $combinedDomains = array_values(array_filter(self::DOMAINS, fn ($d) => $d !== 'general'));
+
+        foreach ($combinedDomains as $type) {
             [$headers, $rows, $mapRow] = $this->exportDataFor($type, $start, $end, $status);
 
             $sheet = $spreadsheet->createSheet();
