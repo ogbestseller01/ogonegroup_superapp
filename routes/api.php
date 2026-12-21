@@ -179,9 +179,16 @@ Route::prefix('v2')->middleware(['auth:sanctum', 'active.session'])->group(funct
 // =============================================
 // V3 – PORTFOLIOS
 // =============================================
-Route::prefix('v3')->middleware(['auth:sanctum', 'active.session'])->group(function () {
-    Route::post('portfolios', [PortfolioController::class, 'store']);
-    Route::put('portfolios/{id}', [PortfolioController::class, 'update']);
+// Portfolios have their own rate-limit counters, so other app traffic
+// (chat, heartbeat, tracking) cannot use up the limit and block uploads.
+Route::prefix('v3')
+    ->middleware(['auth:sanctum', 'active.session', 'throttle:120,1,portfolio'])
+    ->withoutMiddleware('throttle:api')
+    ->group(function () {
+    Route::post('portfolios', [PortfolioController::class, 'store'])
+        ->middleware('throttle:30,1,portfolio-write');
+    Route::put('portfolios/{id}', [PortfolioController::class, 'update'])
+        ->middleware('throttle:30,1,portfolio-write');
     Route::patch('portfolios/{id}/status', [PortfolioController::class, 'setStatus']);
     Route::delete('portfolios/{id}', [PortfolioController::class, 'destroy']);
     Route::get('portfolios', [PortfolioController::class, 'index']);

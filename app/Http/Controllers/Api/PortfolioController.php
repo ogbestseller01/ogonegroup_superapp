@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Models\Portfolio;
 use App\Models\Technician;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,10 +24,20 @@ class PortfolioController extends BaseApiController
      * GET /v3/portfolios
      * Admin list: paginated, searchable, filterable by technician and status.
      * Includes drafts.
+     *
+     * GET /v1/portfolios/{technicianId} (public) also lands here. It is limited
+     * to that technician's published posts.
      */
     public function index(Request $request)
     {
         $query = Portfolio::with(['technician.user', 'images']);
+
+        // Public route: never expose drafts or other technicians' posts
+        $publicTechnicianId = $request->route('technicianId');
+        if ($publicTechnicianId !== null) {
+            $query->where('technician_id', $publicTechnicianId)
+                  ->where('status', Portfolio::STATUS_PUBLISHED);
+        }
 
         // Filter by specific technician
         if ($request->filled('technician_id') && $request->technician_id !== 'all') {
@@ -118,15 +130,32 @@ class PortfolioController extends BaseApiController
             'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
 
-        $portfolio = Portfolio::create([
-            'technician_id' => $technician->id,
-            'status'        => Portfolio::STATUS_PUBLISHED,
-            'published_at'  => now(),
-        ]);
+        $paths = [];
 
-        foreach ($request->file('images') as $file) {
-            $path = $file->store('portfolios', 'public');
-            $portfolio->images()->create(['image' => $path]);
+        // All or nothing: no empty post is left behind if a photo fails.
+        try {
+            $portfolio = DB::transaction(function () use ($request, $technician, &$paths) {
+                $portfolio = Portfolio::create([
+                    'technician_id' => $technician->id,
+                    'status'        => Portfolio::STATUS_PUBLISHED,
+                    'published_at'  => now(),
+                ]);
+
+                foreach ($request->file('images') as $file) {
+                    $path = $this->storeImage($file);
+                    $paths[] = $path;
+                    $portfolio->images()->create(['image' => $path]);
+                }
+
+                return $portfolio;
+            });
+        } catch (\Throwable $e) {
+            $this->removeFiles($paths);
+            Log::error('Portfolio create failed', [
+                'technician_id' => $technician->id,
+                'error'         => $e->getMessage(),
+            ]);
+            throw $e;
         }
 
         return $this->created(
@@ -152,25 +181,41 @@ class PortfolioController extends BaseApiController
             'delete_image_ids.*' => 'integer',
         ]);
 
-        if ($request->filled('delete_image_ids')) {
-            $toDelete = $portfolio->images()
-                ->whereIn('id', $request->input('delete_image_ids'))
-                ->get();
+        $newPaths = [];
+        $oldPaths = [];
 
-            foreach ($toDelete as $img) {
-                if (Storage::disk('public')->exists($img->image)) {
-                    Storage::disk('public')->delete($img->image);
+        try {
+            DB::transaction(function () use ($request, $portfolio, &$newPaths, &$oldPaths) {
+                if ($request->filled('delete_image_ids')) {
+                    $toDelete = $portfolio->images()
+                        ->whereIn('id', $request->input('delete_image_ids'))
+                        ->get();
+
+                    foreach ($toDelete as $img) {
+                        $oldPaths[] = $img->image;
+                        $img->delete();
+                    }
                 }
-                $img->delete();
-            }
+
+                if ($request->hasFile('images')) {
+                    foreach ($request->file('images') as $file) {
+                        $path = $this->storeImage($file);
+                        $newPaths[] = $path;
+                        $portfolio->images()->create(['image' => $path]);
+                    }
+                }
+            });
+        } catch (\Throwable $e) {
+            $this->removeFiles($newPaths);
+            Log::error('Portfolio update failed', [
+                'portfolio_id' => $portfolio->id,
+                'error'        => $e->getMessage(),
+            ]);
+            throw $e;
         }
 
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $file) {
-                $path = $file->store('portfolios', 'public');
-                $portfolio->images()->create(['image' => $path]);
-            }
-        }
+        // Old files are removed only after the database change succeeded.
+        $this->removeFiles($oldPaths);
 
         return $this->successResponse(
             $this->serialize($portfolio->fresh('images')),
@@ -389,12 +434,29 @@ class PortfolioController extends BaseApiController
         ];
     }
 
-    private function deleteFiles(Portfolio $p): void
+    /** Saves one photo to the public disk. Throws if the disk write fails. */
+    private function storeImage(UploadedFile $file): string
     {
-        foreach ($p->images as $img) {
-            if ($img->image && Storage::disk('public')->exists($img->image)) {
-                Storage::disk('public')->delete($img->image);
+        $path = $file->store('portfolios', 'public');
+
+        if (!$path) {
+            throw new \RuntimeException('Could not save the photo to storage.');
+        }
+
+        return $path;
+    }
+
+    private function removeFiles(array $paths): void
+    {
+        foreach (array_filter($paths) as $path) {
+            if (Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
             }
         }
+    }
+
+    private function deleteFiles(Portfolio $p): void
+    {
+        $this->removeFiles($p->images->pluck('image')->all());
     }
 }
