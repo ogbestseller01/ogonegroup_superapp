@@ -23,8 +23,16 @@ import appConfig from '../../config';
 
 const colors = appConfig.app.colors;
 
-// These domains come from ReportController (/v12/reports), which includes the request description
-const V12_DOMAINS = ['jobs', 'tickets'];
+// ⬇ These domains are served by ReportController (/v12/reports).
+// 'general' → technicians + requests/jobs/tickets/reviews/posts/services
+// 'customers' → customer + their requests/jobs
+const V12_DOMAINS = ['jobs', 'tickets', 'general', 'customers'];
+
+// Helper: fall back if a translation key is missing
+const tOr = (t, key, fallback) => {
+    const v = t(key);
+    return (!v || v === key) ? fallback : v;
+};
 
 export default function PrintReport() {
     const { language } = useLanguage();
@@ -34,11 +42,12 @@ export default function PrintReport() {
 
     const DOMAINS = useMemo(() => [
         { value: 'users', label: t('report.domain.users') },
+        { value: 'customers', label: tOr(t, 'report.domain.customers', 'Customers') },           // ⬅ NEW (v12)
         { value: 'technicians', label: t('report.domain.technicians') },
         { value: 'requests', label: t('report.domain.requests') },
         { value: 'jobs', label: t('report.domain.jobs') },
-        // Falls back to 'Tickets' if the translation key is not in printreportslang
-        { value: 'tickets', label: [undefined, '', 'report.domain.tickets'].includes(t('report.domain.tickets')) ? 'Tickets' : t('report.domain.tickets') },
+        { value: 'tickets', label: tOr(t, 'report.domain.tickets', 'Tickets') },
+        { value: 'general', label: tOr(t, 'report.domain.general', 'General (Technician Activity)') }, // ⬅ NEW (v12)
         { value: 'reviews', label: t('report.domain.reviews') },
         { value: 'posts', label: t('report.domain.posts') },
     ], [language]);
@@ -67,6 +76,16 @@ export default function PrintReport() {
             { value: 'accepted', label: 'Accepted' },
             { value: 'rejected', label: 'Rejected' },
             { value: 'cancelled', label: 'Cancelled' },
+        ],
+        // ⬇ NEW
+        customers: [
+            { value: 'active', label: 'Active' },
+            { value: 'pending', label: 'Pending' },
+            { value: 'suspended', label: 'Suspended' },
+        ],
+        general: [
+            { value: 'approved', label: 'Approved' },
+            { value: 'pending', label: 'Pending' },
         ],
     };
 
@@ -164,11 +183,14 @@ export default function PrintReport() {
     const statusOptions = STATUS_OPTIONS[domain];
     const isLoading = isV12 ? v12Loading : loading;
 
-    // Give the description more room on jobs and tickets
+    // Give wide cells more room on the new combined reports
     const columnWidth = (label) => {
         if (!isV12) return undefined;
-        if (label === 'No.') return '5%';
-        if (label.includes('Description')) return '28%';
+        if (label === 'No.') return '4%';
+        if (label.includes('Request Descriptions')) return '22%';
+        if (label.includes('Job Numbers')) return '15%';
+        if (label.includes('Services Offered')) return '15%';
+        if (label.includes('Description')) return '22%';
         return undefined;
     };
 
@@ -203,7 +225,7 @@ export default function PrintReport() {
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} flexWrap="wrap" useFlexGap>
                     <TextField
                         select size="small" value={domain} onChange={(e) => { setDomain(e.target.value); setRole(''); setStatus(''); }}
-                        sx={{ minWidth: { xs: '100%', sm: 200 }, ...selectSx }}
+                        sx={{ minWidth: { xs: '100%', sm: 220 }, ...selectSx }}
                     >
                         {DOMAINS.map(d => <MenuItem key={d.value} value={d.value}>{d.label}</MenuItem>)}
                     </TextField>
@@ -310,10 +332,11 @@ export default function PrintReport() {
                     <TableContainer
                         sx={{
                             border: '1px solid', borderColor: 'divider', borderRadius: 1,
+                            overflowX: 'auto',
                             '@media print': { width: '100% !important', border: '1px solid #ddd !important', overflow: 'visible !important' }
                         }}
                     >
-                        <Table size="small" sx={{ width: '100%', tableLayout: 'fixed' }}>
+                        <Table size="small" sx={{ width: '100%', tableLayout: isV12 && domain === 'general' ? 'auto' : 'fixed' }}>
                             <TableHead>
                                 <TableRow>
                                     {columns.map((col) => (
