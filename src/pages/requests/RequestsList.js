@@ -19,7 +19,6 @@ import {
     Phone as PhoneIcon,
     Email as EmailIcon,
     Close as CloseIcon,
-    Receipt as ReceiptIcon,
     CalendarToday as CalendarIcon,
     Notes as NotesIcon,
 } from '@mui/icons-material';
@@ -490,10 +489,6 @@ const RequestsList = () => {
                                             <CalendarIcon sx={{ fontSize: 14, mr: 0.5, verticalAlign: 'middle' }} />
                                             {formatDateFull(selectedRequest.created_at)}
                                         </Typography>
-                                        <Typography variant="caption" color="text.secondary">
-                                            <ReceiptIcon sx={{ fontSize: 14, mr: 0.5, verticalAlign: 'middle' }} />
-                                            #{selectedRequest.id}
-                                        </Typography>
                                     </Box>
                                 </Box>
                                 <IconButton onClick={handleCloseDialog} size="small" sx={{ color: 'text.secondary' }}>
@@ -545,14 +540,9 @@ const RequestsList = () => {
                                                 <Avatar sx={{ bgcolor: colors.sea, width: 40, height: 40 }}>
                                                     {selectedRequest.customer?.name?.charAt(0).toUpperCase() || <PersonIcon />}
                                                 </Avatar>
-                                                <Box>
-                                                    <Typography variant="body1" fontWeight={500}>
-                                                        {selectedRequest.customer?.name || t('req.common.unknown')}
-                                                    </Typography>
-                                                    <Typography variant="caption" color="text.secondary">
-                                                        {t('req.dialog.customerId', { id: selectedRequest.customer?.id || t('req.common.none') })}
-                                                    </Typography>
-                                                </Box>
+                                                <Typography variant="body1" fontWeight={500}>
+                                                    {selectedRequest.customer?.name || t('req.common.unknown')}
+                                                </Typography>
                                             </Box>
                                             <Divider sx={{ borderColor: 'divider' }} />
                                             <Box display="flex" alignItems="center" gap={1.5}>
@@ -596,14 +586,9 @@ const RequestsList = () => {
                                                 >
                                                     {selectedRequest.technician?.name?.charAt(0).toUpperCase() || <PersonIcon />}
                                                 </Avatar>
-                                                <Box>
-                                                    <Typography variant="body1" fontWeight={500}>
-                                                        {selectedRequest.technician?.name || t('req.common.notAssigned')}
-                                                    </Typography>
-                                                    <Typography variant="caption" color="text.secondary">
-                                                        {t('req.dialog.technicianId', { id: selectedRequest.technician?.id || t('req.common.none') })}
-                                                    </Typography>
-                                                </Box>
+                                                <Typography variant="body1" fontWeight={500}>
+                                                    {selectedRequest.technician?.name || t('req.common.notAssigned')}
+                                                </Typography>
                                             </Box>
                                             <Divider sx={{ borderColor: 'divider' }} />
                                             <Box display="flex" alignItems="center" gap={1.5}>
