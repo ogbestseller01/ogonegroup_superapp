@@ -28,6 +28,7 @@ import 'widgets/forward_sheet.dart';
 import 'widgets/message_actions.dart';
 import 'widgets/message_info_sheet.dart';
 import 'widgets/open_blog.dart';
+import 'widgets/secure_chat_dialog.dart';
 
 const int _mb = 1024 * 1024;
 const Set<String> _blocked = {
@@ -84,6 +85,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _text.addListener(_onText);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _open();
       if (!_hasSeenSecurityDialog) {
         _showSecurityDialog();
@@ -114,261 +116,14 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted) setState(() => _firstLoadDone = true);
   }
 
-  // --- Secure Chat Dialog (responsive and compact) ---
   Future<void> _showSecurityDialog() async {
-    final l10n = AppLocalizations.of(context)!;
-
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      useSafeArea: true,
-      builder: (ctx) {
-        final size = MediaQuery.sizeOf(ctx);
-        final compact = size.width < 380;
-        final horizontalPadding = compact ? 14.0 : 20.0;
-        final dialogWidth = math.min(size.width - 24.0, 480.0);
-
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 16,
-          ),
-          backgroundColor: const Color(0xFF121212),
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: SizedBox(
-            width: dialogWidth,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: size.height * 0.88,
-              ),
-              child: SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  horizontalPadding,
-                  compact ? 16 : 20,
-                  horizontalPadding,
-                  compact ? 12 : 16,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Icon(
-                      Icons.verified_user_rounded,
-                      color: const Color(0xFF26A69A),
-                      size: compact ? 36 : 42,
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      l10n.secureChatTitle,
-                      textAlign: TextAlign.center,
-                      softWrap: true,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: compact ? 18 : 20,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.secureChatDescription,
-                      textAlign: TextAlign.center,
-                      softWrap: true,
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: compact ? 12.5 : 13.5,
-                        height: 1.4,
-                      ),
-                    ),
-                    SizedBox(height: compact ? 14 : 18),
-
-                    _buildBulletPoint(
-                      Icons.handshake_outlined,
-                      l10n.secureChatBargain,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.check_circle_outline_rounded,
-                      l10n.secureChatAgreePrice,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.lock_outline_rounded,
-                      l10n.secureChatDeposit,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.account_balance_outlined,
-                      l10n.secureChatHoldDeposit,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.task_alt_rounded,
-                      l10n.secureChatMarkComplete,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.sms_outlined,
-                      l10n.secureChatOtpToFundi,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.verified_rounded,
-                      l10n.secureChatFundiConfirm,
-                      compact: compact,
-                    ),
-                    _buildBulletPoint(
-                      Icons.payments_rounded,
-                      l10n.secureChatAutoPay,
-                      compact: compact,
-                    ),
-
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.all(compact ? 10 : 13),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2C1515),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.redAccent.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.warning_amber_rounded,
-                                color: Colors.redAccent,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Important payment warning',
-                                  softWrap: true,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: compact ? 13 : 14,
-                                    height: 1.25,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            l10n.secureChatWarning,
-                            softWrap: true,
-                            style: TextStyle(
-                              color: Colors.redAccent.shade100,
-                              fontSize: compact ? 12 : 13,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: compact ? 14 : 18),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF26A69A),
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(46),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: () => Navigator.pop(ctx, true),
-                        child: Text(
-                          l10n.secureChatGotIt,
-                          textAlign: TextAlign.center,
-                          softWrap: true,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: Text(
-                        l10n.secureChatCancel,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
-    if (result == true) {
+    final accepted = await showSecureChatDialog(context);
+    if (accepted) {
       _hasSeenSecurityDialog = true;
     } else if (mounted) {
       Navigator.pop(context);
     }
   }
-
-  Widget _buildBulletPoint(
-      IconData icon,
-      String text, {
-        bool compact = false,
-      }) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: compact ? 7 : 9),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(
-              icon,
-              color: const Color(0xFF26A69A),
-              size: compact ? 17 : 19,
-            ),
-          ),
-          SizedBox(width: compact ? 9 : 11),
-          Expanded(
-            child: Text(
-              text,
-              softWrap: true,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: compact ? 12.5 : 13.5,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  // --- END Secure Chat Dialog ---
 
   void _snack(String m, {bool error = false}) {
     if (!mounted) return;

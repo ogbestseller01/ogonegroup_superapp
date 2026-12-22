@@ -244,25 +244,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goHome => 'Go Home';
 
   @override
-  String get secureChatTitle => 'Welcome to secure job communication';
+  String get secureChatTitle => 'Secure job chat';
 
   @override
-  String get secureChatDescription => 'Discuss the service, negotiate the price and agree on the work before making a payment.';
+  String get secureChatDescription => 'Agree on the work and the price before you pay.';
 
   @override
-  String get secureChatBargain => 'Bargain directly with your fundi.';
+  String get secureChatBargain => 'Discuss the price directly with your fundi.';
 
   @override
   String get secureChatAgreePrice => 'Agree on the total job cost.';
 
   @override
-  String get secureChatDeposit => 'Pay the required deposit securely.';
+  String get secureChatDeposit => 'Pay the required deposit through the app.';
 
   @override
-  String get secureChatHoldDeposit => 'OG ONE-GROUP holds the deposit until job completion.';
+  String get secureChatHoldDeposit => 'OG ONE-GROUP holds the deposit until the job is complete.';
 
   @override
   String get secureChatWarning => 'Never send payment directly to a fundi outside the platform.';
+
+  @override
+  String get secureChatAutoPayTitle => 'Check the work first';
+
+  @override
+  String get secureChatWarningTitle => 'Never pay outside the app';
 
   @override
   String get secureChatCancel => 'Cancel';
@@ -277,16 +283,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secureChatDepositInfo => 'Your deposit is protected through the platform.';
 
   @override
-  String get secureChatMarkComplete => 'After the job is finished, mark it as complete in the app.';
+  String get secureChatMarkComplete => 'When the work is finished, mark the job as complete in the app.';
 
   @override
-  String get secureChatOtpToFundi => 'The system sends an OTP to the fundi for confirmation.';
-
-  @override
-  String get secureChatFundiConfirm => 'The fundi confirms the job is complete using the OTP.';
-
-  @override
-  String get secureChatAutoPay => 'Once confirmed, the system automatically pays the fundi.';
+  String get secureChatAutoPay => 'Once the job is marked as complete, the system pays the fundi automatically. Make sure the job is finished before you mark it as complete.';
 
   @override
   String get otpDigitRequired => 'Enter 6-digit OTP';

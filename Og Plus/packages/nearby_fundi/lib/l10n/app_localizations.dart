@@ -536,19 +536,19 @@ abstract class AppLocalizations {
   /// No description provided for @secureChatTitle.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to secure job communication'**
+  /// **'Secure job chat'**
   String get secureChatTitle;
 
   /// No description provided for @secureChatDescription.
   ///
   /// In en, this message translates to:
-  /// **'Discuss the service, negotiate the price and agree on the work before making a payment.'**
+  /// **'Agree on the work and the price before you pay.'**
   String get secureChatDescription;
 
   /// No description provided for @secureChatBargain.
   ///
   /// In en, this message translates to:
-  /// **'Bargain directly with your fundi.'**
+  /// **'Discuss the price directly with your fundi.'**
   String get secureChatBargain;
 
   /// No description provided for @secureChatAgreePrice.
@@ -560,13 +560,13 @@ abstract class AppLocalizations {
   /// No description provided for @secureChatDeposit.
   ///
   /// In en, this message translates to:
-  /// **'Pay the required deposit securely.'**
+  /// **'Pay the required deposit through the app.'**
   String get secureChatDeposit;
 
   /// No description provided for @secureChatHoldDeposit.
   ///
   /// In en, this message translates to:
-  /// **'OG ONE-GROUP holds the deposit until job completion.'**
+  /// **'OG ONE-GROUP holds the deposit until the job is complete.'**
   String get secureChatHoldDeposit;
 
   /// No description provided for @secureChatWarning.
@@ -574,6 +574,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Never send payment directly to a fundi outside the platform.'**
   String get secureChatWarning;
+
+  /// No description provided for @secureChatAutoPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the work first'**
+  String get secureChatAutoPayTitle;
+
+  /// No description provided for @secureChatWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Never pay outside the app'**
+  String get secureChatWarningTitle;
 
   /// No description provided for @secureChatCancel.
   ///
@@ -602,25 +614,13 @@ abstract class AppLocalizations {
   /// No description provided for @secureChatMarkComplete.
   ///
   /// In en, this message translates to:
-  /// **'After the job is finished, mark it as complete in the app.'**
+  /// **'When the work is finished, mark the job as complete in the app.'**
   String get secureChatMarkComplete;
-
-  /// No description provided for @secureChatOtpToFundi.
-  ///
-  /// In en, this message translates to:
-  /// **'The system sends an OTP to the fundi for confirmation.'**
-  String get secureChatOtpToFundi;
-
-  /// No description provided for @secureChatFundiConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'The fundi confirms the job is complete using the OTP.'**
-  String get secureChatFundiConfirm;
 
   /// No description provided for @secureChatAutoPay.
   ///
   /// In en, this message translates to:
-  /// **'Once confirmed, the system automatically pays the fundi.'**
+  /// **'Once the job is marked as complete, the system pays the fundi automatically. Make sure the job is finished before you mark it as complete.'**
   String get secureChatAutoPay;
 
   /// No description provided for @otpDigitRequired.

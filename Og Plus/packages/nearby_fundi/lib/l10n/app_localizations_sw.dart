@@ -244,10 +244,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get goHome => 'Nenda Nyumbani';
 
   @override
-  String get secureChatTitle => 'Karibu kwenye mawasiliano salama ya kazi';
+  String get secureChatTitle => 'Mazungumzo salama ya kazi';
 
   @override
-  String get secureChatDescription => 'Jadili huduma, jadiliana bei na kubaliana kuhusu kazi kabla ya kufanya malipo.';
+  String get secureChatDescription => 'Kubalianeni kuhusu kazi na bei kabla ya kulipa.';
 
   @override
   String get secureChatBargain => 'Jadiliana bei moja kwa moja na fundi wako.';
@@ -256,13 +256,19 @@ class AppLocalizationsSw extends AppLocalizations {
   String get secureChatAgreePrice => 'Kubalianeni kuhusu gharama yote ya kazi.';
 
   @override
-  String get secureChatDeposit => 'Lipa amana inayohitajika kwa usalama.';
+  String get secureChatDeposit => 'Lipa amana inayohitajika kupitia programu.';
 
   @override
   String get secureChatHoldDeposit => 'OG ONE-GROUP itahifadhi amana hadi kazi itakapokamilika.';
 
   @override
   String get secureChatWarning => 'Usitume malipo moja kwa moja kwa fundi nje ya mfumo wa OG ONE-GROUP.';
+
+  @override
+  String get secureChatAutoPayTitle => 'Kagua kazi kwanza';
+
+  @override
+  String get secureChatWarningTitle => 'Usilipe nje ya programu';
 
   @override
   String get secureChatCancel => 'Ghairi';
@@ -277,16 +283,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String get secureChatDepositInfo => 'Amana yako inalindwa kupitia mfumo wetu.';
 
   @override
-  String get secureChatMarkComplete => 'Baada ya kazi kumalizika, iweke kama imekamilika kwenye programu.';
+  String get secureChatMarkComplete => 'Kazi ikimalizika, iweke kuwa imekamilika kwenye programu.';
 
   @override
-  String get secureChatOtpToFundi => 'Mfumo hutuma OTP kwa fundi ili athibitishe.';
-
-  @override
-  String get secureChatFundiConfirm => 'Fundi anathibitisha kazi imekamilika kwa kutumia OTP.';
-
-  @override
-  String get secureChatAutoPay => 'Mara baada ya kuthibitishwa, mfumo humlipa fundi kiotomatiki.';
+  String get secureChatAutoPay => 'Kazi ikishawekwa kuwa imekamilika, mfumo humlipa fundi moja kwa moja. Hakikisha kazi imemalizika kabla ya kuiweka kuwa imekamilika.';
 
   @override
   String get otpDigitRequired => 'Weka OTP ya tarakimu 6';
