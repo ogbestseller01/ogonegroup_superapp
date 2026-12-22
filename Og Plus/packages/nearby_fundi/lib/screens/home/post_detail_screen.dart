@@ -13,6 +13,8 @@ import '../../l10n/app_localizations.dart';
 
 const double _maxWidth = 560;
 const Color _gold = Color(0xFFF2B93B);
+const double _mediaRatio = 4 / 5;
+const List<Shadow> _shadows = [Shadow(color: Colors.black54, blurRadius: 8)];
 
 class PostDetailScreen extends StatefulWidget {
   final int postId;
@@ -167,11 +169,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildAuthorRow(theme, post),
-
-                    if (post.hasImages) _buildImageGallery(theme, post),
-
-                    _buildActionsRow(theme, post),
+                    _buildPost(theme, post),
 
                     Divider(
                       height: 24,
@@ -250,62 +248,105 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     );
   }
 
-  Widget _buildAuthorRow(ThemeData theme, Post post) {
-    final initial = post.technicianName.trim().isEmpty
-        ? '?'
-        : post.technicianName.trim()[0].toUpperCase();
-
-    final initialAvatar = Container(
-      color: AppTheme.primary.withValues(alpha: 0.1),
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          color: AppTheme.primary,
+  /// Media with the action rail and author laid over it.
+  Widget _buildPost(ThemeData theme, Post post) {
+    if (!post.hasImages) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 6, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: _buildAuthorRow(theme, post)),
+            _buildActionsRow(theme, post),
+          ],
         ),
-      ),
-    );
+      );
+    }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: _gold, width: 2),
-            ),
-            child: ClipOval(
-              child: SizedBox(
-                width: 34,
-                height: 34,
-                child: AppNetworkImage(
-                  path: post.technicianAvatar,
-                  fallback: initialAvatar,
+    final count = post.images.length;
+
+    return Stack(
+      children: [
+        _buildImageGallery(theme, post),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 260,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black54],
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              post.technicianName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
+        ),
+        Positioned(right: 6, bottom: 12, child: _buildActionsRow(theme, post)),
+        Positioned(
+          left: 14,
+          right: 76,
+          bottom: 18,
+          child: _buildAuthorRow(theme, post),
+        ),
+        if (count > 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 6,
+            child: IgnorePointer(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < count; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: i == _imageIndex ? 7 : 5,
+                      height: i == _imageIndex ? 7 : 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == _imageIndex ? Colors.white : Colors.white54,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          Text(
-            _formatDate(post.createdAt),
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+      ],
+    );
+  }
+
+  Widget _buildAuthorRow(ThemeData theme, Post post) {
+    final onMedia = post.hasImages;
+    final fg = onMedia ? Colors.white : theme.colorScheme.onSurface;
+    final shadows = onMedia ? _shadows : null;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          post.technicianName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: fg,
+            fontWeight: FontWeight.w800,
+            shadows: shadows,
           ),
-        ],
-      ),
+        ),
+        Text(
+          _formatDate(post.createdAt),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: fg.withValues(alpha: 0.8),
+            shadows: shadows,
+          ),
+        ),
+      ],
     );
   }
 
@@ -315,7 +356,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     return GestureDetector(
       onDoubleTap: () => _doubleTapLike(post),
       child: AspectRatio(
-        aspectRatio: 1,
+        aspectRatio: _mediaRatio,
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -381,83 +422,95 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
   Widget _buildActionsRow(ThemeData theme, Post post) {
     final liked = post.likedByUser;
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.8);
-    final count = post.images.length;
+    final onMedia = post.hasImages;
+    final fg = onMedia ? Colors.white : theme.colorScheme.onSurface;
+    final shadows = onMedia ? _shadows : null;
+    final countStyle = theme.textTheme.bodySmall?.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w700,
+      shadows: shadows,
+    );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 12, 0),
-      child: Stack(
-        alignment: Alignment.center,
+    final initial = post.technicianName.trim().isEmpty
+        ? '?'
+        : post.technicianName.trim()[0].toUpperCase();
+
+    final initialAvatar = Container(
+      color: theme.colorScheme.surface,
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: AppTheme.primary,
+        ),
+      ),
+    );
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              InkWell(
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  _toggleLike();
-                },
-                borderRadius: BorderRadius.circular(20),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        liked
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        color: liked ? Colors.red : muted,
-                        size: 27,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '${post.likesCount}',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: _gold, width: 2),
+            ),
+            child: ClipOval(
+              child: SizedBox(
+                width: 42,
+                height: 42,
+                child: AppNetworkImage(
+                  path: post.technicianAvatar,
+                  fallback: initialAvatar,
                 ),
               ),
-              const SizedBox(width: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: Row(
-                  children: [
-                    Icon(Icons.chat_bubble_outline_rounded, color: muted, size: 25),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${post.commentsCount}',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-          if (count > 1)
-            IgnorePointer(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+          const SizedBox(height: 14),
+          InkResponse(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _toggleLike();
+            },
+            radius: 32,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Column(
                 children: [
-                  for (var i = 0; i < count; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                      width: i == _imageIndex ? 7 : 5,
-                      height: i == _imageIndex ? 7 : 5,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: i == _imageIndex
-                            ? AppTheme.primary
-                            : theme.colorScheme.onSurface.withValues(alpha: 0.25),
-                      ),
-                    ),
+                  Icon(
+                    liked
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: liked ? Colors.red : fg,
+                    size: 34,
+                    shadows: shadows,
+                  ),
+                  const SizedBox(height: 2),
+                  Text('${post.likesCount}', style: countStyle),
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  color: fg,
+                  size: 32,
+                  shadows: shadows,
+                ),
+                const SizedBox(height: 2),
+                Text('${post.commentsCount}', style: countStyle),
+              ],
+            ),
+          ),
         ],
       ),
     );
