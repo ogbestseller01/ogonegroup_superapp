@@ -23,8 +23,16 @@ class DashboardSlideshow extends StatefulWidget {
 class _DashboardSlideshowState extends State<DashboardSlideshow>
     with SingleTickerProviderStateMixin {
   static const double _gap = 6;
-  static const double _baseHeight = 120;
-  static const double _dotsGap = 0;
+  static const double _vPad = 8;
+  static const double _radius = 18;
+
+  // Banner shape (width / height). The real value is read from the first image.
+  static const double _defaultRatio = 2.0;
+  static const double _minRatio = 1.6;
+  static const double _maxRatio = 3.0;
+
+  // 1.0 = full image. Lower = shorter banner, trims a little top and bottom.
+  static const double _heightFactor = 0.86;
 
   static const Duration _autoPlayEvery = Duration(seconds: 5);
   static const Duration _slideDuration = Duration(milliseconds: 500);
@@ -34,6 +42,11 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
   double _fraction = 0;
   int _page = 0;
   bool _holding = false;
+
+  double _ratio = _defaultRatio;
+  String? _ratioUrl;
+  ImageStream? _ratioStream;
+  ImageStreamListener? _ratioListener;
 
   late final AnimationController _progress;
 
@@ -51,18 +64,7 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final w = MediaQuery.sizeOf(context).width;
-    final fraction =
-    ((w - (2 * widget.hPad) + (2 * _gap)) / w).clamp(0.6, 0.95).toDouble();
-
-    if (fraction != _fraction) {
-      final old = _ctrl;
-      _fraction = fraction;
-      _ctrl = PageController(viewportFraction: fraction, initialPage: _page);
-      if (old != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-      }
-    }
+    _resolveRatio();
     _restart();
   }
 
@@ -72,15 +74,56 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
     if (_page >= widget.banners.length) {
       _page = widget.banners.isEmpty ? 0 : widget.banners.length - 1;
     }
+    _resolveRatio();
     if (oldWidget.banners.length != widget.banners.length) _restart();
   }
 
   @override
   void dispose() {
+    _stopRatioListener();
     _progress.dispose();
     _ctrl?.dispose();
     super.dispose();
   }
+
+  // ── Image shape ──────────────────────────────────────────────
+
+  void _resolveRatio() {
+    final url = widget.banners.isEmpty ? null : widget.banners.first.image;
+    if (url == _ratioUrl) return;
+    _stopRatioListener();
+    _ratioUrl = url;
+    if (url == null) return;
+
+    final listener = ImageStreamListener(
+          (info, sync) {
+        final ratio = (info.image.width / info.image.height)
+            .clamp(_minRatio, _maxRatio)
+            .toDouble();
+        info.dispose();
+        if (!mounted || ratio == _ratio) return;
+        if (sync) {
+          _ratio = ratio;
+        } else {
+          setState(() => _ratio = ratio);
+        }
+      },
+      onError: (_, __) {}, // the card shows the broken-image state
+    );
+    _ratioListener = listener;
+    _ratioStream = NetworkImage(url)
+        .resolve(createLocalImageConfiguration(context))
+      ..addListener(listener);
+  }
+
+  void _stopRatioListener() {
+    final listener = _ratioListener;
+    if (listener != null) _ratioStream?.removeListener(listener);
+    _ratioStream = null;
+    _ratioListener = null;
+  }
+
+  // ── Auto play ────────────────────────────────────────────────
 
   void _restart() {
     _progress.stop();
@@ -113,6 +156,23 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
     c.animateToPage(index, duration: _slideDuration, curve: _slideCurve);
   }
 
+  // Sized from the space the widget really has, not the whole screen.
+  PageController _controllerFor(double width) {
+    final fraction = ((width - 2 * widget.hPad + 2 * _gap) / width)
+        .clamp(0.6, 1.0)
+        .toDouble();
+
+    if (_ctrl == null || fraction != _fraction) {
+      final old = _ctrl;
+      _fraction = fraction;
+      _ctrl = PageController(viewportFraction: fraction, initialPage: _page);
+      if (old != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      }
+    }
+    return _ctrl!;
+  }
+
   Future<void> _openLink(String? url) async {
     if (url == null || url.trim().isEmpty) return;
     final uri = Uri.tryParse(url.trim());
@@ -120,48 +180,35 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
 
     try {
       final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open link')),
-        );
-      }
+      if (!ok && mounted) _showLinkError();
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open link')),
-        );
-      }
+      if (mounted) _showLinkError();
     }
+  }
+
+  void _showLinkError() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open link')),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // Loading skeleton
-    if (widget.loading && widget.banners.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: widget.hPad),
-        child: Container(
-          height: _baseHeight,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(22),
-          ),
-        ),
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = (width - 2 * widget.hPad) / _ratio * _heightFactor;
 
-    // No banners → show "Banner not found" fallback state
-    if (widget.banners.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: widget.hPad),
-        child: Container(
-          height: _baseHeight,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.grey.shade300, width: 1),
-          ),
-          child: Center(
+        // Loading skeleton
+        if (widget.loading && widget.banners.isEmpty) {
+          return _placeholder(height, Colors.grey.shade200);
+        }
+
+        // No banners
+        if (widget.banners.isEmpty) {
+          return _placeholder(
+            height,
+            Colors.grey.shade100,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -178,20 +225,37 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
                 ),
               ],
             ),
-          ),
+          );
+        }
+
+        return _slider(_controllerFor(width), height);
+      },
+    );
+  }
+
+  Widget _placeholder(double height, Color color, {Widget? child}) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: widget.hPad, vertical: _vPad),
+      child: Container(
+        height: height,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(_radius),
         ),
-      );
-    }
+        child: child,
+      ),
+    );
+  }
 
-    final scale =
-    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3).scale(1.0);
-    final height = _baseHeight + (scale - 1) * 40;
-    final ctrl = _ctrl!;
-
+  Widget _slider(PageController ctrl, double height) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: height,
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          height: height + 2 * _vPad,
           child: Listener(
             onPointerDown: (_) => _pause(),
             onPointerUp: (_) => _resume(),
@@ -224,10 +288,11 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: _gap,
-                    vertical: 4,
+                    vertical: _vPad,
                   ),
                   child: _BannerCard(
                     banner: widget.banners[i],
+                    radius: _radius,
                     onTap: () => _openLink(widget.banners[i].link),
                   ),
                 ),
@@ -235,15 +300,13 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
             ),
           ),
         ),
-        if (widget.banners.length > 1) ...[
-          const SizedBox(height: _dotsGap),
+        if (widget.banners.length > 1)
           _PageDots(
             count: widget.banners.length,
             current: _page,
             progress: _progress,
             onSelect: _goTo,
           ),
-        ],
       ],
     );
   }
@@ -253,85 +316,67 @@ class _DashboardSlideshowState extends State<DashboardSlideshow>
 // Banner card (image only)
 // ─────────────────────────────────────────────────────────────
 class _BannerCard extends StatelessWidget {
-  static const double _radius = 22;
-
   final BannerItem banner;
+  final double radius;
   final VoidCallback onTap;
 
   const _BannerCard({
     required this.banner,
+    required this.radius,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final corners = BorderRadius.circular(radius);
+
     return Semantics(
       button: banner.hasLink,
       label: banner.hasLink ? 'Open banner link' : 'Banner',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: banner.hasLink ? onTap : null,
-          borderRadius: BorderRadius.circular(_radius),
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(_radius),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.12),
-                  blurRadius: 14,
-                  spreadRadius: -4,
-                  offset: const Offset(0, 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: corners,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 14,
+              spreadRadius: -4,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: corners,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: Colors.grey.shade200),
+              Image.network(
+                banner.image,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => Container(
+                  color: Colors.grey.shade300,
+                  child: const Icon(Icons.broken_image_outlined, size: 40),
                 ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(_radius),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Image.network(
-                    banner.image,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: Colors.grey.shade300,
-                      child: const Icon(Icons.broken_image_outlined, size: 40),
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     ),
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return Container(
-                        color: Colors.grey.shade200,
-                        child: const Center(
-                          child: SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 40,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.25),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
+              // Tap ripple drawn above the image so it can be seen.
+              if (banner.hasLink)
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(onTap: onTap),
+                ),
+            ],
           ),
         ),
       ),
