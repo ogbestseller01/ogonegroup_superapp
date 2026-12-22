@@ -2221,8 +2221,8 @@ class _NearbyScreenState extends State<NearbyScreen>
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 28,
+            color: AppTheme.primary.withValues(alpha: 0.12),
+            blurRadius: 24,
             offset: const Offset(0, 10),
           ),
         ],
@@ -2284,8 +2284,6 @@ class _NearbyScreenState extends State<NearbyScreen>
                             : l10n.searchLocation,
                         hintStyle:
                         TextStyle(color: theme.hintColor, fontSize: 14),
-                        prefixIcon:
-                        Icon(Icons.search_rounded, color: ink, size: 22),
                         // "my location" (auto-detect again) + map picker
                         suffixIcon: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -2304,6 +2302,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                               ),
                             )
                                 : IconButton(
+                              visualDensity: VisualDensity.compact,
                               tooltip: context.t.pickerMyLocation,
                               icon: Icon(Icons.my_location_rounded,
                                   color: ink, size: 22),
@@ -2311,6 +2310,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                                   _fillCurrentLocation(silent: false),
                             ),
                             IconButton(
+                              visualDensity: VisualDensity.compact,
                               tooltip: context.t.nearbyChooseOnMap,
                               icon: Icon(Icons.map_outlined,
                                   color: ink, size: 22),
@@ -2322,7 +2322,7 @@ class _NearbyScreenState extends State<NearbyScreen>
                         fillColor: _softFill(context),
                         isDense: true,
                         contentPadding:
-                        const EdgeInsets.symmetric(vertical: 14),
+                        const EdgeInsets.fromLTRB(14, 14, 0, 14),
                         border: _borderless(16),
                         enabledBorder: _borderless(16),
                         focusedBorder: _borderless(16),

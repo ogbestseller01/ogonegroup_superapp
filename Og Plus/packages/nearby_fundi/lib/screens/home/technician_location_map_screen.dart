@@ -399,6 +399,9 @@ class _TechnicianLocationMapScreenState
           ),
         ),
         elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
         centerTitle: true,
@@ -584,7 +587,7 @@ class _TechnicianLocationMapScreenState
                 padding: EdgeInsets.all(isSmall ? 12 : 14),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surface,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.16),
@@ -674,7 +677,7 @@ class _TechnicianLocationMapScreenState
                                 Text(
                                   l10n.nearbyKm(displayKm.toStringAsFixed(1)),
                                   style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppTheme.primary,
+                                    color: _ink(context),
                                     fontWeight: FontWeight.w800,
                                     fontSize: isSmall ? 12.5 : 13.5,
                                   ),
@@ -708,9 +711,9 @@ class _TechnicianLocationMapScreenState
                                   fontSize: isSmall ? 12.5 : 13.5),
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.primary,
+                              foregroundColor: _ink(context),
                               side: BorderSide(
-                                  color: AppTheme.primary
+                                  color: _ink(context)
                                       .withValues(alpha: 0.35)),
                               padding: EdgeInsets.symmetric(
                                   vertical: isSmall ? 11 : 12),
@@ -1217,7 +1220,7 @@ class _TechnicianLocationMapScreenState
                       l10n.nearbyKm(displayKm.toStringAsFixed(1)),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.primary,
+                        color: ink,
                       ),
                     ),
                     if (_osrmDurationMin != null) ...[
@@ -1359,7 +1362,7 @@ class _MapControlButton extends StatelessWidget {
       child: IconButton(
         icon: Icon(
           icon,
-          color: highlighted ? _gold : AppTheme.primary,
+          color: highlighted ? _gold : _ink(context),
           size: 21,
         ),
         tooltip: tooltip,

@@ -778,9 +778,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             labelType: NavigationRailLabelType.all,
             minWidth: 86,
             groupAlignment: -0.75,
-            indicatorColor: AppTheme.primary,
+            indicatorColor: ink.withValues(alpha: 0.08),
             indicatorShape: const StadiumBorder(),
-            selectedIconTheme: const IconThemeData(color: _gold),
+            selectedIconTheme: IconThemeData(color: ink),
             unselectedIconTheme: IconThemeData(color: theme.hintColor),
             selectedLabelTextStyle: TextStyle(
               color: ink,
@@ -797,7 +797,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 NavigationRailDestination(
                   icon: _badged(Icon(s.icon), s.badge),
                   selectedIcon: _badged(Icon(s.selectedIcon), s.badge),
-                  label: Text(s.label),
+                  label: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(s.label),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOutCubic,
+                        margin: const EdgeInsets.only(top: 3),
+                        width: identical(s, specs[_selectedNavIndex]) ? 24 : 0,
+                        height: 3,
+                        decoration: BoxDecoration(
+                          color: _gold,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           );
@@ -851,22 +867,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       leading: Padding(
         padding: EdgeInsets.only(left: isCompact ? 10 : 14),
-        child: Builder(
-          builder: (barContext) {
-            final unread = context.watch<ChatProvider>().totalUnread;
-            return _BarButton(
-              size: buttonSize,
-              tooltip: l10n.menu,
-              onTap: () => Scaffold.of(barContext).openDrawer(),
-              child: Badge(
-                isLabelVisible: unread > 0,
-                backgroundColor: AppTheme.error,
-                smallSize: 9,
-                child: Icon(Icons.menu_rounded,
-                    color: Colors.white, size: iconSize),
-              ),
-            );
-          },
+        // Center keeps the button square (it was stretched to the bar height).
+        child: Center(
+          child: Builder(
+            builder: (barContext) {
+              final unread = context.watch<ChatProvider>().totalUnread;
+              return _BarButton(
+                size: buttonSize,
+                tooltip: l10n.menu,
+                onTap: () => Scaffold.of(barContext).openDrawer(),
+                child: Badge(
+                  isLabelVisible: unread > 0,
+                  backgroundColor: AppTheme.error,
+                  smallSize: 9,
+                  child: Icon(Icons.menu_rounded,
+                      color: Colors.white, size: iconSize),
+                ),
+              );
+            },
+          ),
         ),
       ),
       title: Row(
@@ -1071,16 +1090,51 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               builder: (context, chat, _) {
                 final specs = _navSpecs(l10n, chat.totalUnread);
 
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                final count = specs.length;
+
+                return Stack(
                   children: [
-                    for (var i = 0; i < specs.length; i++)
-                      _NavItem(
-                        spec: specs[i],
-                        selected: i == _selectedNavIndex,
-                        compact: isCompact,
-                        onTap: () => _onNavSelected(i),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < count; i++)
+                          _NavItem(
+                            spec: specs[i],
+                            selected: i == _selectedNavIndex,
+                            compact: isCompact,
+                            onTap: () => _onNavSelected(i),
+                          ),
+                      ],
+                    ),
+                    // Underline that slides to the active menu.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: AnimatedAlign(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment(
+                            -1 + 2 * _selectedNavIndex / (count - 1),
+                            0,
+                          ),
+                          child: FractionallySizedBox(
+                            widthFactor: 1 / count,
+                            child: Center(
+                              child: Container(
+                                width: isCompact ? 20 : 26,
+                                height: 3,
+                                decoration: BoxDecoration(
+                                  color: _gold,
+                                  borderRadius: BorderRadius.circular(3),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
+                    ),
                   ],
                 );
               },
@@ -1133,7 +1187,7 @@ class _NavItem extends StatelessWidget {
     final iconSize = compact ? 21.0 : 24.0;
     final fontSize = compact ? 10.0 : 11.5;
 
-    final iconColor = selected ? _gold : theme.hintColor;
+    final iconColor = selected ? ink : theme.hintColor;
 
     Widget icon = Icon(
       selected ? spec.selectedIcon : spec.icon,
@@ -1165,7 +1219,7 @@ class _NavItem extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
+            padding: const EdgeInsets.only(top: 2, bottom: 9),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1176,7 +1230,9 @@ class _NavItem extends StatelessWidget {
                   height: pillHeight,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: selected ? AppTheme.primary : Colors.transparent,
+                    color: selected
+                        ? ink.withValues(alpha: 0.08)
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: icon,

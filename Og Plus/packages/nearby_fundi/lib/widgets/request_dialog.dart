@@ -283,7 +283,7 @@ class _RequestDialogState extends State<RequestDialog> {
       }) {
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -292,9 +292,13 @@ class _RequestDialogState extends State<RequestDialog> {
       hintText: hint,
       hintStyle: TextStyle(color: theme.hintColor, fontSize: 14),
       alignLabelWithHint: alignLabelWithHint,
-      prefixIcon: Icon(icon, color: AppTheme.primary, size: 20),
+      prefixIcon: Icon(icon,
+          color: theme.brightness == Brightness.dark
+              ? Colors.white70
+              : AppTheme.primary,
+          size: 20),
       border: border(Colors.transparent),
-      enabledBorder: border(theme.dividerColor),
+      enabledBorder: border(Colors.transparent),
       focusedBorder: border(AppTheme.primary, 2),
       errorBorder: border(AppTheme.error),
       focusedErrorBorder: border(AppTheme.error, 2),
@@ -340,12 +344,12 @@ class _RequestDialogState extends State<RequestDialog> {
     );
   }
 
-  ButtonStyle _buttonStyle({double elevation = 2}) {
+  ButtonStyle _buttonStyle({double elevation = 0}) {
     return ElevatedButton.styleFrom(
       backgroundColor: AppTheme.primary,
       foregroundColor: Colors.white,
       disabledBackgroundColor: AppTheme.primary.withValues(alpha: 0.4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       elevation: elevation,
     );
   }
@@ -356,11 +360,11 @@ class _RequestDialogState extends State<RequestDialog> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: AppTheme.primary.withValues(alpha: 0.1),
+            color: AppTheme.primary,
             borderRadius: BorderRadius.circular(14),
           ),
           child: const Icon(Icons.handyman_rounded,
-              color: AppTheme.primary, size: 22),
+              color: Color(0xFFF2B93B), size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(

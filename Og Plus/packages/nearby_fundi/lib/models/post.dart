@@ -49,6 +49,7 @@ class Post {
   final String? technicianAvatar;
   final int technicianId;
   final DateTime createdAt;
+  final DateTime? publishedAt;
   bool likedByUser;
   List<Comment> comments;
 
@@ -65,6 +66,7 @@ class Post {
     this.technicianAvatar,
     required this.technicianId,
     required this.createdAt,
+    this.publishedAt,
     this.likedByUser = false,
     this.comments = const [],
     this.status = 'published',
@@ -142,6 +144,8 @@ class Post {
       technicianAvatar: techAvatar,
       technicianId: techId,
       createdAt: _asDate(json['created_at']),
+      publishedAt:
+      DateTime.tryParse(json['published_at']?.toString() ?? '')?.toLocal(),
       likedByUser: json['liked_by_user'] == true,
       comments: commentsList,
       status: (json['status'] ?? 'published').toString(),

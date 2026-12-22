@@ -24,6 +24,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../config/app_theme.dart';
 import '../../config/tanzania_map.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
@@ -689,8 +690,18 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
       appBar: AppBar(
         title: Text(l10n.pickerTitle),
         centerTitle: true,
+        elevation: 0,
+        backgroundColor: AppTheme.primary,
+        foregroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFF2B93B),
+              disabledForegroundColor: Colors.white38,
+            ),
             onPressed: _selectedPoint != null ? _confirm : null,
             child: Text(
               l10n.pickerOk,
@@ -807,7 +818,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
       children: [
         Material(
           elevation: 6,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           color: theme.cardColor,
           child: TextField(
             controller: _searchController,
@@ -863,7 +874,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
       child: Material(
         color: theme.cardColor,
         elevation: 6,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 220),
@@ -898,7 +909,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
       child: Material(
         color: theme.cardColor,
         elevation: 6,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -994,7 +1005,7 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
 
     return Card(
       elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1020,11 +1031,11 @@ class _MapLocationPickerScreenState extends State<MapLocationPickerScreen> {
               child: ElevatedButton(
                 onPressed: hasPoint ? _confirm : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.primaryColor,
+                  backgroundColor: AppTheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
                 child: Text(
